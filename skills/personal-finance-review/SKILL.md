@@ -1,0 +1,73 @@
+---
+name: personal-finance-review
+description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash or another benchmark, market scenarios, and updates. Look first for the Google Drive Tax Reports folder.
+---
+
+# Personal Finance Review
+
+Build a traceable financial picture from the user's records. Match the requested period, accounts, currency and valuation date. Separate recorded amounts, derived amounts, assumptions and missing evidence.
+
+## Find the records and resume
+
+An explicit user-supplied folder takes precedence. Otherwise look first under `~/Library/CloudStorage/GoogleDrive-*/My Drive/Tax Reports` (also check `Tax Report`). Use `FINANCE_REPORTS_DIR` if configured. The helper resolves this without a hardcoded username or Google account:
+
+```sh
+python3 scripts/finance_checks.py discover
+python3 scripts/finance_checks.py inventory --output /path/to/Tax\ Reports/.personal-finance/source-inventory.json
+```
+
+Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library.
+
+If several matching folders exist, resolve the intended one from the task or ask. If the local Drive folder is unavailable, use an available authorized Drive connector or ask for its location; do not create an empty replacement folder or use an unrelated directory.
+
+Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
+
+## Choose the relevant work
+
+- For payroll, assessments, insurance, broker or crypto reconciliation, read [records-and-reconciliation.md](references/records-and-reconciliation.md).
+- For German payslips, payroll certificates and social insurance, also read [german-payroll.md](references/german-payroll.md).
+- For spending, or where pay went, read [money-use.md](references/money-use.md) and calculate it with `scripts/money_use.py`.
+- For performance, a balance sheet, funding attribution, benchmarks or market scenarios, read [portfolio-comparisons.md](references/portfolio-comparisons.md).
+- For "my portfolio versus 90% VWCE" specifically, also read [vwce-90-comparison.md](references/vwce-90-comparison.md). It resumes the user's saved comparison and explains the required output.
+- Before running the comparison engine `scripts/portfolio_model.py`, read [portfolio-model.md](references/portfolio-model.md) for its input, tax rules and outputs.
+- Before using the check helper `scripts/finance_checks.py`, read [check-inputs.md](references/check-inputs.md) for the input contract, evidence statuses and commands.
+
+Read only the references needed for the request. Use an available PDF or spreadsheet skill when its file-handling workflow is relevant. These instructions also work through ordinary local extraction and analysis tools; specialized tools are not required dependencies.
+
+## Core accounting decisions
+
+1. Inventory account and year coverage. Read the period inside each document. Resolve corrected versions and overlapping exports before totaling transactions. An annual tax summary, a trade-only export and a full cash statement provide different evidence.
+2. Normalize monetary amounts with decimal arithmetic, source currency, dates and provenance. Preserve asset precision. Retain transaction IDs and the distinction between gross amounts, fees and withholding.
+3. Separate external contributions, internal transfers, purchases/sales of assets, returns, taxes and fees. Match transfers across the combined account boundary before attributing salary funding. Investigate split transfers and fee or FX differences rather than forcing a match.
+4. Calculate only the relevant requested totals. Include held cash in portfolio values. Keep investment principal separate from economic gains, and gross income separate from take-home cash.
+5. Run the relevant reconciliations against independent evidence where available. A gain derived from the closing balance cannot independently validate that same balance. Unknown acquisition costs and missing valuations stay unknown.
+6. Present the result with its period, account scope, valuation date, tax basis and remaining gaps. Save updated decisions and reproducible calculation inputs beside the records when maintaining an ongoing analysis.
+
+## Investments and purchases
+
+For the agreed two-category money-use view:
+
+- **Investments:** money allocated to financial assets, investment property and cash retained in investment accounts.
+- **Purchases:** rent, groceries and other personal consumption.
+
+Taxes and employee insurance are deductions before this split, not a third spending category. For this user's balance-sheet assumption, bank-funded deposits into investment accounts are treated as salary-funded and the unexplained bank remainder as assumed Purchases. Load project decisions before applying this assumption; preserve a user's different instructions in another project.
+
+Track net external allocations so transfers and recycled withdrawals count once. Noncash payroll shares remain distinct from bank salary. A property purchase is an Investment; returned purchase funds are internal transfers until their subsequent use is known. Confirmed returned funds must not be silently classified as consumption.
+
+Label residual Purchases as an assumption. If a bank closing balance or another use is known, retain it explicitly. Negative residuals indicate a funding or coverage gap. Investment gains and losses are reported separately from contributions.
+
+## Reports and updates
+
+For the user's portfolio-performance comparison, use the configured **90% VWCE / 10% interest-bearing cash** strategy. Load the project's funding history, account scope, required withdrawals, internal parking and tax profile, then calculate or resume it with `scripts/portfolio_model.py` as the dedicated reference describes. Both sides get the same dated money. Tax the benchmark under each year's rules, and give the actual side its real taxes, including tax settled through returns. Show realized and unrealized gains, interest, fees and taxes separately, wealth after tax and if sold today, money-weighted annual returns, the difference, and a market-fall case. Other requested benchmarks retain their own parameters.
+
+Use concise tables for yearly income, deductions, returns, asset categories and checks as requested. A reconciliation table should show expected amount, calculated amount, difference, source and status. Cite the actual supporting records and price sources; do not expose personal data in repository fixtures.
+
+- Give every part-of-whole breakdown, such as where pay went or the parts of social insurance, a pie chart next to the table of exact amounts.
+- Explain a term, such as social insurance, with one worked example from the records that reproduces a recorded amount.
+- Show multi-year totals before single years, and use an example to explain why single years swing.
+
+Show cash actually held separately from noncash comparison adjustments such as tax addbacks. State whether property and outside crypto are included. A before-tax addback view is only a reference, not a simulation of an untaxed investment history.
+
+Keep unresolved differences attached to affected totals while completing unaffected work. New files should replace estimates and trigger affected calculations and checks, with a short explanation of what changed. Preserve previous dated results when a new valuation or wider period changes the comparison.
+
+The skill prepares analysis. Trading, filing returns, transferring funds, or publishing private records requires its own user instruction.
