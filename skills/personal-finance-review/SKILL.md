@@ -1,6 +1,6 @@
 ---
 name: personal-finance-review
-description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash or another benchmark, market scenarios, and updates. Look first for the Google Drive Tax Reports folder.
+description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash or another benchmark, market scenarios, and updates. Look first for the Google Drive Finance folder.
 ---
 
 # Personal Finance Review
@@ -9,16 +9,18 @@ Build a traceable financial picture from the user's records. Match the requested
 
 ## Find the records and resume
 
-An explicit user-supplied folder takes precedence. Otherwise look first under `~/Library/CloudStorage/GoogleDrive-*/My Drive/Tax Reports` (also check `Tax Report`). Use `FINANCE_REPORTS_DIR` if configured. The helper resolves this without a hardcoded username or Google account:
+An explicit user-supplied folder takes precedence. Otherwise look first under `~/Library/CloudStorage/GoogleDrive-*/My Drive/Finance` (older names: `Tax Reports`, `Tax Report`). Use `FINANCE_REPORTS_DIR` if configured. The helper resolves this without a hardcoded username or Google account:
 
 ```sh
 python3 scripts/finance_checks.py discover
-python3 scripts/finance_checks.py inventory --output /path/to/Tax\ Reports/.personal-finance/source-inventory.json
+python3 scripts/finance_checks.py inventory --output /path/to/Finance/.personal-finance/source-inventory.json
 ```
 
 Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library.
 
 If several matching folders exist, resolve the intended one from the task or ask. If the local Drive folder is unavailable, use an available authorized Drive connector or ask for its location; do not create an empty replacement folder or use an unrelated directory.
+
+Each year folder holds records that many reports use, such as broker and exchange exports and deposit statements. Documents made for taxes sit in that year's `Tax` subfolder: payroll tax certificates, tax assessments, ELSTER data, broker tax certificates and crypto tax reports. Search both levels. File a new document under `Tax` only if it exists for taxes; transaction and deposit logs stay in the year folder.
 
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
 

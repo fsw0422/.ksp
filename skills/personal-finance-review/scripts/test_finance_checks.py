@@ -199,10 +199,10 @@ class DiscoveryAndCliTests(unittest.TestCase):
     def test_google_drive_discovery_and_ambiguity(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"FINANCE_REPORTS_DIR": ""}):
             home = Path(temp)
-            first = home / "Library/CloudStorage/GoogleDrive-synthetic-a/My Drive/Tax Reports"
+            first = home / "Library/CloudStorage/GoogleDrive-synthetic-a/My Drive/Finance"
             first.mkdir(parents=True)
             self.assertEqual(finance.discover_root(home=home), first.resolve())
-            second = home / "Library/CloudStorage/GoogleDrive-synthetic-b/My Drive/Tax Report"
+            second = home / "Library/CloudStorage/GoogleDrive-synthetic-b/My Drive/Tax Reports"
             second.mkdir(parents=True)
             with self.assertRaises(finance.InputError):
                 finance.discover_root(home=home)

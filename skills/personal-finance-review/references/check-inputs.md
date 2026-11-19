@@ -8,10 +8,10 @@ For the cash-flow-matched comparison engine, see [portfolio-model.md](portfolio-
 
 ```sh
 python3 scripts/finance_checks.py discover
-python3 scripts/finance_checks.py inventory --root /path/to/Tax\ Reports --output /path/to/Tax\ Reports/.personal-finance/source-inventory.json
+python3 scripts/finance_checks.py inventory --root /path/to/Finance --output /path/to/Finance/.personal-finance/source-inventory.json
 ```
 
-Explicit `--root` wins, followed by `FINANCE_REPORTS_DIR`, then the local Google Drive `Tax Reports`/`Tax Report` folder. Ambiguous or missing folders fail clearly. Inventory lists relative paths, sizes, SHA-256 hashes and identical-file groups. It skips symlinks and generated state under `.personal-finance`; it does not decide a report's authoritative version or covered period from its filename.
+Explicit `--root` wins, followed by `FINANCE_REPORTS_DIR`, then the local Google Drive `Finance` folder (or the older `Tax Reports`/`Tax Report`). Ambiguous or missing folders fail clearly. Inventory lists relative paths, sizes, SHA-256 hashes and identical-file groups. It skips symlinks and generated state under `.personal-finance`; it does not decide a report's authoritative version or covered period from its filename.
 
 ## Reconciliation
 

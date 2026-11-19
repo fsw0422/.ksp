@@ -51,11 +51,11 @@ def discover_root(explicit=None, home=None):
         return root
     cloud = (Path(home) if home is not None else Path.home()) / "Library/CloudStorage"
     matches = set()
-    for folder in ("Tax Reports", "Tax Report"):
+    for folder in ("Finance", "Tax Reports", "Tax Report"):
         matches.update(p.resolve() for p in cloud.glob(f"GoogleDrive-*/My Drive/{folder}") if p.is_dir())
     if len(matches) != 1:
         found = ", ".join(str(p) for p in sorted(matches)) or "none"
-        raise InputError(f"Expected one Google Drive Tax Reports folder; found {found}. Supply --root.")
+        raise InputError(f"Expected one Google Drive Finance folder; found {found}. Supply --root.")
     return matches.pop()
 
 
@@ -348,7 +348,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("discover", "inventory"):
         sub = commands.add_parser(command)
-        sub.add_argument("--root", help="Override the Google Drive Tax Reports discovery")
+        sub.add_argument("--root", help="Override the Google Drive Finance folder discovery")
         sub.add_argument("--output")
     recon = commands.add_parser("reconcile")
     recon.add_argument("input")
