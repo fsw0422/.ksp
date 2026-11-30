@@ -1,16 +1,18 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for end-to-end flow tests on any platform: writing a flow test that walks one journey and names the rules its steps prove, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows. Use together with a platform skill, such as android-device-tests or web-browser-tests, when an e2e repository is set up, when flow tests are written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, and the calls behind each flow, lit up for the flow or the screen that is picked. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
 ---
 
 # Flow Tests
 
-A flow test walks one flow the way a user does, such as signing up, on the real product, and leaves a picture of each step. This skill holds what every platform shares. A platform skill says how to drive the product, and where its frames and inputs come from:
+A flow test walks one flow the way a user does, such as signing up, and leaves a picture of each step. It walks the app's **mock**: the app running on made-up data, with a fake where its backend will be, as Spec Workflow's [Frontend](../spec-workflow/references/frontend.md) page describes. A flow is one path of a user story, and the flow tests are how the story is written down: each step that shows a rule names its spec ID, and says that rule as a description. This skill holds what every platform shares. A platform skill says how to drive the app, and where its frames and inputs come from:
 
 | Platform | Skill | What drives it | Where the frames come from |
 | --- | --- | --- | --- |
 | Android | [android-device-tests](../android-device-tests/SKILL.md) | an emulator, through adb | the emulator's gRPC screen stream |
 | Web | [web-browser-tests](../web-browser-tests/SKILL.md) | a test browser, through Playwright | Chromium's screencast |
+
+A flow with no screen, such as a call to a public API, needs no platform skill. Its steps carry [text in place of a picture](#a-step-with-text-in-place-of-a-picture).
 
 A run with pictures goes like this:
 
@@ -20,44 +22,49 @@ A run with pictures goes like this:
 
 The platform only collects. This skill draws. So a web run and an Android run look the same on a sheet and on the map.
 
-## Start a new e2e repository
+## Set up the flow tests
 
-Before you set anything up, settle the project's facts with the user, and write each one down. The platform skill lists its own facts, such as the AVD or the base URL. Every platform has these:
+Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests beside the tests it already has, and they walk the running product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
+
+Before you set anything up, settle the project's facts with the user, and write each one down. The platform skill lists its own facts, such as the AVD or the viewport. Every platform has these:
 
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
-| What drives the product | The platform skill, with the user's OK | README |
-| The test accounts and test data | The user names them, or how the project makes them, such as through its own API or seed script. Never their own account | README, with the secrets in the untracked `.env` |
-| The secrets, such as a password or a PIN | The user | Untracked `.env` |
+| What drives the app | The platform skill, with the user's OK | README |
+| How the mock starts, and how a test picks a scenario | The project | README |
+| A test account, only where the tests walk a running product | The user names one, or how the project makes one, such as through its own API or seed script. Never their own account | README, with the secrets in the untracked `.env` |
+| The secrets, such as an emulator's PIN | The user | Untracked `.env` |
 
 The README names each `.env` key without its value, so the next setup knows what to ask for.
 
 - **Check the machine's tools, and install none of them.** When a tool is missing, such as Node, uv, or the Android SDK, stop and name it, with the command that would install it. Each person installs those their own way.
-- **Install the e2e repository's own packages,** from its lockfile, such as with `npm ci`. That's part of running the project.
-- **Before its first test, the repository needs its runner and helpers:** what starts the product, reads the screen, and takes the pictures. The runner's own tests replace that start with a stub, so testing the runner never starts the real thing.
+- **Install the repository's own packages,** from its lockfile, such as with `npm ci`. That's part of running the project.
+- **Before its first flow test, the repository needs a runner and helpers:** what starts the mock, picks a scenario, reads the screen, and takes the pictures. The runner's own tests replace that start with a stub, so testing the runner never starts the real thing.
 
 > Example: a few of an Android runner's own tests called its real start step, and running them booted the Pixel 8 emulator.
 
 ## Write a flow test
 
-- **One test for one flow.** A flow test starts the real product and drives it step by step, so it's slow: a short Android one took 39 seconds, sign-up included. Let one test prove several rules on its way, instead of writing one test for each rule.
-- **Walk one path of the journey map,** when the project's spec has one, as Spec Workflow's [Writing specs](../spec-workflow/references/writing-specs.md#paths-and-flow-tests) describes. The test's steps follow that path's boxes, in order, and its title says which path it is, such as "Try again after the audio fails to load".
+- **One test for one flow.** A flow test starts the app and drives it step by step, so it's slower than a unit test: on an emulator, a short one takes most of a minute. Let one test prove several rules on its way, instead of writing one test for each rule.
+- **Walk one path of a user story,** as Spec Workflow's [Writing specs](../spec-workflow/references/writing-specs.md#paths-and-edge-cases) describes: the path where nothing fails first, then one more for each branch. The test's title says which path it is, such as "AUDIO-003: Reopen a Class, the audio fails to load, then loads".
+- **Start the mock in the scenario that the path needs,** such as "the audio fails once", in a fixture, never by hand. A test that walks a running product sets up what it needs the same way, such as a new user or a seeded credit.
 - **Name each step:** what the user just did, or what they now see, such as "Tap Verify Email: email sent". The names are the captions of the [pictures](#the-pictures-of-a-run), so a name says only what its picture shows: "Home enables a new Class" is wrong for a learner with no credits, whose Home can't. Where two flows walk the same steps from the same start, give those steps the same names, so the [flow map](#one-map-of-all-flows) shows their screens once.
-- **Put a rule's ID where it's proven,** when the project's rules have IDs: in the name of the step that proves it, and in the test's title. Where a test's name can't hold the ID, as in Python, the first line of its docstring does.
-- **Find things the way a user does:** by the text on them, or by their spoken label. Use a test ID only for a view that has neither, such as an avatar. Adding a test ID to the product is a change of its own.
+- **Put a rule's spec ID where it's shown:** at the start of the step's name, such as "VERIFY-001: Home says the email is verified". The test's title starts with the ID of the rule that its path is there to show. Where a test's name can't hold an ID, as in Python, the first line of its docstring does.
+- **Give each step that has a spec ID its description:** the rule in plain words, with no technical and no design term, as [Write the description for the user](../spec-workflow/references/writing-specs.md#write-the-description-for-the-user) says. The flow map shows it with the step's name. Where two flows walk the same step, both give it the same description.
+- **Find things the way a user does:** by the text on them, or by their spoken label. Use a test ID only for a view that has neither, such as an avatar.
 - **Do only what the user would do.** A restart or a refresh by hand hides what the product should do by itself.
 - **Wait for what the rule names,** such as a text, within the time the rule gives, with room for a slow machine. Say in a comment where the number comes from. Never sleep for a fixed time instead.
 - **Check only what the rule says.** When a check for something no rule says fails, nobody can tell whether the product is wrong.
 - **Take the step's picture before its checks,** so a failed check still shows its screen.
-- **Say what the flow needs,** such as a new user or a seeded credit, and set it up in a fixture, never by hand.
-- **Never put a secret in a step's name or a test's title.** The names end up in pictures, reports and logs.
-- **When it fails, find out who is wrong** before you change anything: the run, the test, the rule, or the product. The platform skill lists the run's traps. Never change a check just to make the test pass.
+- **Never put a secret in a step's name, a description, or a test's title.** They end up in pictures, reports and logs.
+- **When it fails, find out who is wrong** before you change anything: the run, the test, the rule, or the app. The platform skill lists the run's traps. Never change a check just to make the test pass.
 
 For example, in Python with pytest (the helper names are made up):
 
 ```python
-def test_home_notices_a_verified_email_by_itself(new_learner, flow_pictures):
+def test_home_notices_a_verified_email_by_itself(mock, flow_pictures):
     """VERIFY-001: after Verify Email, Home says by itself that the email is verified."""
+    mock.start(scenario="the email is not verified yet")
     button = find_by_label("Verify Email")
     flow_pictures.snap("Home: email not verified")
 
@@ -65,9 +72,13 @@ def test_home_notices_a_verified_email_by_itself(new_learner, flow_pictures):
     wait_for_text("Verification email sent.")
     flow_pictures.snap("Tap Verify Email: email sent")
 
+    mock.let_go("the email is verified")
     # The rule gives Home 5 seconds until its next check. 20 leave room for a slow emulator.
     wait_for_text("Email verified. You can start now.", seconds=20)
-    flow_pictures.snap("VERIFY-001: Home says the email is verified")
+    flow_pictures.snap(
+        "VERIFY-001: Home says the email is verified",
+        description='Once the email is verified, Home says "Email verified. You can start now." by itself.',
+    )
     assert find_by_label("Verify Email") is None
 ```
 
@@ -75,7 +86,7 @@ def test_home_notices_a_verified_email_by_itself(new_learner, flow_pictures):
 
 ## The pictures of a run
 
-Only when the user or the project wants them. They are test-run artifacts: never committed, and the next run may delete them. Each flow gets one folder in the run's pictures folder:
+In a project built with Spec Workflow, every run of the flow tests takes them, because the flow map is where the user reads the stories. Elsewhere, only when the user or the project wants them. They are test-run artifacts: never committed, and the next run may delete them. Each flow gets one folder in the run's pictures folder:
 
 ```text
 <pictures folder>/               such as test-results/pictures
@@ -98,12 +109,14 @@ Only when the user or the project wants them. They are test-run artifacts: never
   "screen": [1280, 720],
   "steps": [
     {"name": "Welcome", "picture": "01-welcome.png", "at": 1795658401.12},
-    {"name": "IDENT-004: Home, signed in", "picture": "02-ident-004-home-signed-in.png", "at": 1795658404.87}
+    {"name": "IDENT-004: Home, signed in", "description": "After signing in with a passkey, the learner sees Home.", "picture": "02-ident-004-home-signed-in.png", "at": 1795658404.87}
   ]
 }
 ```
 
 - **`outcome`** is `passed` or `failed`, and `null` while the test runs.
+- **`description`** is the step's rule in plain words, for a step whose name starts with a spec ID. Any other step leaves it out.
+- **`text`** stands in place of `picture`, for a step that has no screen, as [A step with text in place of a picture](#a-step-with-text-in-place-of-a-picture) describes.
 - **`screen`** is the size that the inputs' places are in, such as a browser's viewport in CSS pixels, or a phone's own pixels. Frames may be smaller.
 - **`at`** is when the step's picture was taken, in seconds since the epoch. Steps, frames and inputs all use this one clock.
 
@@ -161,6 +174,30 @@ These are the rules for a platform's recorder:
 
 > Example: the Android Sign up flow has 5 steps. With a 2-second clip after each step, it took 28 seconds from its first picture to its sheet. Recorded beside the test, it takes about 15.
 
+### A step with text in place of a picture
+
+A flow with no screen has nothing to take a picture of, such as a call to a public API. Its steps carry text instead: what the caller sends, and what comes back. Its tests live where the API is, in the backend repository, as Spec Workflow's [Backend](../spec-workflow/references/backend.md#an-api-that-other-systems-call) page describes.
+
+```json
+{
+  "title": "SCHOOL-002: List a school's Classes, the school doesn't exist",
+  "outcome": "passed",
+  "steps": [
+    {"name": "GET /schools/{id}/classes", "text": "GET /schools/unknown/classes", "at": 1795658401.12},
+    {"name": "SCHOOL-002: An unknown school", "description": "A caller that asks for a school that doesn't exist is told that there's no such school.", "text": "404\n{\"error\": \"school_not_found\"}", "at": 1795658401.31}
+  ]
+}
+```
+
+- **A step has a picture or a text.** With a `text` and no `picture`, the [flow map](#one-map-of-all-flows) draws a box with that text, in a fixed-width font. A flow may have steps of both kinds. A step that names a picture stays a picture step, whatever its `text` says, and a step with neither is left out.
+- **Take the text from what really happened,** such as the answer that the route gave, never from what the test expects. Write the step before its checks, so a failed check still shows what came back.
+- **The flow's folder needs only its `flow.json`.** Name the folder after the test, as with pictures.
+- **A text has no clip and isn't on a sheet.** `flow_sheets.py` leaves a text step out, and says so under the flow's line, such as `1 text step left out of the sheet`. A flow with no picture gets no sheet, and one line: `<title>: its steps show text, not pictures, so there is no sheet to draw`.
+- **A few lines write it,** in the tests' own language: a helper that keeps the steps, and writes the file after each step and when the test ends.
+- **Never put a secret into a text,** such as a real key or a token.
+
+> Example: three tests of the route `GET /schools/{id}/classes` each record the call, and then one answer. On the map, the call is one box, and an arrow leaves it for each answer: the school's Classes, an unknown school, and another school's key.
+
 ## Draw the clips and sheets
 
 After a run with pictures, draw them with this skill's script, before the map:
@@ -179,7 +216,7 @@ SHOP-003: Help names the shop phone number: 3 steps, 1 with a clip. flow.png, fl
 
 Beside each flow's step pictures, it writes:
 
-- **A clip of each step where something happens,** with the step picture's name and `.gif`, such as `02-the-email-screen.gif`. A step has a clip when the test acts in it, or when its screen ends more than 0.5% different from how it began, such as a banner that turns green.
+- **A clip of each step where something happens,** with the step picture's name and `.gif`, such as `02-the-email-screen.gif`. A step has a clip when the test acts in it, when much of its screen moves, or when its screen ends more than 0.5% different from how it began, such as a banner that turns green.
 - **The still sheet, `flow.png`:** the steps side by side, each under its number and name. The title says whether the flow passed or failed, and a failed flow's last step has a red frame, so the user sees where it stopped.
 - **The moving sheet, `flow.gif`,** when a step has a clip: the still sheet's layout, with the steps playing their clips one after another, from left to right. While a step plays, it has a blue frame, and each other step shows the first frame of its own clip. With every step playing at once, nobody can follow clips that each show what happens.
 
@@ -202,7 +239,7 @@ The tests run on made-up frames: `uv run --no-project --with pillow python -m un
 
 ## One map of all flows
 
-A sheet shows one flow. The **flow map** shows every flow on one page: flows that start with the same steps share those screens, and an arrow leaves the screen where they part.
+A sheet shows one flow. The **flow map** shows every flow on one page: flows that start with the same steps share those screens, and an arrow leaves the screen where they part. Above each screen stand its spec ID, its name, and its description, so the map is where the user reads the stories.
 
 > Example: "Sign up" walks Welcome → the email screen → the new passkey sheet. "Sign in" walks Welcome → the email screen → the screen lock. The map shows Welcome and the email screen once, and two arrows leave the email screen.
 
@@ -223,22 +260,92 @@ The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/pictures.
 ```
 
 - **It only draws.** It reads the run's pictures and writes into the map folder. It changes no test, no sheet, and nothing in a repository.
-- **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/`. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page the first time.
+- **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/`. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page, and the map keeps that name until another `--title` changes it.
+- **With only the map folder, it draws the page again** from the flows it has kept, such as after a flow's [calls](#the-calls-of-a-flow) changed: `python3 -I <this skill's folder>/scripts/flow_map.py <map folder>`. It takes in no run, and changes no flow. `--title` still renames the page. `--all` needs a run, so it's refused there.
 - **Keep one map for each platform,** when the workspace has more than one, such as `<workspace>/flow-map/android/` and `<workspace>/flow-map/web/`. A map draws every picture in the shape of its first one, and flows share a screen while their step names agree from the start, so an Android "Welcome" and a web "Welcome" would be drawn as one screen.
 - **After a run of every flow test, add `--all`.** A flow that the run didn't walk then leaves the map, such as one whose test was renamed or removed.
 - **It reads one folder for each flow** in the pictures folder: the step pictures, numbered in order, such as `02-the-email-screen.png`, and for a step with a clip, the clip of the same name that ends in `.gif`. Without a `flow.json`, a step is named after its file, so `03-ident-004-home-signed-in.png` becomes "IDENT-004: home signed in". With one, the map takes the exact names, and marks each flow as ✓ or ✗ by its outcome, and the screen where a failed flow stopped.
 - **It draws each picture in the shape of the run's pictures:** 170 × 378 for a phone screen, 320 × 180 for a browser window.
+- **It draws a step that has a text and no picture as a box of that text,** cut off where it doesn't fit. The large view shows all of it. A map with no picture at all uses the wide shape, 320 × 180. On a screen that flows share, the text comes from the flow that was walked last, as a picture does. Once a flow that walked that step with a picture is picked, its picture takes the text's place.
+- **It shows each step's description above its picture,** under the spec ID and the name: up to 6 lines for a phone's pictures, and up to 4 for a browser window's. The large view shows all of it. A screen that flows share shows the description of the flow that was walked last, among those that give one. A map where no step has a description gets no extra room above its pictures.
+- **It reports descriptions that need a look,** after its other lines: each spec ID that steps describe in different words, and, once any step has a description, how many steps name a spec ID without one:
+
+  ```text
+  Two descriptions for SIGNUP-002: "The app asks for an email." (Sign up) and "After Sign up, the app asks for an email address." (Sign in). Give one ID one description.
+  3 steps name a spec ID without a description: IDENT-004, VERIFY-001, VERIFY-002.
+  ```
 - **Two flows share a screen while their step names agree from the start.** The same name later, on another path, is drawn again.
-- **A shared screen plays one flow's clip:** the clip of the flow that was walked last. A clip shows what its flow did on the screen, and two flows can do different things there. So once a flow is picked in the list, each of its screens plays that flow's own clip, and on a shared screen, the large view names that flow when it plays that flow's clip. Keep a reload from bringing the list back picked, with `autocomplete="off"`: the page applies a pick only when it changes. Before a flow is picked, say on the page that a shared screen plays the walked-last flow's clip: where flows part, it runs on to that flow's next screen.
+- **A shared screen plays one flow's clip:** the clip of the flow that was walked last. A clip shows what its flow did on the screen, and two flows can do different things there. So once a flow is picked in the list, each of its screens plays that flow's own clip, and on a shared screen, the large view names that flow when it plays that flow's clip. A reload never brings the list back picked. Until a flow is picked, the page says that a shared screen plays the clip of the flow walked last: where flows part, it runs on to that flow's next screen.
 - **Publish it only with the user's OK.** Where you can publish a page for the user, such as an artifact in Claude, ask once, before the first time: the pictures show whatever the screens showed, such as the test account's address. After a yes, publish `index.html` with the pictures that `pictures.json` lists as files beside it, and save the page's link as `link.txt` in the map folder. From then on, the script's report names that page, and each later run updates it without asking again.
 
 **Why by the start, and not by the name alone:** a step's name says what its picture shows, and two screens can share a name. "The same button opens the sheet again" follows both a sign-up and a sign-in, on two different screens. Flows that have walked the same steps from the same start are on the same screen.
 
 The map script needs only Python 3, and its page loads nothing from the network.
 
+### The calls of a flow
+
+The map can also show how the code serves each flow: its **calls**. Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#draw-the-calls) says when they're read from the code, and how. This skill draws them.
+
+For each flow, put one file into the map folder, as `calls/<the flow's folder name>.json`:
+
+```json
+{
+  "parts": {
+    "Player screen": {"in": "frontend", "file": "frontend/src/screens/Player.tsx"},
+    "loadAudio": {"in": "frontend", "file": "frontend/src/api/classClient.ts"},
+    "GET /classes/{id}/audio": {"in": "contract", "file": "backend/contracts/openapi.yaml"},
+    "ClassController.audio": {"in": "backend", "file": "backend/src/adapters/primary/rest/ClassController.ts"},
+    "AudioService.load": {"in": "backend", "file": "backend/src/core/services/AudioService.ts"},
+    "FileAudioStore.read": {"in": "backend", "file": "backend/src/adapters/secondary/files/FileAudioStore.ts"},
+    "Audio store": {"in": "outside"}
+  },
+  "steps": [
+    {"step": "AUDIO-001: Player, loading",
+     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]]},
+    {"step": "AUDIO-003: Player, failed", "calls": [["Player screen", "loadAudio"]]}
+  ]
+}
+```
+
+- **A part** is one named piece of code, or something outside the code, such as a store. `in` names its lane, in any words, such as `frontend`, `contract`, `backend`, or `outside`. Spell a lane the same way everywhere: `Backend` and `backend` are two lanes. `file` is where the part lives, and a part outside the code has none.
+- **A chain** `[A, B, C]` means that A calls B, and B calls C. A step's `calls` are the chains that run to bring its screen up.
+- **An entry belongs to the flow's step of the same name.** Where a flow has a name twice, the second entry of that name belongs to the second step.
+- **Two parts are one part when their lane and their name agree,** also across flows. So flows that pass through the same code share its box.
+
+What the map does with them:
+
+- **It draws every flow's calls as one graph, under the screens,** in the lower 40% of the page. The lanes run from left to right, in the order they first appear. Inside a lane, a part stands one column to the right of the part that calls it. A part's box shows its name, and its file when the pointer rests on it. The `Calls` button in the bar hides the graph, and shows it again.
+- **Picking a flow in the list lights up its part of the graph.** Everything else fades, as on the screens above, and the graph scrolls until the lit parts show.
+- **A click on a screen's name chooses that one screen,** and only that step's calls stay lit. A second click lets it go. The keyboard reaches a name too, and Enter or Space chooses it. The picture still opens the large view. Only a screen that has calls can be chosen, and while a flow is picked, only a screen on its path.
+- **The large view lists the step's calls,** one chain on a line, such as `Player screen → loadAudio → GET /classes/{id}/audio`.
+- **A line over the graph says what is lit:** "All flows", a flow's title, or a screen with its flow, such as "AUDIO-001: Player, loading, as Sign up walks it". When what is picked has no calls, it adds "No calls are known for it."
+- **The page holds the calls itself.** Publishing it needs no file from `calls/`.
+- **A map without calls has no graph,** and no button.
+
+It reports what's wrong with a calls file, after its other lines, and draws the rest:
+
+```text
+Calls: 5 of 14 flows have calls, on 42 parts in 4 lanes.
+calls/old-name.json names no flow on the map.
+calls/help.json can't be read: its part "Help screen" must name its lane, such as {"in": "backend"}.
+calls/sign-up.json: "Home, signed in" is no step of Sign up.
+calls/sign-up.json: "loadAudio" is called, but isn't among its parts.
+Two files for backend AudioService.load: backend/a.ts (Sign up) and backend/b.ts (Sign in).
+```
+
+- **A calls file that names no flow** is left over from a test that was renamed or removed. Rename it, or delete it.
+- **A file that can't be read is left out whole,** such as one that isn't JSON, or whose part names no lane. The line says why.
+- **A part that is called but not listed** is still drawn, in a lane named `?`.
+- **A step that the flow doesn't walk** costs only that entry. The rest of the file is drawn.
+- **The calls aren't test-run artifacts.** No test run writes them, and no test run deletes them: they stay in the map folder until someone reads the code again.
+
+> Example: 14 flows pass through 42 parts. With "Reopen a Class: the audio fails to load" picked, seven parts stay lit, from the Player's screen to the audio store. A click on the name of its failed screen leaves two.
+
+**Why one graph for all flows:** most of the code serves many flows. One graph shows that shared code once, and lighting up one flow shows what is its own.
+
 ### Open the map for the user
 
-Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger.
+Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with calls, picking a flow, or clicking a screen's name, also lights up its calls under the screens.
 
 ```mermaid
 flowchart TD
@@ -265,7 +372,10 @@ flowchart TD
 
 ## Check before you finish
 
-- **Each step's name** says what its picture shows, carries the rule's ID where it proves one, and holds no secret.
+- **Each step's name** says what its picture shows, starts with the rule's spec ID where it shows one, and holds no secret.
+- **Each step that names a spec ID** has its description, in plain words, and no ID has two.
+- **Each step with no screen** has its text, taken from what really happened, with no secret in it.
+- **Each calls file** names a flow on the map, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
 - **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user).
 - **Nothing was installed** on the machine, and each missing tool was named.

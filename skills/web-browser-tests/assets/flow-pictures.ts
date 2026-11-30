@@ -6,7 +6,7 @@ import { FlowRecorder, type Size } from './flow-recorder';
 const CLIPS = process.env.FLOW_CLIPS !== 'off';
 const AFTER_SECRET_MS = 500;
 
-type Step = { name: string; picture: string; at: number };
+type Step = { name: string; description?: string; picture: string; at: number };
 type Outcome = 'passed' | 'failed' | null;
 
 export const slug = (text: string) =>
@@ -33,13 +33,14 @@ export class FlowPictures {
     private readonly recorder?: FlowRecorder,
   ) {}
 
-  async snap(name: string, options: { mask?: Locator[] } = {}): Promise<void> {
+  async snap(name: string, options: { mask?: Locator[]; description?: string } = {}): Promise<void> {
     if (this.secretShowing) throw new Error(`No step picture while a secret shows: take "${name}" after flow.secret()`);
     await this.recorder?.still();
     const picture = `${String(this.steps.length + 1).padStart(2, '0')}-${slug(name)}.png`;
     const at = Date.now() / 1000;
     await this.page.screenshot({ path: join(this.folder, picture), mask: options.mask });
-    this.steps.push({ name, picture, at });
+    const { description } = options;
+    this.steps.push(description ? { name, description, picture, at } : { name, picture, at });
     this.save(null);
   }
 

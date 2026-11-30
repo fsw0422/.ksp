@@ -1,17 +1,17 @@
 ---
 name: android-device-tests
-description: "Set up, run and fix end-to-end tests that drive a real Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames and taps for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android e2e or device-test repository is set up or extended, when device tests run, or when a run fails because of the device rather than the app. Not for unit tests, and never for a person's own phone."
+description: "Set up, run and fix flow tests that drive an Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames and taps for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android app's flow tests are set up or extended, when they run, or when a run fails because of the device rather than the app. Not for unit tests, never for a person's own phone, and not for trying the real product by hand, which Spec Workflow's local runner starts on a real device."
 ---
 
 # Android Device Tests
 
-Run end-to-end tests of an Android app on an emulator: the real app and its real screens, driven through adb the way a user would. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in its e2e repository's README, and its secrets, such as the PIN, in its untracked `.env`. Read the README first. A new e2e repository has neither yet: [Start a new e2e repository](#start-a-new-e2e-repository) says what to settle.
+Run an Android app's flow tests on an emulator: the app's own screens, driven through adb the way a user would. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in the README of the repository that holds the tests, and its secrets, such as the PIN, in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
 
 What every platform shares is in [flow-tests](../flow-tests/SKILL.md): how to write a flow test, the pictures a run leaves, and the scripts that draw the clips, the sheets and the flow map. This skill adds what is Android's own.
 
 ```mermaid
 flowchart TD
-    Run[A device test run] --> Up{Is the test emulator running?}
+    Run[A flow test run] --> Up{Is the test emulator running?}
     Up -->|No| Start[Start it hidden, with -grpc and a token, and wait for boot]
     Up -->|Yes| Locked{Is it locked?}
     Start --> Locked
@@ -24,32 +24,34 @@ flowchart TD
 
 ## Emulator only
 
-Device tests run on an emulator, never on a person's phone. The runner enforces it: it accepts only serials that start with `emulator-`, and stops with a message when `ANDROID_SERIAL` names a phone.
+The flow tests run on an emulator, never on a person's phone. Their runner enforces it: it accepts only serials that start with `emulator-`, and stops with a message when `ANDROID_SERIAL` names a phone.
 
 **Why:** a phone holds a real account and real data, it's often locked, and its owner may be using it. Each wrong PIN locks it for longer. An emulator can be started, reset and driven by the run alone.
 
 > Example: a phone is connected over Wi-Fi beside the emulator. The run picks the emulator by its serial, such as `emulator-5554`, and leaves the phone alone.
 
-## Start a new e2e repository
+Trying the real product by hand is something else. Spec Workflow's [local runner](../spec-workflow/references/project-setup.md#the-local-runner) puts the real app on the user's own device, and the user's own hands walk it. No test and no agent drives that device.
 
-Settle the facts that [flow-tests](../flow-tests/SKILL.md#start-a-new-e2e-repository) lists with the user, and these Android ones:
+## Set up the tests
+
+Settle the facts that [flow-tests](../flow-tests/SKILL.md#set-up-the-flow-tests) lists with the user, and these Android ones:
 
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
 | The AVD | The user, or they OK a new one with a Google Play image, such as a Pixel 8 with Android 16 | README |
 | The ports | The defaults, console `5554` and gRPC `8554`, unless they're taken | README |
-| The test Google account | The user names one, or makes one. Never their own | Untracked `.env` |
-| The screen lock PIN | The user, or they OK one you pick | Untracked `.env` |
+| The test Google account, only when the flows use Google's apps | The user names one, or makes one. Never their own | Untracked `.env` |
+| The screen lock PIN, only when the flows need a screen lock, such as for a passkey | The user, or they OK one you pick | Untracked `.env` |
 
-The account's password stays with the user, who types it in the emulator's window. The machine needs the Android SDK's emulator and adb: when either is missing, stop and name it. The runner's own tests replace its emulator start with a stub, so testing the runner never boots a real emulator.
+The account's password stays with the user, who types it in the emulator's window. The machine needs the Android SDK's emulator and adb: when either is missing, stop and name it. The flow tests' runner has tests of its own. They replace its emulator start with a stub, so they never boot a real emulator.
 
 ## Set up the emulator once
 
-Do this with the user, once for each AVD.
+Do this with the user, once for each AVD, when the flows use Google's apps, such as a Google account or a passkey. A mock that fakes its sign-in needs none of it.
 
 1. **Use an AVD with a Google Play system image,** such as a Pixel 8 with Android 16. Google accounts, passkeys and Google sign-in need Google's apps, which a plain image lacks. These steps were tested on a Google Play image.
-2. **Let the user sign in to the test Google account,** in the emulator's window. Open the screen for them with `adb shell am start -a android.settings.ADD_ACCOUNT_SETTINGS --esa account_types com.google`. Never type the password yourself, and use the account the e2e repository names, never the user's own.
-3. **Set the screen lock, on an AVD that has none yet,** with `adb shell locksettings set-pin <PIN>`, using the PIN in the e2e repository's untracked `.env`. Passkeys need a screen lock.
+2. **Let the user sign in to the test Google account,** in the emulator's window. Open the screen for them with `adb shell am start -a android.settings.ADD_ACCOUNT_SETTINGS --esa account_types com.google`. Never type the password yourself, and use the account that the tests' `.env` names, never the user's own.
+3. **Set the screen lock, on an AVD that has none yet,** with `adb shell locksettings set-pin <PIN>`, using the PIN in the tests' untracked `.env`. Passkeys need a screen lock.
 4. **Wait out Google Play after the first sign-in.** It updates its apps for a few minutes, and an update of Android System WebView stops every app that uses it. Android may also restart once to finish system updates. Play is done when `adb logcat -d` shows no new `installPackageLI` line for 2 to 3 minutes.
 
 > Example: right after the sign-in, Play updated its apps for a few minutes, and the app under test died mid-start ("Killing … due to installPackageLI"). A minute after the next boot, Android restarted itself, and `getprop sys.boot.reason` said `reboot`.
@@ -72,7 +74,7 @@ The serial can't tell you which emulator is yours: any emulator on console port 
 
 ```mermaid
 flowchart TD
-    Run[A device test run] --> Who{What listens on console port 5554?}
+    Run[A flow test run] --> Who{What listens on console port 5554?}
     Who -->|An emulator, qemu-system| Use[Use it, and never stop it]
     Who -->|Another program| Taken[Stop the run: the port is taken]
     Who -->|Nothing| Launch[Start the AVD with -port 5554, and keep its process ID]
@@ -133,7 +135,7 @@ Write it as [flow-tests](../flow-tests/SKILL.md#write-a-flow-test) describes. On
 
 - **The emulator's microphone gives the app silence,** unless the emulator starts with `-allow-host-audio`, which also opens the Mac's microphone. Ask the user before you use it.
 - **Don't build a test on `injectAudio`.** It crashed emulator 36.6 every time no app was recording. Even with `-allow-host-audio`, while an app recorded, the sound reached it once in three tries.
-- **So an emulator test can't have a speaking user.** An app that waits for speech, such as a voice lesson that asks "Still there?" when the learner stays silent, can't be driven past that unattended. Disable such a test with its reason, instead of letting it fail.
+- **So an emulator test can't have a speaking user.** On a mock, let the scenario stand in for the speech: the fake answers as if the learner had spoken. A test that walks a running product can't do that. An app that waits for speech, such as a voice lesson that asks "Still there?" when the learner stays silent, can't be driven past that unattended, so disable such a test with its reason, instead of letting it fail.
 
 ## Reach the Mac from the emulator
 
@@ -144,7 +146,7 @@ Write it as [flow-tests](../flow-tests/SKILL.md#write-a-flow-test) describes. On
 ## Apps with a dev server, such as Expo
 
 - **The app loads its code and settings from the dev server** (Metro), once, when it starts. A setting from its config, such as an animation switch, can't change while it runs.
-- **A test run can use its own dev server** on another port, with its settings in the shell: a shell value wins over the project's `.env`. A person's own dev server then keeps running.
+- **A test run can use its own dev server** on another port, with its settings in the shell: a shell value wins over the project's `.env`. A person's own dev server then keeps running. The setting that makes the app its mock is given the same way.
 - **Right after `pm clear`, the dev client can fail with "Unable to load script",** because it looked for the dev server before it knew where it was. Starting the app again works.
 - **The dev client can cover the app with its developer menu,** such as its first-run intro, "This is the developer menu…", right after `pm clear`. Close it before reading the app's screen: tap its Continue or Close button, or press Back with `adb shell input keyevent 4`.
 

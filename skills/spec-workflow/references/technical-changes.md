@@ -1,44 +1,45 @@
 # Technical changes
 
-Use this page for a change that no user can see, but that crosses features or is hard to reverse: a new module structure, a change to how data is stored, a data migration, or a move to other infrastructure. Such a change has no behavior rule to check against, so its target is decided in a decision record first, and the code follows that.
+Use this page for a change that no user can see, but that crosses features or is hard to reverse: a new module structure, a change to how data is stored, a data migration, or a move to other infrastructure. Such a change has no behavior rule to check against, so its target is decided first, in the decision record that its commit will carry, and the code follows that.
 
 ```mermaid
 flowchart TD
     Ask[A change is asked for] --> Kind{Does anything change that a user can see?}
-    Kind -->|Yes| Feature[Feature document first: rules with IDs]
+    Kind -->|Yes| Feature[The mock first: a story with spec IDs]
     Kind -->|No: technical| Big{Does it cross features, or is it hard to reverse?}
-    Big -->|Yes| Decision[Decision record first, argued from service levels and data cards]
+    Big -->|Yes| Decision[Decision record first, argued from service levels and measurements]
     Big -->|No| Code[Code-only change]
     Feature --> Build[Build, review, merge]
     Decision --> Build
     Code --> Build
 ```
 
-A small technical change stays a code-only change, as [When to return to specs](../SKILL.md#when-to-return-to-specs) describes. A change that also alters what a user sees isn't technical: its behavior goes through a feature document first.
+A small technical change stays a code-only change, as [Where a change starts](../SKILL.md#where-a-change-starts) describes. A change that also alters what a user sees isn't technical: its story changes on the mock first.
 
 ## Words used here
 
 | Word | Meaning | Example |
 | --- | --- | --- |
 | Technical change | A change to how the product is built or run, with the same behavior | Splitting the Classes table in two |
-| Service level | How fast and how reliably one operation must answer. It's part of the operation's contract | 300 ms at P95, and 99.5% of calls succeed |
-| Data card | One page about one store: what it holds, how it's read and written, how much, and what drives its cost | The card for the Classes table |
-| Access pattern | One way the code reads or writes a store | "List a learner's Classes, newest first" |
+| Service level | A target for one operation: how fast and how reliably it must answer. It's part of the operation's contract | 300 ms at P95, and 99.5% of calls succeed |
+| Access pattern | One way the code reads or writes a store. It's a method of the store's port | "List a learner's Classes, newest first" |
 | Step | One part of a technical change that keeps behavior and merges alone | "Add the new table, and write to both" |
 
 ## Decide the target first
 
-1. **Write a decision record,** from the [decision template](../assets/templates/decision.md): the problem, the options, the choice, and what it costs. [Decisions](writing-specs.md#decisions) describes the form.
-2. **Update the pages it changes** on the same spec branch: the data cards, the architecture pages, and the contracts. Don't change a feature document's rules. If one would have to change, the change isn't technical.
-3. **Review and accept it** like any spec change, before code that depends on it.
+1. **Draft the decision record,** in the form that [Write a decision record](writing-specs.md#write-a-decision-record) describes: the choice, why, what it costs, and what was rejected. Add one part: how anyone will know that it worked.
+2. **Update the contracts it changes** on the same branch. Don't change a story. If one would have to change, the change isn't technical.
+3. **Let the user accept it** before code that depends on it: show them the record, and each contract it changes.
+4. **Make the accepted record the message of the change's first commit,** with `git commit -F <file>`. That commit holds the changed contracts, or nothing: `--allow-empty` allows a commit with no file. It's the one empty commit this workflow makes, because it carries a message that no other commit could carry yet. Record it in the work record as the commit where the decision was accepted.
+5. **Fold it into the squash message** when the change merges, as [Fold the messages at each squash](writing-specs.md#fold-the-messages-at-each-squash) describes. If building changed the decision, the squash says what holds now, and the user approves that.
 
-> Example: "one module for each feature, and no module reads another one's tables" is an accepted decision record and an updated architecture page before any file moves.
+> Example: "one module for each feature, and no module reads another one's tables" is an accepted record, in the change's first commit, before any file moves.
 
 **Why:** without this step, the new structure first shows up in the merge review, when 200 files have already moved and saying no is expensive.
 
 ## Argue from numbers
 
-A decision record for a technical change says what is wrong today and how anyone will know it's fixed. Two kinds of pages give it the numbers.
+A decision record for a technical change says what is wrong today and how anyone will know it's fixed. The contract gives it the targets, and the product's own measurements give it today's numbers.
 
 ### Service levels live in the contract
 
@@ -60,35 +61,29 @@ paths:
         latency: { p50: 100ms, p95: 300ms, p99: 1s }
 ```
 
-- **The contract owns the numbers.** A feature document links to its operations under Links, and doesn't repeat them.
+- **The contract owns the numbers.** Nothing else repeats them.
 - **`failed-after` makes slow count as down.** An answer that takes longer counts as a failed call, so a server that answers every call in 5 seconds has an availability of 0%.
 - **An operation without its own field has the default.**
-- **Write only a level that something checks,** such as a load test or a monitor. That check names the operation it measures, by its `operationId`. A level that nothing measures isn't proven yet.
+- **A level is a target, and the product's own measurements prove it,** while a release goes out step by step. Each operation reports its time and its failures under its `operationId`. Write no load test and no speed test for a level, as [Backend](backend.md#how-fast-and-how-reliable) describes. A level that nothing measures isn't proven yet.
 - **A contract in another format** carries the same fields in its own way, or in a small file beside it.
 
 **Why in the contract:** a caller depends on an answer's speed as much as on its shape. Both are promises about the same operation, so they have one owner.
 
-### A data card for each store
+### A store's access patterns are its port
 
-A store with more than one access pattern, or with real size or cost, gets a data card under `architecture/data/`, from the [data card template](../assets/templates/data-card.md):
+A store is designed from its access patterns: each way the code reads or writes it. In the [hexagonal structure](backend.md#the-structure), they are the methods of the store's secondary port, such as `findById` and `listByLearner` on `IClassRepository`. Read them there.
 
-| Part | Example |
-| --- | --- |
-| What it holds | One item for each Class, about 4 KB |
-| Access patterns | 1. Get a Class by its ID. 2. List a learner's Classes, newest first |
-| Size and growth | 20 Classes for each learner in a month |
-| Kept how long | Until the account is deleted |
-| Cost drivers | 12 writes for each Class. Storage hardly matters |
+- **A storage change starts from that list.** A pattern that no service calls can go, and a new one is added to the port first.
+- **Size, growth, and cost are measurements.** The record quotes the ones it argues from, such as "12 writes for each Class, and about 20 Classes for each learner in a month".
+- **The same holds for a part that isn't a store,** such as a queue or a speech service: its port says how it's used.
 
-The same form works for a part of the infrastructure that isn't a store, such as a queue or a speech service: what it's for, how it's used, and what drives its cost.
-
-**Why:** a store is designed from its access patterns. Without the card, a technical change has to find them again in the code, and can't tell a pattern someone needs from one that just happens to exist.
+**Why:** the port is the copy that runs, so it can't be out of date.
 
 ### Keep targets and measurements apart
 
-A service level and a budget are decisions, so they're in the spec repository. A measurement is not: today's P95, last month's bill, and a provider's price list change without anyone deciding anything. Leave them where they're produced, such as a load test's report or the provider's console. A decision record quotes the one number it argues from, with its date and its source. The `research/` folder is for research about the world outside the app, not for the app's own numbers.
+A service level and a budget are decisions, so they're written down: the level in the contract, and the budget in the decision record that set it. A measurement is not: today's P95, last month's bill, and a provider's price list change without anyone deciding anything. Leave them where they're produced, such as the product's dashboard or the provider's console. A decision record quotes the one number it argues from, with its date and its source.
 
-> Example: "On 2026-11-18, the load test in `e2e/load/history.js` measured `listClasses` at 900 ms at P95. Its contract asks for 300 ms."
+> Example: "On 2026-11-18, the dashboard showed `listClasses` at 900 ms at P95, over the last 28 days. Its contract asks for 300 ms."
 
 ## Cut it into steps
 
@@ -106,7 +101,7 @@ Plan a technical change as steps that each keep behavior and merge alone. Give e
 
 - **Before the first step,** run the tests that cover the affected behavior. Where important behavior isn't covered, add tests that pin down what the code does today, as [Preserve behavior](code-cleanup.md#preserve-behavior) describes.
 - **After each step,** run them again. They must pass unchanged. A test that had to change is a sign that behavior changed.
-- **Where a service level was the reason,** run its check before the first step and after the last one, and put both numbers in the review.
+- **Where a service level was the reason,** put its measurement from before the first step in the review. The number after the last step comes from the product's own measurements, once the change is released, so say that the review can't show it yet.
 
 ## Never without the user's OK
 
@@ -115,7 +110,8 @@ Merging a step is not running it. Running a migration on real data, deleting sav
 ## Check before you merge a step
 
 - **The decision record is accepted,** and the step does what it says.
+- **The squash message carries the record,** folded to what holds now.
 - **No behavior changed:** the tests from before the first step pass unchanged.
-- **The data cards, architecture pages, and contracts** match the code after this step.
+- **The contracts** match the code after this step.
 - **Each number in the review** has its date and its source.
 - **Nothing ran on real data** without the user's OK.

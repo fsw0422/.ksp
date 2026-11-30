@@ -1,11 +1,11 @@
 ---
 name: web-browser-tests
-description: "Set up, write, run and fix end-to-end flow tests that drive a web app in a test browser with Playwright: the facts to settle for a new e2e repository, a test browser only (never a person's own browser or profile), test data made by the project's own means, finding things the way a user does, keeping secrets out of step names, pictures, traces and logs, recording each step's frames through Chromium's screencast with the page's own clicks and typing, and the known traps. Use together with flow-tests, which covers writing a flow test and drawing the clips, sheets and flow map, when a web e2e repository is set up or extended, when web flow tests run, or when a run fails because of the browser rather than the app. Not for unit tests, and not for browsing on the user's behalf, which browser-pilot covers."
+description: "Set up, write, run and fix flow tests that drive a web app in a test browser with Playwright: the facts to settle when a web app's flow tests are set up, a test browser only (never a person's own browser or profile), starting the app as its mock and picking a scenario, finding things the way a user does, keeping secrets out of step names, pictures, traces and logs, recording each step's frames through Chromium's screencast with the page's own clicks and typing, and the known traps. Use together with flow-tests, which covers writing a flow test and drawing the clips, sheets and flow map, when a web app's flow tests are set up or extended, when they run, or when a run fails because of the browser rather than the app. Not for unit tests, and not for browsing on the user's behalf, which browser-pilot covers."
 ---
 
 # Web Browser Tests
 
-Run end-to-end tests of a web app in a test browser: the real app and its real pages, driven the way a user would, with [Playwright](https://playwright.dev) and its test runner, `@playwright/test`. This skill is general know-how. A project's own facts, such as its base URL and its test accounts, live in its e2e repository's README, and its secrets in its untracked `.env`. Read the README first. A new e2e repository has neither yet: [Start a new e2e repository](#start-a-new-e2e-repository) says what to settle.
+Run a web app's flow tests in a test browser: the app's own pages, driven the way a user would, with [Playwright](https://playwright.dev) and its test runner, `@playwright/test`. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. This skill is general know-how. A project's own facts, such as how the mock starts, live in the README of the repository that holds the tests, and its secrets in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
 
 What every platform shares is in [flow-tests](../flow-tests/SKILL.md): how to write a flow test, the pictures a run leaves, and the scripts that draw the clips, the sheets and the flow map. This skill adds what is the web's own.
 
@@ -31,18 +31,19 @@ Web tests run in Playwright's own browser builds, Chromium, Firefox or WebKit, w
 
 **Why:** a person's browser holds their real sessions, cookies and saved passwords. A test that signs in, or signs out, in it changes their accounts. A fresh context starts with nothing, and ends with nothing left.
 
-> Example: a test needs a signed-in user. It signs the test account in once, in a setup project, and saves that context's `storageState` into a gitignored file. Each test then starts from that file, never from a person's profile.
+> Example: a test that walks a running product needs a signed-in user. It signs the test account in once, in a setup project, and saves that context's `storageState` into a gitignored file. Each test then starts from that file, never from a person's profile.
 
-## Start a new e2e repository
+## Set up the tests
 
-Settle the facts that [flow-tests](../flow-tests/SKILL.md#start-a-new-e2e-repository) lists with the user, and these web ones:
+Settle the facts that [flow-tests](../flow-tests/SKILL.md#set-up-the-flow-tests) lists with the user, and these web ones:
 
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
-| The base URL of each environment, such as a local dev server and staging | The user. Never production, unless the user says so | README, and the one in use in `.env` |
+| The address the mock runs at, such as a local dev server | The project | `playwright.config.ts` |
+| The base URL of an environment, only where the tests walk a running product | The user. Never production, unless the user says so | README, and the one in use in `.env` |
 | The browsers | Chromium for the pictures. Firefox or WebKit only when the project needs them | `playwright.config.ts` |
 | The viewport | The size most of the product's users have, such as 1280 × 720 | `playwright.config.ts` |
-| How test data is made | The project, such as its own API, a seed script, or its framework | README |
+| How a test picks a scenario | The project, such as a start link, or a setting when the app starts | README |
 
 - **Pin `@playwright/test` to one exact version** in `package.json`. Each version runs its own browser build: 1.64.1 runs Chromium build 1248. A new version needs a new download.
 - **Check for the browser build, and install none.** `npx playwright install --dry-run chromium` prints each build's install location. When those folders are missing, or a run says "Executable doesn't exist at …", stop and give the user `npx playwright install chromium`. It downloads the build into a cache that the whole machine shares, `~/Library/Caches/ms-playwright` on a Mac: Chromium and its headless shell take about 570 MB.
@@ -51,14 +52,14 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#start-a-new-e2e-reposi
 
 ## Test data
 
-- **The project decides how test data is made.** Use its own API, seed script or framework, in a fixture. Never make test data through the UI, unless the UI is what the flow tests.
-- **Each test makes its own data,** such as a new user with a unique email, so the tests can run in any order, and in parallel.
-- **Name what a test makes so it can be found,** such as with an `e2e-` start, and clean up what the project's API lets you.
+- **On a mock, the scenario is the test data.** Each test starts the mock in the scenario that its path needs: such as with a start link. Nothing is made through the UI, and nothing is left behind.
+- **Where the tests walk a running product, the project decides how test data is made.** Use its own API, seed script or framework, in a fixture. Each test makes its own data, such as a new user with a unique email, so the tests can run in any order, and in parallel. Name what a test makes so it can be found, such as with a `flow-test-` start, and clean up what the project's API lets you.
 - **Never on production,** unless the user says so for this run.
 
 ## Servers
 
-- **Let Playwright start the dev server,** with `webServer` in `playwright.config.ts` and `reuseExistingServer: !process.env.CI`. On a person's machine, a server that already answers is used and left running. A server that Playwright started, it stops after the run.
+- **Start the app as its mock.** The `webServer` command sets what picks the fake, such as `APP_BACKEND=fake`, and no flow test starts the backend.
+- **Let Playwright start the mock's server,** with `webServer` in `playwright.config.ts`, at an address that only the mock uses, and `reuseExistingServer: !process.env.CI`. On a person's machine, a mock that already answers there is used and left running. A server that Playwright started, it stops after the run.
 - **Stop no server the run didn't start.**
 - **A run can use its own server** on another port, with its settings in the shell, so a person's own dev server keeps running.
 
@@ -72,6 +73,7 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#start-a-new-e2e-reposi
 
 ## Secrets
 
+- **A mock needs no real secret.** Its password is made up, and the fake takes it. The rules below are for a test that walks a running product, and for a mock that still asks for something real.
 - **Read secrets from the environment,** such as `SHOP_PASSWORD` from the untracked `.env`, and stop when one is missing. Never write one in a test, not even as a fallback, a step name, a title, or a log. When a test fails, Playwright copies its source into the `error-context.md` of its output.
 - **Run a flow that types a real secret without the HTML or blob reporter.** Both name each typed value in the step's title, such as `Fill "<the password>"`, and no way of typing avoids it: `fill`, `pressSequentially`, `keyboard.type`, `keyboard.insertText`, and a boxed `test.step` all did, on Playwright 1.64.1. The `list`, `json` and `junit` reporters kept it out. Pass one for such a run, such as `--reporter=list`, since the config that `npm init playwright` writes uses `html`.
 - **Turn the trace off in a flow that types a real secret,** with `test.use({ trace: 'off' })`. Playwright's trace keeps the text that `fill` and `type` send, and the HTML report keeps a copy of the trace.
@@ -84,9 +86,9 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#start-a-new-e2e-reposi
 
 ## Record the pictures
 
-This skill's `assets/` holds a recorder that writes the [flow-tests format](../flow-tests/SKILL.md#the-pictures-of-a-run), and follows its [rules for a recorder](../flow-tests/SKILL.md#record-beside-the-test). Copy both files into the e2e repository, such as into `tests/support/`:
+This skill's `assets/` holds a recorder that writes the [flow-tests format](../flow-tests/SKILL.md#the-pictures-of-a-run), and follows its [rules for a recorder](../flow-tests/SKILL.md#record-beside-the-test). Copy both files into the repository that holds the tests, such as into `tests/support/`:
 
-- **`flow-pictures.ts`:** the test fixture `flow`, with `flow.snap(name)` for a step's picture and `flow.secret(field, act)` for a secret. When a test fails, it takes one more picture, "Where it stopped", unless a secret may still show.
+- **`flow-pictures.ts`:** the test fixture `flow`, with `flow.snap(name, { description })` for a step's picture and its rule in plain words, and `flow.secret(field, act)` for a secret. When a test fails, it takes one more picture, "Where it stopped", unless a secret may still show.
 - **`flow-recorder.ts`:** the frames and the inputs.
 
 How it works:
@@ -100,7 +102,7 @@ How it works:
 
 After the run, draw the clips and sheets, then the map, and [open it for the user](../flow-tests/SKILL.md#open-the-map-for-the-user), as flow-tests says.
 
-For example, a made-up shop (the shop and its texts are made up):
+For example, a flow that types a real secret, in a made-up shop (the shop and its texts are made up):
 
 ```ts
 import { expect, test } from './support/flow-pictures';
@@ -133,7 +135,9 @@ test('SHOP-001: A new shopper signs up, and Home notices the verified email by i
 
   // The shop checks the email 3 seconds after sign-up. 10 leave room for a slow machine.
   await expect(page.getByText('Your email is verified.')).toBeVisible({ timeout: 10_000 });
-  await flow.snap('SHOP-001: Home says the email is verified');
+  await flow.snap('SHOP-001: Home says the email is verified', {
+    description: 'Once the email is verified, Home says "Your email is verified." by itself.',
+  });
 });
 ```
 
@@ -147,7 +151,9 @@ test('SHOP-001: A new shopper signs up, and Home notices the verified email by i
 
 ## Environments
 
-- **Take the base URL from `.env`,** such as `E2E_BASE_URL`, so one test suite runs against a local server or staging.
+The first two hold only where the tests walk a running product. A mock runs on this machine.
+
+- **Take the base URL from `.env`,** such as `BASE_URL`, so one test suite runs against a local server or staging.
 - **A host that needs a VPN fails without it,** with `net::ERR_NAME_NOT_RESOLVED` or a timeout on the first `goto`. Ask the user to connect, instead of retrying.
 - **Block service workers** with `serviceWorkers: 'block'` when the flow doesn't test them. A service worker can serve the app's old files.
 
@@ -170,7 +176,7 @@ To dig further, read the `error-context.md` that Playwright writes in the failed
 
 - **The browser** is Playwright's own, with a fresh context, never a person's own.
 - **The browser build** is installed, and you installed nothing on the machine.
-- **The base URL** isn't production, unless the user said so.
+- **Where the tests walk a running product,** the base URL isn't production, unless the user said so.
 - **Each secret** comes from the environment, stays out of names, and is typed inside `flow.secret(field, act)`, with the trace off and no HTML or blob report.
 - **The pictures** come from one project, such as `chromium`.
 - **Nothing you started** is left running, except the server that shows the flow map, and nothing you didn't start is stopped.

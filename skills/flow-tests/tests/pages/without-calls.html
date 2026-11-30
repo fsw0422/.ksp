@@ -1,0 +1,55 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Shop Flow Map</title>
+<style>
+:root { --shot-width: 170px; --shot-height: 378px; --shot-corners: 11% / 5%; --closer-width: 440px; --caption-height: 176px; --description-lines: 6; }
+</style>
+<header class="bar">
+<h1>Shop Flow Map</h1>
+<p class="count">2 flows · 3 screens · last walked {walked}</p>
+<div class="tools">
+<div class="pick">
+<label for="flow">Show</label>
+<select id="flow" autocomplete="off">
+<option value="">All flows</option>
+<option value="0" data-title="Sign in">✗ Sign in</option>
+<option value="1" data-title="Sign up">✓ Sign up</option>
+</select>
+</div>
+<div class="zoom" role="group" aria-label="Zoom">
+<button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+<button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+<button id="zoom-fit" type="button">Fit</button>
+<button id="zoom-full" type="button">100%</button>
+</div>
+</div>
+</header>
+<main class="board" id="board" tabindex="0" aria-label="The map. It scrolls both ways.">
+<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger.</p>
+<div class="map" id="map" data-width="424" data-height="1244" style="width:424px;height:1244px">
+<svg class="arrows" width="424" height="1244" viewBox="0 0 424 1244" aria-hidden="true">
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker>
+<marker id="head-picked" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head-picked" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<path data-flows=" 0 " d="M170 681C212 681 212 365 254 365"/>
+<path data-flows=" 1 " d="M170 681C212 681 212 997 254 997"/>
+</svg>
+<figure class="screen" data-flows=" 0 1 " data-name="IDENT-001: Welcome" data-description="The app opens on a welcome screen." data-own="{&quot;0&quot;: &quot;screens/test-sign-in/01-welcome.gif&quot;, &quot;1&quot;: &quot;screens/test-sign-up/01-welcome.gif&quot;}" style="left:0px;top:316px"><figcaption><span class="rule">IDENT-001</span><span class="name">Welcome</span><span class="description" title="The app opens on a welcome screen.">The app opens on a welcome screen.</span></figcaption><button class="picture" type="button" aria-label="Show it larger: IDENT-001: Welcome"><img src="screens/test-sign-up/01-welcome.gif" alt="" loading="lazy" width="170" height="378"></button><ul class="ends"></ul></figure>
+<figure class="screen stopped" data-flows=" 0 " data-name="Home" style="left:254px;top:0px"><figcaption><span class="name">Home</span></figcaption><button class="picture" type="button" aria-label="Show it larger: Home"><img src="screens/test-sign-in/02-home.png" alt="" loading="lazy" width="170" height="378"></button><ul class="ends"><li class="failed" title="✗ Sign in">✗ Sign in</li></ul></figure>
+<figure class="screen" data-flows=" 1 " data-name="Setup" style="left:254px;top:632px"><figcaption><span class="name">Setup</span></figcaption><button class="picture" type="button" aria-label="Show it larger: Setup"><img src="screens/test-sign-up/02-setup.png" alt="" loading="lazy" width="170" height="378"></button><ul class="ends"><li class="passed" title="✓ Sign up">✓ Sign up</li></ul></figure>
+</div>
+</main>
+<dialog id="closer" aria-labelledby="closer-name">
+<div class="sheet">
+<h2 id="closer-name"></h2>
+<p class="description"></p>
+<img alt="">
+<p>Flows that walk through this screen:</p>
+<ul></ul>
+<button type="button">Close</button>
+</div>
+</dialog>
+<script>
+</script>

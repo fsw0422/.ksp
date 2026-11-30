@@ -32,15 +32,20 @@ def take_in(folder, saved, run, every):
 
 
 def keep_pictures(folder, name, steps):
-    """Copy the flow's pictures into the map folder, in place of the ones from its earlier run."""
+    """Copy the flow's pictures into the map folder, in place of the ones from its earlier run.
+
+    Each step keeps what it tells, such as its description, and points to the copy of its picture.
+    A step that shows a text has no picture to copy, so it is kept as it is.
+    """
     screens = pictures_of(folder, name)
     shutil.rmtree(screens, ignore_errors=True)
-    screens.mkdir(parents=True)
-    kept = []
-    for step in steps:
-        shutil.copy2(step['picture'], screens / step['picture'].name)
-        kept.append({'name': step['name'], 'picture': f'{SCREENS}/{name}/{step["picture"].name}'})
-    return kept
+    return [keep_picture(screens, name, step) if 'picture' in step else step for step in steps]
+
+
+def keep_picture(screens, name, step):
+    screens.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(step['picture'], screens / step['picture'].name)
+    return {**step, 'picture': f'{SCREENS}/{name}/{step["picture"].name}'}
 
 
 def pictures_of(folder, name):

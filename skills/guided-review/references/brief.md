@@ -5,7 +5,7 @@ A workflow hands the [guided review](../SKILL.md) a brief: what to review, and w
 | Field | What it holds | Default with no workflow |
 | --- | --- | --- |
 | **Comparison** | Each repository's base and head, and where to read it: a worktree folder, or a branch or commit | As [Find the comparison](#find-the-comparison) describes |
-| **Why** | What the change must do, and its version, such as requirement IDs at a spec commit, or a ticket's acceptance criteria | The PR description and the commit messages. If they don't say, ask |
+| **Why** | What the change must do, and its version, such as spec IDs at the commit where the stories were accepted, or a ticket's acceptance criteria | The PR description and the commit messages. If they don't say, ask |
 | **Starting plan** | A chunk map planned before building, or one chunk per acceptance criterion | Chunks cut from the diff |
 | **Checks** | Checks already run, each with the commits it covered and its findings | Whatever is visible, such as CI on a PR, plus a bug review if none ran and the change has code |
 | **Extra rules** | Rules to check each chunk against, such as a domain glossary or team conventions | None |
@@ -36,11 +36,10 @@ All made up. A workflow writes its brief down in its own words; these show what 
 ```text
 Comparison   backend: 6ace5c4..72894cf, in backend-initial-class-recovery
              frontend: 1b7d3e0..9b3e1d4, in frontend-initial-class-recovery
-             specs: 1d9e0b2..4c7a113, in specs-initial-class-recovery
-Why          REC-012 and REC-013, at spec commit 4c7a113
+Why          REC-012 and REC-013, as the stories were accepted at frontend commit 4c7a113
 Plan         the chunk map in the work record
 Checks       cleanup pass: no edits. Bug review at medium: 1 fixed, 1 plausible. Test merges: clean. 18 tests pass
-Extra rules  domain mapping, the spec guardrail, --breaking
+Extra rules  the stories, domain mapping, the story guardrail, the squash message, --breaking
 Edits        in the change's worktree, then its tests, the cleanup check, and one re-review
 Decision     "approve for initial", after which Spec Workflow squashes and merges
 Record       the change's entry in WORK_RECORD.md

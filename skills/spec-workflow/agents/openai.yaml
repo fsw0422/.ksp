@@ -1,4 +1,4 @@
 interface:
   display_name: "Spec Workflow"
-  short_description: "Keep specs and code in sync and prepare the next worktree"
-  default_prompt: "Use $spec-workflow to keep specs and code in agreement, clean up and bug-check code before a guided review and merge, and prepare the next worktree."
+  short_description: "Decide on a mock, then build it across repositories"
+  default_prompt: "Use $spec-workflow to decide what the user sees on a mock, build it in the frontend and the backend, clean up and bug-check the code before a guided review and merge, and prepare the next worktree."

@@ -17,7 +17,9 @@ Record the parent's worktree path, branch, base SHA, and why the change belongs 
 
 Name branches as described in [Name the branch and folder](../SKILL.md#name-the-branch-and-folder). Check branch and path lengths before creating them. If a name is too long, choose one shared replacement for every repository.
 
-If commit messages must be corrected later, keep the old tips, verify that the trees are unchanged, and update affected review SHAs. Don't force-push as part of a local correction.
+If commit messages must be corrected later, keep the old tips, verify that the trees are unchanged, and update affected review SHAs. Don't force-push as part of a local correction. Never correct a message that is on `main`: it's the record of its decisions, so a correction goes into a new commit's message.
+
+Check `git config core.commentChar` in each repository. It must be `;`, so that no path removes a line that starts with `#` from a commit message. Set it once where it isn't, as [Write it so that Git keeps it](writing-specs.md#write-it-so-that-git-keeps-it) describes. A repository's worktrees share that setting.
 
 ### Save a checkpoint
 
@@ -59,20 +61,25 @@ Save the complete child change in a commit, within the user's authorization. Rec
 git diff <base> <head>
 ```
 
-Check `git status` so intended uncommitted or untracked files aren't left out. Then run the [test merges](#test-merge-with-open-branches) on the committed head. Start the [guided review](guided-review.md) with its brief: the repositories, the base, head, and spec SHAs, the scope, the checks including the test merge results, the chunk map, and the destination. A checkpoint doesn't approve a merge. If the work is already committed, don't create an empty commit to mark it approved.
+Check `git status` so intended uncommitted or untracked files aren't left out. Then run the [test merges](#test-merge-with-open-branches) on the committed head.
+
+Draft each repository's squash message, as [Fold the messages at each squash](writing-specs.md#fold-the-messages-at-each-squash) describes. Keep each draft in a file beside the work record, outside every repository, such as `.squash-messages/<change>/backend.md`.
+
+Start the [guided review](guided-review.md) with the brief that [Fill the brief](guided-review.md#fill-the-brief) lists. A checkpoint doesn't approve a merge. If the work is already committed, don't create an empty commit to mark it approved.
 
 **Why:** the review must cover exact commits. Anything uncommitted, or changed afterwards, isn't what the user reviewed.
 
 Before merging, verify that:
 
 - the [review record](guided-review.md#the-review-record) covers the current inputs and destination
+- each squash message is the one the user approved, and still says what the change does
 - the cleanup result covers the same inputs and merge scope, or records why no code cleanup applies
 - the bug review covers the current code, or records why it was skipped
 - the parent is clean, and every child below the merging branch is resolved and removed
 - every required repository is current, checked, and approved, or verified unaffected
 - the test merges cover the current heads of this change and of every branch it was tested against, or were run again
 
-Unexpected changes to the parent, child, or spec need a fresh cleanup assessment of the affected work, and they cancel affected approvals. Update and check the work, then review the changed version. Never put a newer tip under an old approval.
+Unexpected changes to the parent, the child, or the accepted stories need a fresh cleanup assessment of the affected work, and they cancel affected approvals. Update and check the work, then review the changed version. Never put a newer tip under an old approval.
 
 ## Test-merge with open branches
 
@@ -129,12 +136,21 @@ Save the child tip under a durable recovery ref in `refs/recovery/`, so it stays
 git merge --squash <approved-child-sha>
 ```
 
-Inspect the staged result, then create **one** commit. Its only parent must be the parent HEAD recorded before the merge. It must contain the whole approved child change, including changes merged into the child earlier from its own children. Don't fast-forward, and don't copy the child's WIP commits into the parent. If the approved diff is empty, record that no change was needed instead of creating a dummy commit.
+Inspect the staged result, then create **one** commit, with the message that the user approved, from its file:
+
+```text
+git commit -F <workspace>/.squash-messages/<change>/<repo>.md
+```
+
+Never commit a squash through Git's editor, as [Write it so that Git keeps it](writing-specs.md#write-it-so-that-git-keeps-it) explains. Delete the message's file once the squash is checked.
+
+The commit's only parent must be the parent HEAD recorded before the merge. It must contain the whole approved child change, including changes merged into the child earlier from its own children. Don't fast-forward, and don't copy the child's WIP commits into the parent. If the approved diff is empty, record that no change was needed instead of creating a dummy commit.
 
 For a child based on the exact current parent, check that:
 
 - the resulting tracked files match the reviewed child tree
 - the staged change was the approved change, and exactly one new commit was added
+- `git log -1 --format=%B` shows the approved message whole, with each `## Decision:` heading
 - relevant checks pass on the combined result
 
 Record the parent-before, original-child, and squash-result SHAs, what was checked, and the recovery refs.
@@ -151,7 +167,7 @@ If a push to that branch starts a deployment, such as a release pipeline on `mai
 
 ### Merge across repositories
 
-Before starting, freeze every ready repository's inputs and the merge order. Merge the spec first by default. Record each successful squash and push right away.
+Before starting, freeze every ready repository's inputs and the merge order. Merge the backend first by default, then the frontend, so a route is in the parent before the screen that calls it. Record each successful squash and push right away.
 
 Squashing creates new commit IDs. When the approved content is verified unchanged, those expected new IDs don't cancel the remaining approvals in the batch. Unexpected changes to content or inputs do.
 
@@ -185,8 +201,8 @@ After a sync:
 
 - Record the new heads, and the recovery refs it printed, in the work record.
 - Read each rebased branch's summary. "Unchanged" means every one of its own commits has the same diff as before. Look at any commit it calls changed or dropped.
-- Check changed specs, APIs, callers, and relevant tests separately, before more work, a review, or a merge on that branch.
-- Reopen affected reviews: new heads, bases, or spec inputs make earlier approvals stale.
+- Check changed stories, contracts, callers, and relevant tests separately, before more work, a review, or a merge on that branch.
+- Reopen affected reviews: new heads, new bases, or newly accepted stories make earlier approvals stale.
 - Record each branch it left behind as needing a rebase, with its reason.
 
 To resolve a conflict, run the command sync printed, in that branch's worktree. If it can't be resolved within accepted decisions, leave the branch as it was, record it as blocked, and hold dependent merges until it's updated and checked.
@@ -199,7 +215,7 @@ Before removing or replacing content, verify that the saved refs or commits can 
 
 Stashes may hold older saved work, but they aren't part of the normal worktree flow. Honor an explicit instruction not to create checkpoint commits, and explain any dependent step this prevents.
 
-Use checks that fit the change: focused behavior tests, relevant type, lint, and build checks, then the affected paths through the combined system. Report what actually ran. Keep local checks, live services, and phone or device tests apart in the report. Testing a child doesn't test all the parent work it inherited, and a clean rebase doesn't prove spec agreement.
+Use checks that fit the change: focused behavior tests, relevant type, lint, and build checks, then the flow tests of the affected paths. Report what actually ran. Keep local checks, emulator runs, and what the user tried by hand apart in the report. Testing a child doesn't test all the parent work it inherited, and a clean rebase doesn't prove that the code still matches the stories.
 
 Record evidence when a repository is unaffected instead of creating an empty counterpart commit. Keep source and result SHAs and actual results for each repository through the final release merge and worktree removal.
 
@@ -220,6 +236,6 @@ List each change's recovery refs in its work record entry. Delete the refs this 
 2. Checks there have passed.
 3. Its worktrees are removed.
 
-Note the deletion in the change's history summary. Ask the user before deleting anything else: refs or files this workflow didn't create, anything not listed in the work record (such as folders an older run saved outside Git), or anything that belongs to a change that is paused, blocked, or still in review.
+Note the deletion in the change's history summary. Ask the user before deleting anything else: refs or files this workflow didn't create, anything not listed in the work record, or anything that belongs to a change that is paused, blocked, or still in review.
 
 More examples: [Recovery data](worked-examples.md#recovery-data).

@@ -2,7 +2,7 @@
 
 This file explains Spec Workflow's rules in more detail, with several examples for each one. [SKILL.md](../SKILL.md) states the rules; read the matching section here when a rule's meaning, or how it applies to an unusual case, isn't clear.
 
-The examples use a made-up language-class app. Its spec repository is `specs`, its code lives in `backend` and `frontend`, and its integration branch is `initial`. A **Class** is one speaking lesson, a **Pause** stops a Class for a while, and the app saves each Class's audio.
+The examples use a made-up language-class app. Its repositories are `frontend` and `backend`, and its integration branch is `initial`. A **Class** is one speaking lesson, a **Pause** stops a Class for a while, and the app saves each Class's audio.
 
 ## Choosing the mode
 
@@ -10,41 +10,42 @@ The mode answers one question: does anything released depend on the old behavior
 
 ```mermaid
 flowchart TD
-    Flag{Does the request say --breaking?} -->|Yes| NotLive[Use --breaking]
+    Flag{Does the request say --breaking?} -->|Yes| Breaking[Use --breaking]
     Flag -->|No| Default{Does a standing user or project instruction set a default?}
     Default -->|Yes| UseDefault[Use that default]
     Default -->|No| Live[Use live]
 ```
 
-**Example: the project sets a default.** The workspace `AGENTS.md` says "use Spec Workflow with `--breaking` by default". The user asks, "add a retention period to Class", without a flag. The mode is `--breaking`, and the work record says where it came from: `Mode: --breaking, from the project default`. The spec gets the new retention rule directly, the code adds the field, and no migration is written for old Classes.
+**Example: the project sets a default.** The workspace `AGENTS.md` says "use Spec Workflow with `--breaking` by default". The user asks, "add a retention period to Class", without a flag. The mode is `--breaking`, and the work record says where it came from: `Mode: --breaking, from the project default`. The new rule is agreed in plain words and becomes the title of a backend test, the code adds the field, and no migration is written for old Classes.
 
-**Example: no default.** In another project with no default, the user asks to rename the API field `duration` to `lengthSeconds`. The mode is live, so released clients that still send or read `duration` must keep working. The change adds `lengthSeconds`, keeps `duration` as a deprecated alias, and the spec records when the alias will be removed.
+**Example: no default.** In another project with no default, the user asks to rename the API field `duration` to `lengthSeconds`. The mode is live, so released clients that still send or read `duration` must keep working. The change adds `lengthSeconds`, keeps `duration` as a deprecated alias, and the contract records when the alias will be removed.
 
 **Example: a child keeps its family's mode.** While building the `--breaking` audio feature, the agent finds that the storage layer needs a fix and gives it its own branch. The fix stays `--breaking`. If it switched to live, it would start writing migrations for data shapes that the parent feature is replacing anyway.
 
 **Example: old test data.** The audio feature changes how Pause data is saved. The test phone still has Classes saved in the old shape, and they can no longer resume. Under `--breaking` there is no migration, but the agent may not delete those records on its own either. So the change says what happens to them, for example "old paused Classes show as ended", or the agent asks, "Reset the local test database? This deletes 3 test Classes," and waits for a yes.
 
-**Example: going live.** The app ships. The user tags the spec repository `release-1` and changes the default in the workspace `AGENTS.md` to live. A month later, a change wants to rename a field that `release-1` defines. Live mode applies now: the old name keeps working until a planned removal, because the released app still uses it.
+**Example: going live.** The app ships. The user tags each repository `release-1` and changes the default in the workspace `AGENTS.md` to live. A month later, a change wants to rename a field that `release-1` defines. Live mode applies now: the old name keeps working until a planned removal, because the released app still uses it.
 
-## Deciding whether the spec changes first
+## Deciding where a change starts
 
-A spec decision is any choice about what the product does, what an API promises, or what a shared word means. Code shouldn't make those choices on its own, because whatever the code does first tends to become the rule without anyone deciding it. Everything else, such as how the code is organized inside, is code-only work.
+A decision is any choice about what the product does, what an API promises, or what a shared word means. Code shouldn't make those choices on its own, because whatever the code does first tends to become the rule without anyone deciding it. What a user sees is decided on the mock, and what another system sees is decided in the contract. Everything else, such as how the code is organized inside, is code-only work.
 
 | Request | What happens | Why |
 | --- | --- | --- |
-| "The Pause button stays enabled after the third Pause" | A code-only fix. `PAUSE-002` already says the button must be disabled | The decision exists; the code just doesn't follow it |
-| "Show remaining Pauses on Home" | Spec first: add the rule, with a new ID, to the Pause feature document, review it, then build | It's new behavior the user will see |
-| "Rename `ClassRepo` to `ClassRepository`" | Code-only | It aligns the code with the spec's existing word |
-| "Call a Class a Lesson from now on" | Spec first | Every repository, API, and table uses that word |
+| "The Pause button stays enabled after the third Pause" | A code-only fix. `PAUSE-002` already says the button can't be tapped then | The decision exists; the code just doesn't follow it |
+| "Show remaining Pauses on Home" | The mock first: Home gets it, with a new ID and a description, and the user accepts the map. Then it's built in both repositories | It's new behavior the user will see |
+| "Let schools list their learners' Classes through the API" | The contract first: the operation is drafted, with an example of each answer | The callers will see only the contract |
+| "Rename `ClassRepo` to `ClassRepository`" | Code-only | It aligns the code with the word that the stories already use |
+| "Call a Class a Lesson from now on" | Decided with the user first. Then the words on the screens, their descriptions, and the code change together | Every screen, API, and table uses that word |
 | "Delete `formatLegacyPause()`, nothing uses it" | Code-only, after checking for dynamic uses | Removing unused internals changes nothing users see |
 
-**Example: the spec is unclear.** The spec says "Pauses are limited" but not how many, and the code allows three. The agent doesn't pick a number. It shows the code that enforces three, links the Pause feature document, and asks:
+**Example: a story is unclear.** `PAUSE-001` says "A Class allows a few Pauses", and the code allows three. The agent doesn't pick a number. It shows the code that enforces three, names the step, and asks:
 
-> The spec doesn't say how many Pauses a Class allows. The code allows three (`PauseService.ts`, line 41). Option A: write "three Pauses per Class" into `PAUSE-001`. Option B: choose a different number and change the code. Which do you want?
+> `PAUSE-001` doesn't say how many Pauses a Class allows. The code allows three (`PauseService.ts`, line 41). Option A: write "A Class allows three Pauses" into `PAUSE-001`. Option B: choose a different number and change the code. Which do you want?
 
 Code that depends on the answer waits. Unrelated work, such as a cleanup in another branch, can continue.
 
-**Example: where the reason goes.** Keeping recorded Class audio for later replay affects recording, recovery, history, and storage, and it's expensive to undo, so it gets a decision record such as `decisions/04-retained-class-audio.md`. Clearing a request timer once headers arrive affects one function, so its reason goes in the squash commit message:
+**Example: where the reason goes.** Every reason goes into a squash commit's message. Clearing a request timer once headers arrive affects one function, so a few lines are enough:
 
 ```text
 initial-request-timeout: Clear the timer when headers arrive
@@ -52,6 +53,116 @@ initial-request-timeout: Clear the timer when headers arrive
 A slow response body was being cut off by the request timer even though
 the server had already answered. The timer now only covers the wait for headers.
 ```
+
+Keeping recorded Class audio for later replay affects recording, recovery, history, and storage, and it's expensive to undo. So its squash message carries a decision record:
+
+```text
+initial-retained-audio: Keep recorded Class audio for replay
+
+Reopening a Class now plays its recording, and deleting an account
+deletes its recordings.
+
+## Decision: keep a Class's audio until the learner deletes the Class
+
+**Why:** learners asked to hear a Class again. Until now, the audio
+was deleted when the Class ended.
+
+**What it costs:** storage grows by about 15 MB for each 30-minute
+Class, and deleting an account must now delete its audio too.
+
+**Rejected:**
+
+- Keep it for 30 days: a learner can't tell which Classes they'll
+  want later.
+```
+
+**Example: a decision that changed on the way.** The branch's first commit said "keep the audio for 30 days". A later commit changed that to "until the learner deletes the Class". At the squash, the agent folds both messages into one record of what holds now, and shows it with the merge review. Nothing in it says that the decision was ever another one. The user corrects one sentence, and approves it with the merge.
+
+**Example: one choice, two repositories.** Keeping the audio changes the backend and the Player. Both squashes of `initial-retained-audio` carry the record, with the same title and the same reasons. The backend's message says that the audio is no longer deleted when a Class ends. The frontend's says that the Player now offers a replay. Both subjects start with `initial-retained-audio:`, so the two commits are easy to pair.
+
+**Example: the first release.** `initial` holds the squashes of 35 children. Its squash into `main` is one commit. Its message has each decision that still holds, once, in its latest state. It has no list of the 35 changes, and nothing about a decision that a later child replaced.
+
+**Example: finding a decision later.** A year on, someone asks why audio is never deleted. `git log --grep='^## Decision' --format='%h %ad %s' --date=short` lists the commits that decided something, and `git log -1 --format=%B a1b2c3d` shows that one's record. In a chat, "show the record of `a1b2c3d`" gives the same text with its headings drawn.
+
+**Example: a decision is replaced.** Next spring, a change deletes audio after a year, because storage got expensive. The old message on `main` stays as it is. The new squash's record says `Replaces "keep a Class's audio until the learner deletes the Class" (a1b2c3d)`, and why.
+
+**Example: a heading that Git removed.** The agent amended a message in Git's editor, and the `## Decision` line was gone. It writes the message into a file again, commits with `git commit --amend -F`, checks `core.commentChar`, and reads the result back with `git log -1 --format=%B`.
+
+## Sketching on a mock
+
+A mock is the cheapest thing a user can walk. Its screens are plain, its data is made up, and a flow test walks every path through it, so the flow map shows the whole story.
+
+**Example: an edge case that a real product can't show on demand.** A sign-in link stops working after 15 minutes. On the mock, the scenario "the link has expired" answers at once, so a flow test walks to "This link has expired", `VERIFY-004`, and the map shows that screen. A backend test with a made-up clock proves the 15 minutes, and names the same ID.
+
+**Example: a description in plain words.** The first draft says "On a 409, the Pause button is disabled". The user wouldn't know what a 409 is, and "disabled" says how the button is built. It becomes: "After the third Pause, the Pause button can't be tapped, and the screen says "No Pauses left"."
+
+**Example: the user changes the journey on the map.** The map shows the Player's failed state with **Try again**. The user says, "after a second failure, offer to go back to History instead." The agent adds the scenario "the audio fails twice", a step `AUDIO-004` with its description, and a third flow test, and draws the map again. The user accepts that map.
+
+**Example: what was chosen without being asked.** With the map, the agent says: "Chosen without being asked: Try again starts the loading from the beginning. Open: should History show a Class whose audio never loaded?" The user answers the open question before accepting, and the answer becomes a step.
+
+**Example: no look yet.** The user asks why the screens are plain text and plain buttons. The agent explains that the journey is decided first, and offers the look as the next step once the stories are accepted. The flow tests find **Try again** by its words, so they'll pass unchanged when it gets its colour.
+
+## The two sides and the contract
+
+One agent works in both repositories, and the two sides meet at the contract.
+
+**Example: what each screen needs.** After the stories for reopening a Class are accepted, the agent lists what the screens ask of their interface: "load a Class's audio: it sends the Class's ID, and gets the audio's address, or a failure that the learner can try again". It writes that into the contract as one operation with two answers, and the fake's two scenarios are checked against it.
+
+**Example: one change in two repositories.** The agent creates `frontend-initial-class-recovery` and `backend-initial-class-recovery` with the git-worktrees skill. It writes the contract and builds the backend, then calls the backend where the fake stood. While building, a question comes up: "should a Class that was never saved count as failed, or as empty?" The agent asks the user, and the code that depends on the answer waits.
+
+**Example: a shape must change.** While building the backend, the agent finds that the audio comes in several parts, not at one address. It doesn't change the route alone. The contract changes first, and the fake's answers follow it. The Player's story stays as it was, because the learner sees no difference.
+
+**Example: a change in one repository.** A slow query gets an index. Only the backend changes, in `backend-initial-history-index`. The work record says "Unaffected: frontend: no screen and no shape changes".
+
+## Testing the backend
+
+Each service is tested alone, and each adapter alone. Nothing tests them all together.
+
+**Example: a service alone.** `PAUSE-003` says the fourth Pause is refused. The test builds `PauseService` with `InMemoryClassRepository`, pauses three times, and expects the fourth to be refused. It needs no database, and it runs in milliseconds.
+
+**Example: an adapter alone.** `SqlClassRepository` is tested against the local database that the test's own container starts: a saved Class reads back the same, and of two saves of one Class, the newer stays. No service is involved.
+
+**Example: a third party's adapter.** A Pause's recap comes from an AI model. The adapter has no test. `PauseRecapService` chooses what goes into the recap, and a test proves that with a stub model. If the adapter grew a rule, such as "leave out the last unfinished sentence", that rule would move into the service.
+
+**Example: no test of the whole backend.** Someone proposes a test that starts the server with its real store and calls `POST /classes/{id}/pause`. It isn't written. The controller's test proves the route's shapes against the contract, the service's test proves the rule, and the adapter's test proves the saving.
+
+**Example: a speed target.** The contract says `listClasses` answers in 300 ms at P95. No load test is written. The operation reports its time, and the number is read from the product's dashboard while the release goes out to a tenth of the learners first.
+
+## The local runner
+
+The local runner starts the real frontend and backend on this machine, and the user tries them by hand.
+
+**Example: trying a change on a phone.** Before the merge review of the call feature, the agent offers a local run. The user says yes, and connects their phone. `./run.sh setup 001-initial-call-feature` starts the local stand-ins and the backend, and puts the app on the phone. The user makes a call and finds that the ring is too quiet. That goes back into the change.
+
+**Example: no phone connected.** The runner finds no device. It doesn't start an emulator instead. It says that no device is connected, and how to connect one.
+
+**Example: the runner's own tests.** A change adds a queue to the local stand-ins. The runner's test checks that the setup script asks for the queue, with the real start replaced by a stub. Running the runner's tests starts nothing.
+
+## An API's spec, as text
+
+An API that other systems call has no screen, so its spec is text in the backend repository: the contract, and a step for each thing a caller can meet.
+
+**Example: one call, three ways it can go.** "List a school's Classes" has three route tests. Each records the call, `GET /schools/{id}/classes`, and then its answer, as text. The flow map shows the call once, with an arrow to each answer: `SCHOOL-001` with two Classes, `SCHOOL-002` for a school that doesn't exist, and `SCHOOL-003` for another school's key.
+
+**Example: a description for a developer.** "Returns 404" says how the answer is built, and not what it means. The description becomes: "A caller that asks for a school that doesn't exist is told that there's no such school." The box under it shows the real answer, `404` with its body.
+
+**Example: a rule that no answer shows.** A school never gets another school's learners. No single answer can show that, so it's `SCHOOL-004`, the title of a service test.
+
+## Understanding existing code
+
+`--from-code` rebuilds what this workflow would have left behind, and draws the calls behind each flow.
+
+**Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description, the agent reads each step's calls from the code, and the map draws them under the screens. Then each finding is decided, and the user accepts the story.
+
+**Example: reading a flow's calls.** The user picks "Reopen a Class: the audio loads". Under the map, the calls light up from the Player's screen, through `loadAudio` and `GET /classes/{id}/audio`, to `AudioService.load` and the audio store. A click on the name of the loading screen leaves only that step's parts lit.
+
+**Example: a call nobody could read.** The Player hands the audio to a native module, and the agent can't follow the call into it. The chain ends at the module's name, and the story's list of parts that nobody read names it.
+
+**Example: only what changed.** In the worktree of `001-initial-call-feature`, two files differ from the parent. Two of the map's 14 flows pass through one of them, and the other file is new. The run walks those two flows again, writes flows for the new code, and says that twelve flows stayed as they were.
+
+**Example: a reason from the history.** A Class allows five Pauses. The commit that set the number says "raise the Pause limit from 3 to 5 for long Classes". The run quotes that, with the commit. For the 24-hour limit of a paused Class, the history says nothing, so the run names the reason as unknown.
+
+**Example: no page is written.** The user asks for an overview of the backend's layers. The agent writes no page into a repository. It draws the calls of the flows in question, and says in the chat where they differ from the hexagonal structure.
 
 ## Choosing a parent
 
@@ -103,7 +214,7 @@ Interruptions are normal. The rule is to keep everything recoverable, and to han
 
 **Example: a question during review.** The review is at chunk 2 when the user asks, "what's the status of the audio work?" The agent answers from the work record and Git, for example, "The storage fix is merged, and audio is in review at 'Restore audio'. Nothing is blocked." Then it returns to chunk 2 without changing anything.
 
-**Example: an unrelated spec change.** While audio is being built, the user decides that Review exercises should allow two retries instead of one. That has nothing to do with audio, so it doesn't go into the audio branch. It starts its own family from the accepted `initial`, for example `initial-review-retries`.
+**Example: an unrelated change.** While audio is being built, the user decides that Review exercises should allow two retries instead of one. That has nothing to do with audio, so it doesn't go into the audio branch. It starts its own family from the accepted `initial`, for example `initial-review-retries`.
 
 **Example: a prerequisite.** See [Choosing a parent](#choosing-a-parent). Whether it becomes a child or a sibling depends on whether it needs the current unfinished work.
 
@@ -111,7 +222,7 @@ Interruptions are normal. The rule is to keep everything recoverable, and to han
 
 The cleanup pass runs before the final review, so the review sees the final code. It may only make the code easier to read and change; it never changes what the code does.
 
-**Example: nothing to clean.** The change only edits spec documents. The agent records "no code cleanup applies: docs-only change" in the work record and moves on. It doesn't create an empty commit.
+**Example: nothing to clean.** The change only edits a README. The agent records "no code cleanup applies: docs-only change" in the work record and moves on. It doesn't create an empty commit.
 
 **Example: a helper left behind.** The change replaced every use of `saveTmp()` with the new audio store, so `saveTmp()` is now unused. The agent checks for dynamic uses, such as configuration, reflection, and dependency injection, finds none, removes the helper, and reruns the tests. In the review, the removal appears inside the chunk that stopped using it, so the user sees both together.
 
@@ -129,7 +240,7 @@ The bug review runs once on the whole change, after the cleanup pass and before 
 
 **Example: a plausible issue.** The bug review says `retryUpload()` might send the same chunk twice when the first reply arrives after the 10-second limit, and marks it plausible. The agent doesn't touch the code. In the retry chunk, under "Before you accept it", the user reads: "Possible double upload when the server is slow. Suggested change: send the chunk ID, so the server ignores a duplicate." The user says "do it", so the agent makes the edit, re-reviews `retryUpload.ts` once, and refreshes that chunk. Had the user said "leave it", the record would note that they kept the current code.
 
-**Example: a docs-only change.** `initial-repo-guides` only removes guide files and adds README sections. There's no code to check, so the agent records "Bug review: skipped, docs only". The spec checks still run.
+**Example: a docs-only change.** `initial-repo-guides` only removes guide files and adds README sections. There's no code to check, so the agent records "Bug review: skipped, docs only". The checks in [Before merging](writing-specs.md#before-merging) still run.
 
 **Example: a finding outside the change.** The bug review also flags old code in `AudioStore` that this change didn't touch. The agent doesn't fix it here. It records the finding under findings outside scope and tells the user, who can make it a change of its own.
 
@@ -137,7 +248,7 @@ The bug review runs once on the whole change, after the cleanup pass and before 
 
 A test merge shows, before the review, what this merge will do to the branches that are still open. Each example starts after the cleanup pass, with the change committed.
 
-**Example: a section that can move.** This change adds a "Production build check" section to the backend README, right before "Class issue decisions". The paused `initial-production-config` adds a "Production release" section in the same spot. The test merge exits with 1 and names the file:
+**Example: a section that can move.** This change adds a "Production build check" section to the backend README, right before "Local setup". The paused `initial-production-config` adds a "Production release" section in the same spot. The test merge exits with 1 and names the file:
 
 ```text
 $ git merge-tree --write-tree --name-only <change-head> initial-production-config
@@ -152,7 +263,7 @@ Where the new section sits doesn't matter much, so the agent moves it to the end
 
 **Example: both edits are needed.** This change, `initial-storage-fix`, adds a size check at the start of `saveChunk()`. The sibling `initial-retained-audio` rewrites the same first lines to keep a copy for replay. Moving either edit would make the code worse, and the two don't contradict each other. So the agent keeps this change as it is, and records in the sibling's entry: `Needs rebase: onto <sha>, after initial-storage-fix merged; expect a conflict in saveChunk.ts`. The review says so too. When the sibling rebases, the agent combines both edits by hand and reruns its tests.
 
-**Example: two answers to one question.** This change sets `PAUSE-001` to three Pauses per Class. The sibling `initial-short-classes`, which is in review, changes the same requirement row to two. The test merge conflicts on that row. That isn't a merge problem but a product decision, so the agent asks the user which rule wins before either branch merges.
+**Example: two answers to one question.** This change sets `PAUSE-001` to three Pauses per Class. The sibling `initial-short-classes`, which is in review, changes the same step's description to two. The test merge conflicts on that line. That isn't a merge problem but a product decision, so the agent asks the user which rule wins before either branch merges.
 
 **Example: not this change's conflict.** The paused `initial-profile-settings` conflicts with this change, but it also conflicts with `initial` alone, because of a commit that merged last week. Changing this branch wouldn't help. The agent adds the conflict to that branch's `Needs rebase` line and leaves this change as it is.
 
@@ -162,7 +273,7 @@ Approval is for exact commits. That's why the review comes after the cleanup pas
 
 The [guided-review](../../guided-review/SKILL.md) skill shows what a chunk looks like, and its [examples](../../guided-review/references/examples.md) cover which code goes in the chat, a prose chunk, and "looks good" in the middle. The examples below are Spec Workflow's own.
 
-**Example: a merge that fails halfway.** The approved change touches specs, backend, and frontend. The specs squash succeeds and is recorded, then the backend squash succeeds and is recorded, then the frontend squash hits a conflict. The agent saves the conflict state and resolves it. If the resolution changed anything the user approved, it shows that part again. When it resumes, it continues with frontend only, because specs and backend are already done.
+**Example: a merge that fails halfway.** The approved change touches the backend and the frontend. The backend squash succeeds and is recorded, then the frontend squash hits a conflict. The agent saves the conflict state and resolves it. If the resolution changed anything the user approved, it shows that part again. When it resumes, it continues with the frontend, because the backend is already done.
 
 **Example: an approval goes stale.** The user approves the backend change, but before the merge, a sibling merges into the same parent and the backend branch is rebased. The rebase changed two lines in the approved diff. The agent reopens only the chunk with those lines and asks again for that part.
 
@@ -201,22 +312,22 @@ The agent decides what's next by reading the work record and checking it against
 | Change | State |
 | --- | --- |
 | Class recovery | The user's top priority; waits for the storage fix |
-| Storage fix | Approved; specs merged, backend merge not done yet |
+| Storage fix | Approved; backend merged, frontend merge not done yet |
 | Search improvements | Ready to build; lower priority |
 
 Nothing is paused, and no review is waiting. The storage fix has a partial merge, and it blocks Class recovery, so finishing it comes first. Then Class recovery resumes. Search waits.
 
 The next-task summary:
 
-> **What:** Finish merging the storage fix into `initial`. The backend squash is still missing.
+> **What:** Finish merging the storage fix into `initial`. The frontend squash is still missing.
 >
-> **Why next:** Class recovery, your top priority, can't continue until the fix is in `initial`. The specs part has already merged.
+> **Why next:** Class recovery, your top priority, can't continue until the fix is in `initial`. The backend part has already merged.
 >
-> **Example:** Today the backend on `initial` saves one audio file per Class. After the merge it saves chunks, which recovery needs to restore a Class after the app closes.
+> **Example:** Today the backend on `initial` already saves a Class's audio in chunks, but the app on `initial` still asks for one file. After the merge it asks for chunks, which recovery needs to restore a Class after the app closes.
 >
-> **Next action:** Squash the approved backend commit `a1b2c3d` into `initial`, run the backend tests, and record the result.
+> **Next action:** Squash the approved frontend commit `a1b2c3d` into `initial`, run the frontend's flow tests, and record the result.
 >
-> Change `initial-storage-fix` · folder `backend-initial-storage-fix` · repository backend · branch `initial-storage-fix` · path `/work/app/backend-initial-storage-fix`
+> Change `initial-storage-fix` · folder `frontend-initial-storage-fix` · repository frontend · branch `initial-storage-fix` · path `/work/app/frontend-initial-storage-fix`
 
 ## The work record
 
@@ -229,9 +340,9 @@ The work record holds the current state only, so the agent can read it quickly a
 - **State:** in review
 - **Goal:** reopening a Class restores its saved audio
 - **Mode:** --breaking, from the project default
-- **Authorized:** build within the accepted spec; the merge isn't approved yet
+- **Authorized:** build within the accepted stories; the merge isn't approved yet
 - **Parent:** `initial`, because it needs no unfinished work from other branches
-- **Spec:** accepted at `9c1e2f0`
+- **Stories:** accepted at `9c1e2f0`, in the frontend
 - **Chunk map:** ✓ Save audio (backend) · ✓ Restore audio (backend, frontend) · ▶ Retry on failure (frontend)
 - **Review:** chunks "Save audio" and "Restore audio" accepted; "Retry on failure" open
 - **Needs rebase:** no
@@ -241,10 +352,8 @@ The work record holds the current state only, so the agent can read it quickly a
 **Example: after the merge.** The entry is deleted from `WORK_RECORD.md`, and one line goes into `WORK_HISTORY.md`:
 
 ```text
-2026-11-03  initial-class-recovery → initial  specs 285cf63, backend 9ff41d0, frontend 64c9f9d  recovery refs deleted 2026-11-05
+2026-11-03  initial-class-recovery → initial  backend 9ff41d0, frontend 64c9f9d  recovery refs deleted 2026-11-05
 ```
-
-**Example: an old log.** A workspace only has a long, old `COMMIT_REVIEW_QUEUE.md`. The agent leaves it untouched, builds `WORK_RECORD.md` from Git and the most recent entries in the old log, checking dates because the old log isn't in order, and tells the user it did so.
 
 ## Recovery data
 
@@ -254,4 +363,4 @@ Recovery data exists so nothing is lost if a step fails. It lives in Git, as ref
 
 **Example: something Git can't hold.** A bug only shows up with the test database on the phone, and the next step resets that database. The agent doesn't copy it on its own. It asks, "Should I export the test database before resetting it? It's about 40 MB," and waits for an answer.
 
-**Example: when it can go.** The storage fix's content is in `initial`, the backend tests passed there, and its worktrees are removed. The agent deletes the fix's recovery refs and notes that in its history line. Folders that an older run saved outside Git are different: the agent lists them and asks before deleting any.
+**Example: when it can go.** The storage fix's content is in `initial`, the backend tests passed there, and its worktrees are removed. The agent deletes the fix's recovery refs and notes that in its history line.

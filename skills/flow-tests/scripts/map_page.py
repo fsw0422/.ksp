@@ -11,7 +11,10 @@ from screen_tree import each
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
 BOX = 320, 378              # the most room a picture takes: a phone screen fills its height, a browser window its width
 PHONE = 1080, 2400          # the shape to draw when no picture gives its own, such as a made-up picture
+WIDE = 1280, 720            # the shape of a map without a picture, on which every step shows a text
 CAPTION, ENDS = 76, 58      # the room above a picture for its name, and below it for the flows that end there
+TALL_LINES, WIDE_LINES = 6, 4  # the most lines of a description: a phone's picture is narrow, so it gets more
+DESCRIPTION_LINE, DESCRIPTION_GAP = 16, 4  # the height of one such line, and the room between the name and the first
 PNG_START = b'\x89PNG\r\n\x1a\n'
 GIF_STARTS = b'GIF87a', b'GIF89a'
 RULES = re.compile(r'^((?:[A-Z][A-Z0-9]*-\d+)(?:, ?[A-Z][A-Z0-9]*-\d+)*): (.+)$', re.S)
@@ -42,10 +45,10 @@ PAGE = '''<meta charset="utf-8">
 <button id="zoom-fit" type="button">Fit</button>
 <button id="zoom-full" type="button">100%</button>
 </div>
-</div>
+{toggle}</div>
 </header>
 <main class="board" id="board" tabindex="0" aria-label="The map. It scrolls both ways.">
-<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger.</p>
+<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger.{more}</p>
 <div class="map" id="map" data-width="{width}" data-height="{height}" style="width:{width}px;height:{height}px">
 <svg class="arrows" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">
 <defs>
@@ -57,10 +60,13 @@ PAGE = '''<meta charset="utf-8">
 {screens}
 </div>
 </main>
-<dialog id="closer" aria-labelledby="closer-name">
+{region}<dialog id="closer" aria-labelledby="closer-name">
 <div class="sheet">
 <h2 id="closer-name"></h2>
+<p class="description"></p>
+<ul class="chains"></ul>
 <img alt="">
+<pre class="text"></pre>
 <p>Flows that walk through this screen:</p>
 <ul></ul>
 <button type="button">Close</button>
@@ -69,31 +75,44 @@ PAGE = '''<meta charset="utf-8">
 <script>
 {script}</script>
 '''
+TEXT_HINT = ' A step without a screen shows its text. Click it to read all of it.'
 
 
 class Layout:
-    """Where things go on the map, for pictures of one shape, such as a phone's or a browser window's."""
+    """Where things go on the map, for pictures of one shape, such as a phone's or a browser window's.
 
-    def __init__(self, picture_size):
+    On a map that describes a screen, every caption has the room for a description, so the rows stay even.
+    A map that describes none keeps the sizes it always had.
+    """
+
+    def __init__(self, picture_size, described=False):
         width, height = picture_size
         scale = min(BOX[0] / width, BOX[1] / height)
         self.width, self.height = round(width * scale), round(height * scale)
-        self.column = self.width + 84    # from one step to the next, with room for the arrow
-        self.row = CAPTION + self.height + ENDS + 20
         self.tall = height > width
+        self.lines = (TALL_LINES if self.tall else WIDE_LINES) if described else 0
+        self.caption = CAPTION + (DESCRIPTION_GAP + self.lines * DESCRIPTION_LINE if described else 0)
+        self.column = self.width + 84    # from one step to the next, with room for the arrow
+        self.row = self.caption + self.height + ENDS + 20
 
     def shape(self):
         """The page's sizes for this shape, as CSS variables."""
         corners = '11% / 5%' if self.tall else '8px'  # a phone's round corners, at any size
         closer = 440 if self.tall else 960            # the widest a picture shows when it's clicked
-        return (f'--shot-width: {self.width}px; --shot-height: {self.height}px; '
-                f'--shot-corners: {corners}; --closer-width: {closer}px;')
+        sizes = (f'--shot-width: {self.width}px; --shot-height: {self.height}px; '
+                 f'--shot-corners: {corners}; --closer-width: {closer}px;')
+        if self.lines:
+            sizes += f' --caption-height: {self.caption}px; --description-lines: {self.lines};'
+        return sizes
 
 
 def picture_size(path):
-    """A PNG's or a GIF's width and height, from its header, or None for any other file, or one cut off."""
-    with open(path, 'rb') as file:
-        header = file.read(24)
+    """A PNG's or a GIF's width and height, from its header, or None for any other file, or one cut off or gone."""
+    try:
+        with open(path, 'rb') as file:
+            header = file.read(24)
+    except OSError:
+        return None
     if header[:8] == PNG_START and header[12:16] == b'IHDR' and len(header) >= 24:
         return struct.unpack('>II', header[16:24])
     if header[:6] in GIF_STARTS and len(header) >= 10:
@@ -102,15 +121,21 @@ def picture_size(path):
 
 
 def layout_for(folder, screens):
-    """The layout for the first picture that gives its size: all pictures of a run come from one screen."""
-    for screen in screens:
-        size = picture_size(folder / screen.picture)
+    """The layout for the first picture that gives its size: all pictures of a run come from one screen.
+
+    A map without a picture, on which every step shows a text, gets the wide shape.
+    """
+    described = any(screen.description for screen in screens)
+    pictures = [screen.picture for screen in screens if screen.picture]
+    for picture in pictures:
+        size = picture_size(folder / picture)
         if size and all(size):
-            return Layout(size)
-    return Layout(PHONE)
+            return Layout(size, described)
+    return Layout(PHONE if pictures else WIDE, described)
 
 
-def draw(title, flows, starts, rows, layout):
+def draw(title, flows, starts, rows, layout, calls):
+    """The page. `calls` is the calls' share of it, from calls_page.py: every piece is empty on a map without calls."""
     screens = list(each(starts))
     width = (max(screen.depth for screen in screens) + 1) * layout.column - (layout.column - layout.width)
     height = round(rows * layout.row) - 20
@@ -120,9 +145,12 @@ def draw(title, flows, starts, rows, layout):
         style=(ASSETS / 'flow-map.css').read_text(encoding='utf-8'),
         script=(ASSETS / 'flow-map.js').read_text(encoding='utf-8'),
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
+        toggle=calls.toggle, region=calls.region,
+        more=(TEXT_HINT if any(not screen.picture for screen in screens) else '') + calls.hint,
         width=width, height=height,
         arrows='\n'.join(arrow(screen, follower, layout) for screen in screens for follower in screen.next.values()),
-        screens='\n'.join(figure(screen, flows, layout) for screen in screens))
+        screens='\n'.join(figure(screen, flows, layout, calls.screen(number), calls.chooser(number))
+                          for number, screen in enumerate(screens)))
 
 
 def count_line(flows, screens):
@@ -142,27 +170,44 @@ def option(number, flow):
     return f'<option value="{number}" data-title="{html.escape(flow["title"])}">{label(flow)}</option>'
 
 
-def figure(screen, flows, layout):
+def figure(screen, flows, layout, its_calls='', chooser=''):
+    """A screen at its place.
+
+    On a map with calls, a screen that has calls tells them, and a button around its name chooses it: calls_page.py
+    writes both.
+    """
     stopped = any(flows[number]['outcome'] == 'failed' for number in screen.ends)
     ends = ''.join(f'<li class="{html.escape(flows[number]["outcome"] or "")}" title="{label(flows[number])}">'
                    f'{label(flows[number])}</li>' for number in screen.ends)
     name = html.escape(screen.name)
     return (f'<figure class="screen{" stopped" if stopped else ""}" data-flows="{numbers(screen.flows)}" '
-            f'data-name="{name}"{own_pictures(screen)} '
+            f'data-name="{name}"{whole_description(screen)}{own_pictures(screen)}{its_calls} '
             f'style="left:{left(screen, layout)}px;top:{top(screen, layout)}px">'
-            f'<figcaption>{caption(screen.name)}</figcaption>'
-            f'<button class="picture" type="button" aria-label="Show it larger: {name}">'
-            f'<img src="{quote(screen.picture)}" alt="" loading="lazy" '
-            f'width="{layout.width}" height="{layout.height}"></button>'
+            f'<figcaption>{chooser}{caption(screen.name)}{"</button>" if chooser else ""}{description(screen)}'
+            f'</figcaption>'
+            f'<button class="picture{"" if screen.picture else " text"}" type="button" '
+            f'aria-label="Show it larger: {name}">{showing(screen, layout)}</button>'
             f'<ul class="ends">{ends}</ul></figure>')
+
+
+def showing(screen, layout):
+    """What the screen shows: its picture, or the text of a step without a screen.
+
+    The page cuts a text off where the picture's box ends.
+    """
+    if not screen.picture:
+        return f'<code>{html.escape(screen.text or "")}</code>'
+    return (f'<img src="{quote(screen.picture)}" alt="" loading="lazy" '
+            f'width="{layout.width}" height="{layout.height}">')
 
 
 def own_pictures(screen):
     """For a screen that flows share: each flow's own picture of it, which the page shows once that flow is picked.
 
     A step's clip shows what its flow did on the screen, and two flows can do different things there.
+    On a screen that shows a text, one flow's picture is enough: it takes the text's place once that flow is picked.
     """
-    if len(screen.own) < 2:
+    if len(screen.own) < (2 if screen.picture else 1):
         return ''
     own = json.dumps({str(number): quote(picture) for number, picture in screen.own.items()})
     return f' data-own="{html.escape(own)}"'
@@ -174,6 +219,19 @@ def caption(name):
     if not rules:
         return f'<span class="name">{html.escape(name)}</span>'
     return f'<span class="rule">{html.escape(rules[1])}</span><span class="name">{html.escape(rules[2])}</span>'
+
+
+def description(screen):
+    """What the screen's rule says, under its name. The page cuts it after a few lines, so its title holds all of it."""
+    if not screen.description:
+        return ''
+    text = html.escape(screen.description)
+    return f'<span class="description" title="{text}">{text}</span>'
+
+
+def whole_description(screen):
+    """For the large view, which shows the description in full."""
+    return f' data-description="{html.escape(screen.description)}"' if screen.description else ''
 
 
 def arrow(screen, follower, layout):
@@ -199,4 +257,4 @@ def top(screen, layout):
 
 
 def middle(screen, layout):
-    return top(screen, layout) + CAPTION + layout.height // 2
+    return top(screen, layout) + layout.caption + layout.height // 2

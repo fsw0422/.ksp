@@ -90,33 +90,37 @@ install, and it never touches the shared browser window.
 
 ### Flow tests
 
-`flow-tests` holds what end-to-end flow tests share on every platform: how to
-write a flow test that walks one journey and names the rules it proves, the
-pictures a run leaves, and the scripts that draw them. `flow_sheets.py` cuts a
-clip of each step from the recorded frames and inputs, and draws the still and
-moving flow sheets. It runs with `uv run --no-project --with pillow`, so it
-needs uv and brings its own Pillow. `flow_map.py` joins all flows on one page,
-and needs only Python 3.
+`flow-tests` holds what flow tests share on every platform: how to write a flow
+test that walks one path of a user story on the app's mock, with a spec ID and
+a description on each step, the pictures a run leaves, and the scripts that
+draw them. `flow_sheets.py` cuts a clip of each step from the recorded frames
+and inputs, and draws the still and moving flow sheets. It runs with
+`uv run --no-project --with pillow`, so it needs uv and brings its own Pillow.
+`flow_map.py` joins all flows on one page, where each screen shows its spec ID
+and description, and a step with no screen, such as a call to an API, shows as
+a box of text. Under the screens, it draws the calls that the code makes for
+each flow, and lights up those of the flow or the screen that is picked. It
+needs only Python 3.
 
 ### Android device tests
 
-`android-device-tests` is know-how for end-to-end tests that drive a real Android
-app on an emulator through adb: the emulator's one-time setup, starting it
-safely, reading the screen with the app's animations on, recording the frames
-and taps for `flow-tests` to draw, and the traps found so far. It needs the
-Android SDK's emulator and adb. The e2e repository brings its own Python tools,
-such as `uiautomator2` and `grpcio-tools`.
+`android-device-tests` is know-how for flow tests that drive an Android app on
+an emulator through adb: the emulator's one-time setup, starting it safely,
+reading the screen with the app's animations on, recording the frames and taps
+for `flow-tests` to draw, and the traps found so far. It needs the Android
+SDK's emulator and adb. The repository that holds the tests brings its own
+Python tools, such as `uiautomator2` and `grpcio-tools`.
 
 ### Web browser tests
 
-`web-browser-tests` is know-how for end-to-end tests that drive a web app in a
-Playwright test browser: test data made by the project's own means, finding
-things the way a user does, keeping secrets out of pictures and traces, and the
-traps found so far. Its `assets/` holds a recorder for `@playwright/test` that
-reads Chromium's screencast and the page's own clicks and typing, in the format
-`flow-tests` draws. It needs Node. The e2e repository brings Playwright, and
-`npx playwright install chromium` downloads its browser, which the skill leaves
-to you.
+`web-browser-tests` is know-how for flow tests that drive a web app in a
+Playwright test browser: starting the app as its mock, finding things the way
+a user does, keeping secrets out of pictures and traces, and the traps found
+so far. Its `assets/` holds a recorder for `@playwright/test` that reads
+Chromium's screencast and the page's own clicks and typing, in the format
+`flow-tests` draws. It needs Node. The repository that holds the tests brings
+Playwright, and `npx playwright install chromium` downloads its browser, which
+the skill leaves to you.
 
 ### Git worktrees
 

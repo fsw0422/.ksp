@@ -20,19 +20,19 @@ python3 <this skill's folder>/scripts/worktree.py add <repo> <branch> [--from <p
 - `--from`: the branch the new branch builds on. The new branch starts at its head, and the script records it as the parent, so `sync` keeps the new branch on that head. A commit or a tag works too, but then no parent is recorded.
 - `--env-from`: the checkout to copy the `.env` and IntelliJ files from. By default, it's the checkout where `--from` is checked out, or else `<repo>`.
 
-For example, run from the ichbinkalt workspace (made up):
+For example, run from the shop workspace (made up):
 
 ```bash
-python3 <this skill's folder>/scripts/worktree.py add ichbinkalt-backend 001-initial-pause-limit --from 001-initial
+python3 <this skill's folder>/scripts/worktree.py add shop-backend 001-initial-pause-limit --from 001-initial
 ```
 
 ```text
-Created /Users/kev/projects/ichbinkalt/ichbinkalt-backend-001-initial-pause-limit on new branch 001-initial-pause-limit from 001-initial at 6c671b9
+Created /Users/kev/projects/shop/shop-backend-001-initial-pause-limit on new branch 001-initial-pause-limit from 001-initial at 6c671b9
 Parent: 001-initial, so sync keeps 001-initial-pause-limit on its head
-.env: copied from /Users/kev/projects/ichbinkalt/ichbinkalt-backend-001-initial
-.idea: copied 4 files from /Users/kev/projects/ichbinkalt/ichbinkalt-backend-001-initial
-ichbinkalt.code-workspace: added
-ichbinkalt IntelliJ workspace: added. To load it now, right-click it in IntelliJ's Project view and choose Load Project. Otherwise IntelliJ loads it at its next start.
+.env: copied from /Users/kev/projects/shop/shop-backend-001-initial
+.idea: copied 4 files from /Users/kev/projects/shop/shop-backend-001-initial
+shop.code-workspace: added
+shop IntelliJ workspace: added. To load it now, right-click it in IntelliJ's Project view and choose Load Project. Otherwise IntelliJ loads it at its next start.
 ```
 
 If the parent is behind its own copy on the remote, as of the last fetch, the script adds a line such as `Note: 001-initial is 2 commits behind origin/001-initial, as of the last fetch. Pull it, then run sync.` It never fetches by itself.
@@ -45,13 +45,13 @@ The script does six more things:
 4. **Updates the VS Code workspace file.** Each `.code-workspace` file beside the main checkout that lists the main checkout gets the new folder, with a relative path, in sorted place. When the folder has no `.code-workspace` file at all, it creates `<folder>.code-workspace`, with the folder itself as a root named `<folder> (root)`, so step 5 sets it up. It never does this in the home folder, a temporary folder, or a folder inside a Git checkout, and it leaves an existing workspace file without such a root as it is:
 
    ```text
-   ichbinkalt.code-workspace: created, with ichbinkalt as its root
+   shop.code-workspace: created, with shop as its root
    ```
 5. **Shows each checkout once.** A workspace can list its own folder as a root, with `"path": "."`, to show the files beside the checkouts. In such a workspace, every Git checkout in that folder is listed as its own folder, and none shows inside the root. So the script lists each checkout there that the workspace doesn't list yet, then hides the listed folders in the root's `.vscode/settings.json`, in `files.exclude` and `files.watcherExclude`. The root then shows only the loose files and other folders. It hides a new worktree before creating it, so the folder never shows in the root, even for a moment. It does this on every `add`, `remove` and `sync`, so it also catches checkouts made elsewhere, such as a clone or a worktree from another tool, and creates the settings file when needed:
 
    ```text
-   ichbinkalt.code-workspace: lists ichbinkalt-docs
-   ichbinkalt/.vscode/settings.json: hides ichbinkalt-backend-001-initial-pause-limit, ichbinkalt-docs
+   shop.code-workspace: lists shop-docs
+   shop/.vscode/settings.json: hides shop-backend-001-initial-pause-limit, shop-docs
    ```
 
    A checkout taken out of the workspace in VS Code comes back at the next run while it's still in the folder. To drop one for good, move it out of the folder or delete it.
@@ -60,7 +60,7 @@ The script does six more things:
 6. **Updates the IntelliJ workspace.** When `.idea/jb-workspace.xml` beside the main checkout is a multi-project workspace, every Git checkout in that folder is listed in it as a subproject, as in VS Code. So it lists the new folder, with the main checkout's Git remote, and any checkout there it doesn't list yet, with that checkout's `origin` remote, each under its folder name. When the folder has no `.idea` at all, it creates the workspace first, with the same exceptions as step 4: never in the home folder, a temporary folder, or a folder inside a Git checkout. A folder whose `.idea` belongs to an ordinary IntelliJ project stays as it is. It does this on every `add`, `remove` and `sync`:
 
    ```text
-   ichbinkalt IntelliJ workspace: lists ichbinkalt-docs. IntelliJ loads them at its next start, or right away with Load Project on each in its Project view.
+   shop IntelliJ workspace: lists shop-docs. IntelliJ loads them at its next start, or right away with Load Project on each in its Project view.
    ```
 
    IntelliJ watches that file, so new entries show up in its Project view at once. It loads their modules and builds at its next start, which for many new entries can take a while, or right away with **Load Project**.
@@ -156,7 +156,7 @@ It first removes the folder's entries from the same VS Code and IntelliJ workspa
 **When IntelliJ has loaded the folder,** it stops before removing anything. IntelliJ then links the folder's Gradle build in `gradle.xml`, its Maven build in `misc.xml`, or its modules in `modules.xml`, and only IntelliJ can unlink those safely:
 
 ```text
-Stopped before removing anything: IntelliJ still has ichbinkalt-backend-001-initial-pause-limit loaded in the ichbinkalt IntelliJ workspace, in gradle.xml. Right-click it in IntelliJ's Project view, choose Remove 'ichbinkalt-backend-001-initial-pause-limit' from Workspace, then run remove again.
+Stopped before removing anything: IntelliJ still has shop-backend-001-initial-pause-limit loaded in the shop IntelliJ workspace, in gradle.xml. Right-click it in IntelliJ's Project view, choose Remove 'shop-backend-001-initial-pause-limit' from Workspace, then run remove again.
 ```
 
 A folder that IntelliJ lists but never loaded needs nothing from the user: the script takes its entry out itself.
@@ -168,10 +168,10 @@ An outer root, such as `"path": "."`, keeps hiding the folder until `git worktre
 Then it deals with the branch. When its parent already has all its work, the script deletes the branch here and its copy on the remote, after saving its tip as `refs/recovery/removed/<time>/<branch>`. It fetches first, so a branch merged on the remote, such as through a pull request, counts even before you pull its parent.
 
 ```text
-ichbinkalt.code-workspace: removed
-ichbinkalt IntelliJ workspace: removed
-Removed /Users/kev/projects/ichbinkalt/ichbinkalt-backend-001-initial-pause-limit.
-ichbinkalt/.vscode/settings.json: no longer hides ichbinkalt-backend-001-initial-pause-limit
+shop.code-workspace: removed
+shop IntelliJ workspace: removed
+Removed /Users/kev/projects/shop/shop-backend-001-initial-pause-limit.
+shop/.vscode/settings.json: no longer hides shop-backend-001-initial-pause-limit
 Deleted branch 001-initial-pause-limit: 001-initial has all its work. Its tip is saved as refs/recovery/removed/2026-11-08-171500/001-initial-pause-limit.
 origin/001-initial-pause-limit: deleted from origin
 ```
@@ -199,7 +199,7 @@ flowchart TD
 
 ```text
 Stopped before removing anything: deleting origin/001-initial-pause-limit would close the pull requests from it, and close or retarget those into it:
-  #12 Add the Pause limit (from it): https://github.com/example/ichbinkalt-backend/pull/12
+  #12 Add the Pause limit (from it): https://github.com/example/shop-backend/pull/12
 Merge or close them first, or run remove again with --close-prs.
 ```
 

@@ -1,4 +1,7 @@
-"""Read the flows a test run left behind: one folder of numbered step pictures for each flow."""
+"""Read the flows a test run left behind: one folder for each flow, with a numbered picture of each step.
+
+A step without a screen, such as a call to a public API, has a text in flow.json in place of its picture.
+"""
 import json
 import re
 from datetime import datetime
@@ -8,7 +11,7 @@ RULE_IN_FILE_NAME = re.compile(r'^([a-z][a-z0-9]*)-(\d{3,})-(.+)$')
 
 
 def read_run(pictures):
-    """The run's flows, by folder name. A folder with no step pictures isn't a flow."""
+    """The run's flows, by folder name. A folder with no step pictures and no step texts isn't a flow."""
     flows = {folder.name: read_flow(folder) for folder in sorted(pictures.iterdir()) if folder.is_dir()}
     return {name: flow for name, flow in flows.items() if flow}
 
@@ -18,21 +21,46 @@ def read_flow(folder):
     steps = steps_told(folder, told) or steps_by_file_name(folder)
     if not steps:
         return None
-    newest = max(step['picture'].stat().st_mtime for step in steps)
     return {'title': told.get('title') or title_from(folder.name), 'outcome': told.get('outcome'),
-            'walked': datetime.fromtimestamp(newest).strftime('%Y-%m-%d %H:%M'), 'steps': steps}
+            'walked': walked(folder, steps), 'steps': steps}
+
+
+def walked(folder, steps):
+    """When the flow was walked: the time of its newest picture, or of its flow.json when all its steps are text."""
+    times = [step['picture'].stat().st_mtime for step in steps if 'picture' in step]
+    newest = max(times) if times else (folder / 'flow.json').stat().st_mtime
+    return datetime.fromtimestamp(newest).strftime('%Y-%m-%d %H:%M')
 
 
 def told_by(folder):
-    """What the flow's own flow.json says: its title, its outcome, and its steps' exact names."""
+    """What the flow's own flow.json says: its title, its outcome, and its steps' exact names and descriptions."""
     file = folder / 'flow.json'
     return json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
 
 
 def steps_told(folder, told):
-    """The steps that flow.json names, as far as their pictures are there."""
-    return [{'name': step['name'], 'picture': shown(folder / step['picture'])}
-            for step in told.get('steps', []) if (folder / step['picture']).is_file()]
+    """The steps that flow.json names, as far as each has something to show."""
+    steps = []
+    for step in told.get('steps', []):
+        showing = shown_by(folder, step)
+        if showing:
+            steps.append({'name': step['name'], **described(step), **showing})
+    return steps
+
+
+def shown_by(folder, step):
+    """What a step shows: its picture, as far as the file is there, or the text of a step that names no picture."""
+    if step.get('picture'):
+        picture = folder / step['picture']
+        return {'picture': shown(picture)} if picture.is_file() else None
+    text = step.get('text')
+    return {'text': text} if isinstance(text, str) and text.strip() else None
+
+
+def described(step):
+    """The step's description on one line, however its test wrapped it. A step without one gets no key for it."""
+    description = ' '.join((step.get('description') or '').split())
+    return {'description': description} if description else {}
 
 
 def steps_by_file_name(folder):

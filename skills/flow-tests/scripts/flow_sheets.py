@@ -4,6 +4,7 @@
 
 Beside each flow's step pictures, it writes a clip for each step where something happens, such as
 `02-the-email-screen.gif`, the still sheet `flow.png`, and, when a step has a clip, the moving sheet `flow.gif`.
+A step that shows a text in place of a picture, such as a call to an API, is left out of the clips and the sheets.
 """
 import argparse
 import json
@@ -33,14 +34,16 @@ def draw_flow(folder):
     """Draw one flow. The still sheet comes first, so an error in a clip costs no more than that clip."""
     told = json.loads((folder / 'flow.json').read_text(encoding='utf-8'))
     title = told.get('title') or folder.name
-    steps = [step for step in told.get('steps', []) if (folder / Path(step['picture']).name).is_file()]
+    steps, texts = pictured(folder, told.get('steps', []))
     if not steps:
-        return [f'{title}: no step pictures, so nothing to draw']
+        nothing = ('its steps show text, not pictures, so there is no sheet to draw' if texts
+                   else 'no step pictures, so nothing to draw')
+        return [f'{title}: {nothing}']
     stills = [read(folder / Path(step['picture']).name) for step in steps]
     sheet = Sheet(title, told.get('outcome'), [step['name'] for step in steps], stills[0].size)
     still = sheet.still(stills)
     still.save(folder / 'flow.png', optimize=True)
-    notes = []
+    notes = [f'{texts} text step{"" if texts == 1 else "s"} left out of the sheet'] if texts else []
     try:
         clips = cut_clips(folder, told, steps, notes, sheet.tile)
     except Exception as error:  # noqa: BLE001 - the still sheet stays, and so do the other flows
@@ -54,6 +57,12 @@ def draw_flow(folder):
         except Exception as error:  # noqa: BLE001 - the still sheet and the clips stay
             notes.append(f'no moving sheet: {error}')
     return [summary(folder, title, steps, clips)] + [f'  {note}' for note in notes]
+
+
+def pictured(folder, steps):
+    """The steps to draw, which are those whose picture is there, and how many steps show a text in place of one."""
+    drawn = [step for step in steps if step.get('picture') and (folder / Path(step['picture']).name).is_file()]
+    return drawn, sum(1 for step in steps if not step.get('picture') and step.get('text'))
 
 
 def cut_clips(folder, told, steps, notes, tile):

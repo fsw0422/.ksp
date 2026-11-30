@@ -3,10 +3,12 @@
   var board = document.getElementById('board');
   var flow = document.getElementById('flow');
   var closer = document.getElementById('closer');
+  var calls = document.getElementById('calls');  // only a map with calls has the region under the board
   var parts = map.querySelectorAll('[data-flows]');
   var shared = map.querySelectorAll('[data-own]');
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var level = 1;
+  var chosen = null;  // the screen whose calls are lit
 
   // Picking a flow fades everything that isn't on its path, and brings its first screen into view.
   flow.addEventListener('change', function () {
@@ -15,31 +17,53 @@
     map.classList.toggle('picked', wanted !== null);
     parts.forEach(function (part) {
       var on = wanted === null || part.dataset.flows.indexOf(wanted) !== -1;
+      var name = part.querySelector('.choose');
       part.classList.toggle('off', !on);
+      if (name) name.disabled = !on;  // a faded screen can't be chosen, so the keyboard passes its name by
       if (on && wanted !== null && !first && part.classList.contains('screen')) first = part;
     });
     if (first) first.scrollIntoView({ block: 'center', inline: 'start', behavior: calm ? 'auto' : 'smooth' });
     shared.forEach(showOwn);
+    // A chosen screen that the picked flow doesn't walk is let go.
+    if (chosen && chosen.classList.contains('off')) choose(chosen);
+    else light();
   });
 
   // A screen that flows share shows the clip of the flow walked last. Once a flow is picked, it shows that
   // flow's own clip, with what that flow did there.
   function showOwn(screen) {
-    var image = screen.querySelector('img');
+    var picture = screen.querySelector('.picture');
+    var text = picture.querySelector('code');
+    var image = picture.querySelector('img');
     var own = JSON.parse(screen.dataset.own)[flow.value];
+    if (text) return inPlaceOfText(picture, text, image, own);
     if (!image.dataset.walkedLast) image.dataset.walkedLast = image.getAttribute('src');
     var wanted = own || image.dataset.walkedLast;
     if (image.getAttribute('src') !== wanted) image.src = wanted;
+  }
+  // A shared screen that shows a text, which another flow walked with a picture: once that flow is picked, its
+  // picture takes the text's place. The text comes back with any other flow.
+  function inPlaceOfText(picture, text, image, own) {
+    if (image) image.remove();
+    text.hidden = Boolean(own);
+    picture.classList.toggle('text', !own);
+    if (!own) return;
+    image = document.createElement('img');
+    image.alt = '';
+    image.src = own;
+    picture.appendChild(image);
   }
 
   function zoom(to) {
     level = Math.min(2, Math.max(0.1, to));
     map.style.zoom = level;
   }
+  // The map fits when all of it shows under the hint, which stands above it in the board.
   function fit() {
     var style = getComputedStyle(board);
     var wide = board.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    var high = board.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    var above = map.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop;
+    var high = board.clientHeight - above - parseFloat(style.paddingBottom);
     zoom(Math.min(1, wide / map.dataset.width, high / map.dataset.height));
     board.scrollTo(0, 0);
   }
@@ -62,27 +86,121 @@
     board.scrollTop = atY * level - y;
   }, { passive: false });
 
-  // A click on a picture shows it larger, with the flows that walk through it.
+  // A click on a picture, or on a step's text, shows it larger. On a map with calls, the name of a screen that
+  // has calls is a button. A click on it chooses that screen, so its calls light up below, and Enter and Space
+  // press it as they press any button.
   map.addEventListener('click', function (event) {
     var picture = event.target.closest('.picture');
-    if (!picture) return;
+    var name = event.target.closest('.choose');
+    if (picture) showLarger(picture);
+    if (name && !name.disabled) choose(name.closest('.screen'));
+  });
+
+  // The large view: the picture, or the whole text, with the screen's whole description, its calls, and the
+  // flows that walk through it.
+  function showLarger(picture) {
     var screen = picture.closest('.screen');
-    var list = closer.querySelector('ul');
+    var image = picture.querySelector('img');
+    var text = picture.querySelector('code:not([hidden])');
     // A shared screen that shows the picked flow's own clip names that flow, so the reader knows whose clip it is.
     var own = screen.dataset.own && flow.value !== '' ? JSON.parse(screen.dataset.own)[flow.value] : null;
-    var named = own && own === picture.querySelector('img').getAttribute('src');
+    var named = own && image && own === image.getAttribute('src');
     closer.querySelector('h2').textContent = screen.dataset.name +
       (named ? ', as ' + flow.options[flow.selectedIndex].dataset.title + ' walked it' : '');
-    closer.querySelector('img').src = picture.querySelector('img').src;
-    list.textContent = '';
-    screen.dataset.flows.trim().split(' ').forEach(function (number) {
-      var item = document.createElement('li');
-      item.textContent = flow.options[Number(number) + 1].text;
-      list.appendChild(item);
-    });
+    closer.querySelector('.description').textContent = screen.dataset.description || '';
+    list(closer.querySelector('.chains'), chainsOf(screen));
+    closer.querySelector('img').hidden = !image;
+    if (image) closer.querySelector('img').src = image.src;
+    closer.querySelector('.text').textContent = text ? text.textContent : '';
+    list(closer.querySelector('ul:not(.chains)'), screen.dataset.flows.trim().split(' ').map(function (number) {
+      return flow.options[Number(number) + 1].text;
+    }));
     closer.showModal();
-  });
+  }
+  function list(items, lines) {
+    items.textContent = '';
+    lines.forEach(function (line) {
+      var item = document.createElement('li');
+      item.textContent = line;
+      items.appendChild(item);
+    });
+  }
   closer.addEventListener('click', function (event) {
     if (!event.target.closest('.sheet') || event.target.closest('button')) closer.close();
   });
+  closer.querySelector('.text').tabIndex = 0;  // so the keyboard can scroll a long text
+
+  // The step's calls, one chain on a line: the picked flow's when it walks this screen, and otherwise the
+  // chains of every flow that walks it, each once.
+  function chainsOf(screen) {
+    var every = screen.dataset.chains ? JSON.parse(screen.dataset.chains) : {};
+    var walks = flow.value !== '' && screen.dataset.flows.indexOf(' ' + flow.value + ' ') !== -1;
+    var lines = [];
+    (walks ? [flow.value] : Object.keys(every)).forEach(function (number) {
+      (every[number] || []).forEach(function (chain) {
+        var line = chain.join(' → ');
+        if (lines.indexOf(line) === -1) lines.push(line);
+      });
+    });
+    return lines;
+  }
+
+  // A second click on the chosen screen lets it go.
+  function choose(screen) {
+    if (chosen) mark(chosen, false);
+    chosen = screen === chosen ? null : screen;
+    if (chosen) mark(chosen, true);
+    light();
+  }
+  function mark(screen, on) {
+    screen.classList.toggle('chosen', on);
+    screen.querySelector('.choose').setAttribute('aria-pressed', String(on));
+  }
+
+  // The calls under the map. Each part and each call says which steps use it, as pairs of a flow's number and
+  // a screen's number, such as " 3:12 4:12 ". What the picked flow, the chosen screen, or both use is lit, and
+  // the rest fades. With nothing picked, nothing fades.
+  function light() {
+    if (!calls) return;
+    var some = flow.value !== '' || chosen !== null;
+    var wanted = (flow.value === '' ? '' : ' ' + flow.value) + ':' + (chosen ? chosen.dataset.screen + ' ' : '');
+    var lit = [];
+    document.getElementById('graph').classList.toggle('picked', some);
+    calls.querySelectorAll('[data-uses]').forEach(function (piece) {
+      var on = !some || piece.dataset.uses.indexOf(wanted) !== -1;
+      piece.classList.toggle('off', !on);
+      if (on && some && piece.classList.contains('part')) lit.push(piece);
+    });
+    document.getElementById('lit').textContent = whatIsLit() + (some && !lit.length ? '. No calls are known for it.' : '');
+    if (lit.length) bringIntoView(lit);
+  }
+  function whatIsLit() {
+    var title = flow.value === '' ? '' : flow.options[flow.selectedIndex].dataset.title;
+    if (!chosen) return title || 'All flows';
+    return chosen.dataset.name + (title ? ', as ' + title + ' walks it' : ', in every flow that walks it');
+  }
+  // The lit parts scroll into view inside the calls' own board: the leftmost near its left edge, and the highest
+  // just under the lanes' names. The page itself stays where it is.
+  function bringIntoView(lit) {
+    var wiring = document.getElementById('wiring');
+    var room = wiring.getBoundingClientRect();
+    var lanes = wiring.querySelector('.lanes').getBoundingClientRect().height;
+    var boxes = lit.map(function (part) { return part.getBoundingClientRect(); });
+    var left = Math.min.apply(null, boxes.map(function (box) { return box.left; }));
+    var top = Math.min.apply(null, boxes.map(function (box) { return box.top; }));
+    wiring.scrollTo({
+      left: wiring.scrollLeft + left - room.left - 24,
+      top: wiring.scrollTop + top - room.top - lanes - 14,
+      behavior: calm ? 'auto' : 'smooth'
+    });
+  }
+
+  // The Calls button hides the calls, and shows them again.
+  if (calls) {
+    document.getElementById('calls-toggle').addEventListener('click', function (event) {
+      calls.hidden = !calls.hidden;
+      event.currentTarget.setAttribute('aria-pressed', String(!calls.hidden));
+      if (!calls.hidden) light();
+    });
+  }
 })();

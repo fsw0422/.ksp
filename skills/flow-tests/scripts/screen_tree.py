@@ -11,7 +11,10 @@ class Screen:
         self.depth = depth  # how many steps lead here
         self.row = 0.0      # its place among the screens of the same depth
         self.picture = None
+        self.text = None    # what it shows in place of a picture, for a step without a screen
         self.walked = ''
+        self.description = None
+        self.described = ''  # when the flow that gave the description was walked
         self.own = {}       # each flow's own picture of it, by the flow's number
         self.flows = []     # the flows that walk through it, by number
         self.ends = []      # the flows that end here
@@ -28,12 +31,23 @@ def join(flows):
                 following[step['name']] = Screen(step['name'], depth)
             screen = following[step['name']]
             screen.flows.append(number)
-            screen.own[number] = step['picture']
-            if flow['walked'] >= screen.walked:  # the picture comes from the flow that was walked last
-                screen.picture, screen.walked = step['picture'], flow['walked']
+            if 'picture' in step:
+                screen.own[number] = step['picture']
+            if flow['walked'] >= screen.walked:  # the picture, or the text, comes from the flow that was walked last
+                screen.picture, screen.text, screen.walked = step.get('picture'), step.get('text'), flow['walked']
+            describe(screen, step, flow['walked'])
             following = screen.next
         screen.ends.append(number)
     return list(starts.values())
+
+
+def describe(screen, step, walked):
+    """The description comes from the flow that was walked last too, among the flows that give one.
+
+    A flow that gives none leaves the screen the description that another flow gave.
+    """
+    if step.get('description') and walked >= screen.described:
+        screen.description, screen.described = step['description'], walked
 
 
 BETWEEN_STARTS = 0.15  # of a row: the gap that sets flows with different start screens apart
@@ -68,3 +82,12 @@ def each(screens):
     for screen in screens:
         yield screen
         yield from each(screen.next.values())
+
+
+def path(starts, flow):
+    """The screens that a flow walks, one for each of its steps."""
+    following, walked = {start.name: start for start in starts}, []
+    for step in flow['steps']:
+        walked.append(following[step['name']])
+        following = walked[-1].next
+    return walked
