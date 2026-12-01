@@ -87,7 +87,7 @@ If the brief has a starting plan, such as a chunk map planned before building or
 
 ## Show where the review stands
 
-**When a tool that draws the review band is available, such as `mcp__review-band__show`, use it.** The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user understood, a suggestion is decided, or the review ends. An ended review clears the band.
+**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user understood, a suggestion is decided, or the review ends. An ended review clears the band.
 
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.

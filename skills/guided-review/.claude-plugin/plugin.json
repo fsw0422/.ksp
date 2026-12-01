@@ -1,0 +1,6 @@
+{
+  "name": "review-band",
+  "version": "1.0.0",
+  "description": "Shows where a guided review stands, in a band above the message box",
+  "types": "./types/index.d.ts"
+}

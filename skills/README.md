@@ -131,6 +131,24 @@ IntelliJ multi-project workspace in step. The global instructions tell both tool
 it instead of Claude Code's own worktree features, which put worktrees inside
 the repository. It needs only Python 3 and git.
 
+### Guided review's band
+
+`guided-review` carries a small Claude Code plugin, `review-band`, in its
+`.claude-plugin/`, `hooks/` and `types/` folders. It gives the model one tool,
+which draws a band above the message box with the review's chunks and
+suggestions: with moving icons in the desktop app, and as colored text in a
+terminal. Claude Code loads it from `~/.claude/skills` by itself, so it needs
+no install, and the skill's link is enough. Codex ignores it, and the review
+sends its map as an image there. To check and test it after an edit:
+
+```sh
+claude plugin validate ~/.ksp/skills/guided-review
+claude plugin test ~/.ksp/skills/guided-review
+```
+
+The plugin API is early access and can change between Claude Code releases.
+When the band stops working, the review still works without it.
+
 ### Purging sessions
 
 `purge-all-sessions` deletes AI session data for good, in two ways:
