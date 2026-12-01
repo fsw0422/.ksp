@@ -10,7 +10,7 @@ A workflow hands the [guided review](../SKILL.md) a brief: what to review, and w
 | **Checks** | Checks already run, each with the commits it covered and its findings | Whatever is visible, such as CI on a PR, plus a bug review if none ran and the change has code |
 | **Extra rules** | Rules to check each chunk against, such as a domain glossary or team conventions | None |
 | **Edits** | Whether edits are allowed, where, and how to check one | Read-only: changes go back as suggestions |
-| **Decision** | What the decision is for, its words, and what approval does | The user's verdict, with nothing posted |
+| **Decision** | What the decision is for, its words, what approval does, and anything to show in the final review before it, such as a squash message | The user's verdict, with nothing posted |
 | **Record** | Where the review record lives | The conversation |
 
 **Why defaults:** the review then works the same everywhere. A workflow fills in what it knows, and the rest comes from defaults the user can see in the opening.

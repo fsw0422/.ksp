@@ -374,7 +374,7 @@ Keep integration branches, including `main`, clean outside merges. Make every ed
 
 ## Plan the chunks
 
-Before building, sketch a **chunk map**: the pieces of behavior the change adds, in the order you'll build them. For each chunk, name its behavior, its spec IDs when it has them, and the repositories it touches. Mark the riskiest chunk, and build it as early as its dependencies allow. Keep the map in the work record, and share it when building starts. The user can reorder or split it; wait for their OK only if they asked to approve plans first. While building, keep the map current with the same marks the [guided review](../guided-review/SKILL.md#start-every-chunk-with-a-heading-a-map-and-a-location-line) uses: ✓ built, ▶ being built, ○ planned.
+Before building, sketch a **chunk map**: the pieces of behavior the change adds, in the order you'll build them. For each chunk, name its behavior, its spec IDs when it has them, and the repositories it touches. Mark the riskiest chunk, and build it as early as its dependencies allow. Keep the map in the work record, and share it when building starts. The user can reorder or split it; wait for their OK only if they asked to approve plans first. While building, keep the map current with the same marks the [guided review](../guided-review/SKILL.md#show-where-the-review-stands) uses: ✓ built, ▶ being built, ○ planned.
 
 **Why:**
 
@@ -434,7 +434,7 @@ More examples: [Handling interruptions](references/worked-examples.md#handling-i
 
 ## Clean up code before merging
 
-Run the [cleanup pass](references/code-cleanup.md) before every merge in this workflow: child into parent, code-only changes, and the final merge into `main` or another release destination. Run it before the final review starts.
+Run the [cleanup pass](references/code-cleanup.md) before every merge in this workflow: child into parent, code-only changes, and the final merge into `main` or another release destination. Run it before the guided review starts.
 
 **Why:** cleanup after approval would change what the user approved. Running it first means the review sees the final code.
 
@@ -474,7 +474,7 @@ sequenceDiagram
 
 1. **Stories first.** For a change that a user can see, the user accepts the stories on the flow map first. For an API, they accept the contract and its specs, and for a technical change, its decision record. Record that commit in the work record. Accepting them allows building; it doesn't approve the code or the merge. **Why:** the code review then checks code against a fixed version of the stories.
 2. **Every repository is ready.** Each required repository is current, tested, and approved, or has evidence that it's unaffected. Before the review, run the checks in [Before merging](references/writing-specs.md#before-merging).
-3. **Re-check the parent and run the cleanup pass** for the proposed scope, before the final review.
+3. **Re-check the parent and run the cleanup pass** for the proposed scope, before the guided review.
 4. **Run the bug review,** as described in [Find bugs before review](#find-bugs-before-review).
 5. **Test-merge with the other open branches,** as described in [Check for conflicts before review](#check-for-conflicts-before-review).
 6. **Draft the squash message** for each repository. Fold the branch's messages into one, with a decision record for each big choice that still holds, as [Fold the messages at each squash](references/writing-specs.md#fold-the-messages-at-each-squash) describes. It says what holds now, and never how the decisions changed on the way. **Why:** the message is the only place where the reasons are kept, so it's reviewed like the code.
@@ -538,6 +538,20 @@ Sync leaves a child as it was when it has uncommitted files, when its copy on th
 - A checkpoint counts like any other commit: a child lands on top of it anyway when it merges into that parent.
 
 A clean rebase doesn't prove the code still matches the accepted stories and contract. Before more work, a review, or a merge on a rebased branch, check changed stories, contracts, and callers, adapt code within accepted decisions, and run its checks. During a review, reopen only the chunks whose lines changed, which `range-diff` shows. New commits also make an earlier merge approval stale, as step 7 of [Review and merge](#review-and-merge) says.
+
+### Close with a recap
+
+Once the family is complete, tell the user what happened after their approval. The guided review's [final review](../guided-review/SKILL.md#finish-with-the-final-review) already showed what they decided and what was built, so don't repeat that. Say:
+
+- **What landed:** each repository's squash, with its commit and its destination, and what was pushed.
+- **What moved:** the removed worktrees and branches, with where their tips are saved, and each rebased branch. Name each one that wasn't rebased, and why.
+- **What changed since the approval,** such as a test that ran again, or a conflict. "Nothing" is worth saying.
+- **What's still open:** findings outside the change, deferred decisions, and anything that waits for the user.
+- **What comes next,** as [Which task comes next?](#which-task-comes-next) describes.
+
+> Example: `initial-retained-audio` is approved and merged. The recap says that the backend's squash is `4be91c0` and the frontend's is `9b3e1d4`, both pushed to `initial`; that two worktrees are gone, and `initial-profile-settings` was rebased, but `initial-short-classes` wasn't, because it has uncommitted files; and that the next task is the codec fix.
+
+**Why:** the approval is the user's last look before the merge. The recap is the first after it, and it's the only place that says whether everything landed as approved.
 
 ### Finish the family and the release
 

@@ -220,7 +220,7 @@ Interruptions are normal. The rule is to keep everything recoverable, and to han
 
 ## The cleanup pass
 
-The cleanup pass runs before the final review, so the review sees the final code. It may only make the code easier to read and change; it never changes what the code does.
+The cleanup pass runs before the guided review, so the review sees the final code. It may only make the code easier to read and change; it never changes what the code does.
 
 **Example: nothing to clean.** The change only edits a README. The agent records "no code cleanup applies: docs-only change" in the work record and moves on. It doesn't create an empty commit.
 
@@ -238,7 +238,7 @@ The bug review runs once on the whole change, after the cleanup pass and before 
 
 **Example: a saved level of `max`.** The user once typed `/code-review max` for another project, and the tool remembers that level. Spec Workflow always passes `medium`, so this change's review doesn't quietly run at `max`. If the user says "use high for this one", the agent passes `high` for this change only.
 
-**Example: a plausible issue.** The bug review says `retryUpload()` might send the same chunk twice when the first reply arrives after the 10-second limit, and marks it plausible. The agent doesn't touch the code. In the retry chunk, under "Before you accept it", the user reads: "Possible double upload when the server is slow. Suggested change: send the chunk ID, so the server ignores a duplicate." The user says "do it", so the agent makes the edit, re-reviews `retryUpload.ts` once, and refreshes that chunk. Had the user said "leave it", the record would note that they kept the current code.
+**Example: a plausible issue.** The bug review says `retryUpload()` might send the same chunk twice when the first reply arrives after the 10-second limit, and marks it plausible. The agent doesn't touch the code. Once the user understands the retry chunk, its first suggestion explains the upload and its timeout, tells how a slow server leads to a double upload, and shows the proposed diff: send the chunk ID, so the server ignores a duplicate. The user says "yes". After the chunk's last suggestion, the agent makes the edit and re-reviews `retryUpload.ts` once. Had the user said "leave it", the record would note that they kept the current code.
 
 **Example: a docs-only change.** `initial-repo-guides` only removes guide files and adds README sections. There's no code to check, so the agent records "Bug review: skipped, docs only". The checks in [Before merging](writing-specs.md#before-merging) still run.
 

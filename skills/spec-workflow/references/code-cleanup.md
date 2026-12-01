@@ -41,7 +41,7 @@ A pass may make no edits. Record that result rather than inventing cleanup work.
 
 ## Cleanup on an integration branch
 
-Cleanup edits go in the short-lived worktree that owns the change. If a release's cleanup edits would land on an integration branch, create or reuse a cleanup child of that branch instead. Review and squash that child into the integration branch, remove the child, and rebase siblings as usual. Then reassess the release at its new commit before the final review.
+Cleanup edits go in the short-lived worktree that owns the change. If a release's cleanup edits would land on an integration branch, create or reuse a cleanup child of that branch instead. Review and squash that child into the integration branch, remove the child, and rebase siblings as usual. Then reassess the release at its new commit before the guided review.
 
 **Why:** nobody edits an integration branch directly, so its cleanup goes through a child like any other change.
 

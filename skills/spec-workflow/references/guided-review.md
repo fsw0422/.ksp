@@ -13,11 +13,11 @@ Spec Workflow runs the [guided-review](../../guided-review/SKILL.md) skill befor
 | Starting plan | The [chunk map planned before building](../SKILL.md#plan-the-chunks), from the work record |
 | Checks | The [cleanup pass](code-cleanup.md), the [bug review](bug-review.md), the [test merges](git-operations.md#test-merge-with-open-branches), the tests, and the checks in [Before merging](writing-specs.md#before-merging), each with the heads it covered. That includes a recorded "no code cleanup" result, or a skip reason, where one applies |
 | Extra rules | The stories, the domain mapping, the story guardrail, the squash message, and the change's mode, as described below |
-| Edits | Allowed, in the change's worktree. Check each edit as [Limit the reruns](bug-review.md#limit-the-reruns) describes: its tests, the cleanup check, and one re-review of the files it changed |
+| Edits | Allowed, in the change's worktree, once all of a chunk's suggestions are decided. Check them together as [Limit the reruns](bug-review.md#limit-the-reruns) describes: their tests, the cleanup check, and one re-review of the files they changed |
 | Decision | "Approve for `<destination>`". The decision is one of: changes requested, paused, rejected, deferred, walkthrough complete, or merge approved for an exact destination, plus any explicit waiver |
 | Record | The change's entry in the work record, as [The review record](#the-review-record) describes |
 
-The cleanup pass, the bug review, and the test merges are Spec Workflow's own steps, run before the review starts. The review checks that they cover the current heads, and says so before the first chunk when one is missing or stale. It doesn't run them itself. Each bug review finding appears in its chunk: a confirmed bug with the commit that fixed it, and a plausible issue with its suggested change.
+The cleanup pass, the bug review, and the test merges are Spec Workflow's own steps, run before the review starts. The review checks that they cover the current heads, and says so before the first chunk when one is missing or stale. It doesn't run them itself. Each bug review finding appears in its chunk: a confirmed bug in the explanation, with the commit that fixed it, and a plausible issue as a suggestion of its own.
 
 ## Spec Workflow's own rules
 
@@ -29,9 +29,13 @@ The cleanup pass, the bug review, and the test merges are Spec Workflow's own st
 
 **A repair.** For a change that repairs a [difference between the code and the stories](../SKILL.md#when-the-code-and-the-stories-disagree), include the difference, the accepted decision, and the change's [mode](../SKILL.md#choose-the-compatibility-mode). Explain the affected APIs, consumers, and data, and why old contracts or migrations are kept or removed. `--breaking` allows replacements within the accepted scope; unrelated feature decisions and merge approval still need their usual review.
 
-**The squash message.** After the last chunk, show each repository's drafted [squash message](writing-specs.md#fold-the-messages-at-each-squash) as it will be committed, with its decision records, as Markdown with its diagrams drawn. The user approves it with the merge, because it's the only place where the reasons are kept. If the code changes after that, check that the message still says what the change does.
+**The squash message.** As the last part of the final review, show each repository's drafted [squash message](writing-specs.md#fold-the-messages-at-each-squash) as it will be committed, with its decision records, as Markdown with its diagrams drawn. The user approves it with the merge, because it's the only place where the reasons are kept. If the code changes after that, check that the message still says what the change does.
 
 **Squashes.** The new commit IDs a squash creates don't count as a change when the content is verified unchanged, as [Merge across repositories](git-operations.md#merge-across-repositories) describes.
+
+**The final commit's checks.** Before the final review, rerun what an edit during the review made stale: the tests, the cleanup check, and the [test merges](git-operations.md#test-merge-with-open-branches), on the final heads. The final review names each with its heads.
+
+**The closing recap comes after the merge.** The final review belongs to the guided review, and it ends with the user's decision. What happened afterwards, such as the squashes and the rebases, is [Spec Workflow's closing recap](../SKILL.md#close-with-a-recap). Don't repeat the one in the other.
 
 **One approval covers one thing.** Approving one repository doesn't approve the others, the parent branches, or the final release.
 

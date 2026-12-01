@@ -1,6 +1,6 @@
 ---
 name: guided-review
-description: "Walk the user through a code or spec change one chunk at a time, with the changed code shown as diffs, so they can question it and decide. Works on its own, for a local branch, a colleague's pull request, or a Jira ticket's change, and as the review step of a workflow such as Spec Workflow, which hands it a brief. Use when the user wants to go through a change with you: a guided review, 'walk me through' a branch, PR, diff, or commit, or reviewing a PR or a ticket's change together. Not for a one-shot bug hunt, which a code review command does alone. Reviewing approves nothing by itself: edits, posts, and merges each need their own OK."
+description: "Walk the user through a code or spec change one chunk at a time: first a detailed explanation with the changed code as diffs, then each suggestion alone, and at the end a final review of every decision. Works on its own, for a local branch, a colleague's pull request, or a Jira ticket's change, and as the review step of a workflow such as Spec Workflow, which hands it a brief. Use when the user wants to go through a change with you: a guided review, 'walk me through' a branch, PR, diff, or commit, or reviewing a PR or a ticket's change together. Not for a one-shot bug hunt, which a code review command does alone. Reviewing approves nothing by itself: edits, posts, and merges each need their own OK."
 ---
 
 # Guided Review
@@ -17,9 +17,12 @@ sequenceDiagram
     W->>R: A brief, or nothing
     R->>U: The "Starting Guided Review" banner
     R->>R: Fill gaps with defaults, read the whole change, and bug-review its code if none did
-    R->>U: Inputs and their sources, the chunk map, then chunk 1
-    U->>R: next, why, line by line, or change this
-    R->>U: One chunk at a time, until the last
+    R->>U: Inputs and their sources, then chunk 1's explanation
+    U->>R: Questions, then "I understand"
+    R->>U: Chunk 1's suggestions, one at a time
+    U->>R: Yes or no to each
+    R->>U: The next chunk, until the last
+    R->>U: The final review
     U->>R: The decision
     R->>W: Review record and decision
     W->>W: Does only what the decision allows
@@ -35,7 +38,7 @@ Before anything else, send this banner as a top-level heading:
 
 Send it once for each review, before you read the change or run a check. A review that continues after a pause, or in a new session, gets no second banner: its next chunk starts with its own heading, as usual.
 
-> Example: Spec Workflow finishes its bug review and its test merges, then starts the review. The next thing the user sees is the banner. The inputs, the chunk map, and chunk 1 follow it.
+> Example: Spec Workflow finishes its bug review and its test merges, then starts the review. The next thing the user sees is the banner. The inputs and chunk 1 follow it.
 
 **Why:** a workflow reports on a lot of work before the review, such as a cleanup pass and a bug review. The banner shows the moment the review starts, and the user finds it again when they scroll back.
 
@@ -58,13 +61,13 @@ Every check in the brief must cover the exact commits under review. If a check i
 - Use `/code-review` in Claude Code, or the host's own code review command elsewhere, on exactly the comparison under review. Give it the comparison as its target, or name both commits in the request if it can't take one.
 - Always pass the level: `medium`, unless the user asks for another one. Without a level, `/code-review` reuses the last level the user typed, which may be `max`.
 - Never pass `--fix` or `--comment`. The review edits nothing, and posts nothing.
-- Check that each finding falls inside the diff. Fix nothing: each finding goes into its chunk with a suggested change, for the user to decide. Mention findings outside the change in the recap.
+- Check that each finding falls inside the diff. Fix nothing: each finding becomes a suggestion of its chunk, for the user to decide. Findings outside the change go into the final review.
 
 **Why:** whoever explains a change tends to accept its choices. A bug review reads the code fresh, and in a review without a workflow, it's the only bug hunt the change gets.
 
 ## Open the review
 
-Start with the purpose, the comparison, and the checks, then explain the first chunk right away. Its progress map shows the whole plan. Say where each input came from, and flag any that came from a default or is missing. For example, for a Jira ticket (made up):
+Start with the purpose, the comparison, and the checks, then explain the first chunk right away. The band or the map shows the whole plan. Say where each input came from, and flag any that came from a default or is missing. For example, for a Jira ticket (made up):
 
 ```text
 Reviewing   AUTH-88-login-limit against main, from merge base 3f2a9c1 to 8d41e07   (from the ticket)
@@ -82,178 +85,152 @@ If the brief has a starting plan, such as a chunk map planned before building or
 
 **Why one chunk at a time:** a whole diff at once is too much to question. One chunk lets the user push back before the next one builds on it.
 
-## Start every chunk with a heading, a map, and a location line
+## Show where the review stands
 
-**Start every new or resumed chunk with its heading, then the progress map, then the location line.**
+**When a tool that draws the review band is available, such as `mcp__review-band__show`, use it.** The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user understood, a suggestion is decided, or the review ends. An ended review clears the band.
 
-- The heading is a second-level heading with the chunk's number and title, such as `## Chunk 2 of 3: Lock after 5 failures`. The number doesn't replace the map: a counter such as "2 of 3" shows the position, but not what's done or what comes next.
-- Send the map as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill: left to right for 4 chunks or fewer, top-down for more. Give the current chunk a thicker border. Where images can't be sent, or mermaid-image isn't installed, use a text map, one chunk per line with its repositories.
-- Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change.
-- The location line names the worktree folder and the branch. Repeat it even when unchanged, and link the folder name to its absolute path. If a chunk spans repositories, name each worktree and its repository. Take the locations from the brief and Git, not from the chat's working directory.
+- Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
+- A rejected suggestion is `skipped`, and an accepted one is `done`.
+
+**Without the band, send the progress map** as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill, at the start of each chunk: left to right for 4 chunks or fewer, top-down for more, with a thicker border on the current chunk. Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change. Where images can't be sent either, use a text map, one chunk per line with its repositories. Never send both the band and the map.
+
+**Why:** the user loses the thread in a long review. The band always shows what's covered, where they are, and what's left, without scrolling back for it.
+
+## Start every message with a heading and a location line
+
+- **The heading** is a second-level heading with the chunk's number and title, such as `## Chunk 2 of 3: Lock after 5 failures`. A suggestion has its own, such as `### Suggestion 1 of 2: two logins at once`. The band doesn't replace the headings: it keeps no history, and the user finds a chunk again by its heading when they scroll back.
+- **The location line** names the worktree folder and the branch, with the folder name linked to its absolute path. Repeat it even when unchanged. If a chunk spans repositories, name each worktree and its repository. Take the locations from the brief and Git, not from the chat's working directory.
 - For a pull request that isn't checked out, the location line names the repository and the branch or commit, and says that no local worktree is in use.
-- In line-by-line steps, repeat the location line and name the lines being explained, such as `limiter.py`, lines 18–25. The heading and the map come back with the next chunk.
+- In line-by-line steps, repeat the location line and name the lines being explained, such as `limiter.py`, lines 18–25.
 
-**Why:** the heading says at once which chunk this is, and the user finds the chunk again when they scroll back. The map shows the whole review at a glance, by name: what's covered, where you are, and what's left. With many worktrees open, the location line means the user never has to guess which copy of the code they're reading.
+**Why:** with many worktrees open, the location line means the user never has to guess which copy of the code they're reading.
 
-## Explain the chunk
+## Explain the chunk, and wait
 
-For the current chunk, explain each of these in detail, in easy words, with as many concrete examples as it takes, such as before and after values, a sample request, or a user scenario:
+**Detail wins over brevity here.** The user judges code they haven't read, so explain a chunk as you would to a colleague who joined today. A rule elsewhere that asks for concise replies doesn't apply to the explanations and suggestions of a review. Easy wording and many concrete examples still do.
 
-- **What changed:** before and after in words, then the code itself, as described below.
-- **Why:** the requirement, defect, or tradeoff, from the brief's why. Separate evidence from guesses about past intent.
-- **How it's used:** real callers, data movement, side effects, and failure paths.
-- **Before you accept it:** simpler alternatives, the checks that actually ran, each check's findings for this chunk, and open questions. Say what a check confirmed and how it was fixed. Give each plausible issue with a suggested change and your pick, for the user to accept or reject, each as its own block, as described below.
+Each chunk's explanation has these four parts, in this order, in one message:
 
-**Show the code itself, not only a link.** Under What changed, show the lines that carry the chunk's decision as a `diff` block, plus the test lines that check it. That's usually 5 to 20 lines.
+| Part | What it must answer |
+| --- | --- |
+| **Background** | What is this area of the product, who uses it, and how does it work today? Explain each term the chunk uses. List everything you count, such as "these 8 routes", each with what it does, its line's text, and a link |
+| **What changed** | Before and after for each behavior, in words. Then one real case from start to end, such as a request and its answer before and after. Then the code, as [Show the code](#show-the-code) describes |
+| **Why** | Which problem or requirement led to this, with its exact wording and a link. What goes wrong without the change, as a scenario. Which decision is behind it, and which options were rejected and why. Separate evidence from guesses about past intent |
+| **How it's used** | Who calls it, and the code of the call. Which data moves, what else it touches, and what happens when a step fails. Which checks ran for this chunk, and what they found |
 
-- Above the block, name the file, its lines, and the commit. A link to the file can follow as an extra.
+Don't leave a part out because it seems obvious. If it truly doesn't apply, say so in its place.
+
+> A weak background: "These are 8 routes: 2 for Review, 5 for the user, and the credit list." It names things the user can't picture. A good one says what a route is in this product, then lists all 8, each with what it does for the user, its address, its line, and a link.
+
+**Then end the message with the number of suggestions, such as "2 suggestions follow", and wait.** Show none of them yet. Close with the choices: "Say `I understand` to go on, `line by line` for the other changed lines, or ask anything." Stay on the explanation until the user says that they understand, or `next`. A question isn't that.
+
+**Why:** a decision is only worth something once the user understands what it's about. Mixed into the explanation, suggestions pull the attention away before that.
+
+A full sample of a chunk: [Sample chunk](references/sample-chunk.md).
+
+### Show the code
+
+Under What changed, show the lines that carry the chunk's decision as a `diff` block, plus the test lines that check it. For each block:
+
+- Above it, name the file, its lines, and the commit. Link the file at that line too.
 - Number the lines from the reviewed head, not by counting. A hunk header such as `@@ -38,3 +40,3 @@` says the hunk starts at line 40 of the head file, and `git show <head>:<file> | cat -n | sed -n '40,42p'` prints those lines with their numbers, in the diff's order without the removed lines.
-- Under the block, explain the important lines in short notes, each pointing at its line by number, such as "Line 22 starts the count again".
+- Under it, explain the important lines, each by its number, such as "Line 22 starts the count again": what the line does, and why it's there.
 - Cut unrelated lines, and mark the cut with `…`. For an edit repeated in many places, such as a rename, show one example and list the other files.
-- Name the chunk's other changed lines in a sentence. Their diffs come in line by line, if the user asks for it.
+- List the chunk's other changed files, each with what changed in it and why. Their diffs come in line by line, if the user asks for it.
 - For a spec or other prose, quote the new wording, and the old wording when it matters, instead of a diff. Code blocks don't wrap, so a diff of long lines scrolls sideways, worst on a phone.
 
-**Why:** a link opens the whole file as it is today, not the change, and its line numbers drift after edits and rebases. It often can't open at all: the desktop app opens only files inside the session's folders, and a phone may not open it. The user approves the code, so they need to see the code, not only a description of it. Line numbers let a note or a question point at a line, such as "line 22", and let the user find it in the IDE.
+Show other code the same way, such as a caller under How it's used: a block for its language, numbered from the reviewed head, with the file, its lines, and the commit above it, and notes under it.
 
-A chunk might start with this heading and map (made up). The map is sent as an image:
+**Why:** a link opens the whole file as it is today, not the change, and its line numbers drift after edits and rebases. It often can't open at all: the desktop app opens only files inside the session's folders, and a phone may not open it. The user approves the code, so they need to see the code, not only a description of it.
 
-```markdown
-## Chunk 2 of 3: Lock after 5 failures
-```
+When the brief names extra rules, such as a domain glossary or team conventions, check each chunk they apply to against them. Show how the chunk meets them, with a small table or diagram when it helps, and turn what breaks them into a suggestion.
 
-```mermaid
-flowchart LR
-    C1[✓ Count failed logins] --> C2[▶ Lock after 5 failures] --> C3[○ Say when it unlocks]
-    classDef current stroke-width:4px
-    class C2 current
-```
+Use a small Mermaid diagram when it helps, sent as an image, or as ASCII where images can't be sent: a call hierarchy for usage, a sequence diagram for ordering, a data-flow diagram for transformations, or a state diagram or flowchart for lifecycle choices. Label real calls, payloads, and failure paths, and mark anything unverified. Don't invent a call graph, defend unnecessary complexity, or force a diagram onto a trivial rename. Check diagrams the change adds or edits in files with the mermaid-image script, and don't claim a diagram renders if you haven't checked. Without mermaid-image, say that it wasn't checked.
 
-Where images can't be sent, the same map as text:
+## Give the suggestions one at a time
 
-```text
-✓ Count failed logins      auth-service
-▶ Lock after 5 failures    auth-service
-○ Say when it unlocks      auth-service, web
-```
+A suggestion is anything the user should decide about the chunk: a finding of a check, a simpler alternative, a missing test, an unclear text, or something that the why doesn't cover. A small one is a suggestion too.
 
-> **Worktree:** auth-service-AUTH-88-login-limit, linked to its folder · **Branch:** AUTH-88-login-limit
->
-> **What changed:** after 5 failed logins in a row, the account locks for 15 minutes. Before, there was no limit, so a script could guess passwords forever.
->
-> `auth/limiter.py`, lines 18–23, at `8d41e07`:
->
-> ```diff
->   18  def record_failure(account):
->   19      account.failures += 1
-> + 20      if account.failures >= MAX_FAILURES:
-> + 21          account.locked_until = now() + LOCK_TIME
-> + 22          account.failures = 0
->   23      save(account)
-> ```
->
-> - `MAX_FAILURES` is 5 and `LOCK_TIME` is 15 minutes, both set at the top of the file.
-> - Line 22 starts the count again, so the first wrong password after the lock doesn't lock the account at once.
->
-> `tests/test_limiter.py`, line 31, the test that checks the limit:
->
-> ```diff
-> + 31      assert locked_after(failures=5) and not locked_after(failures=4)
-> ```
->
-> **Why:** AUTH-88's second criterion: 5 failed logins in a row lock the account for 15 minutes.
->
-> **How it's used:** `login()` calls `record_failure()` after a wrong password, and checks `locked_until` before it checks the password. A locked account gets "Try again at 14:35", not "Wrong password".
->
-> **Before you accept it:** a simpler option is a delay after each failure, but that ties up a worker for every attempt. CI ran with 42 passing tests. The bug review found one plausible issue:
->
-> **Two logins at the same moment can both read 3 failures,** and both save 4. So the fifth wrong password doesn't lock the account, and a sixth try gets through. Each login adds 1 to the count it read, in line 19, and the later `save()`, in line 23, overwrites the other.
->
-> `auth/limiter.py`, lines 19–23, at `8d41e07`, linked to the file at line 19:
->
-> ```python
-> 19      account.failures += 1
-> 20      if account.failures >= MAX_FAILURES:
->   …
-> 23      save(account)
-> ```
->
-> **Suggested change:** increase the count in the database, in one step.
->
-> **My pick:** make the change. A script that guesses passwords can easily send two logins at once.
->
-> Make that change, or keep the current behavior?
->
-> Reply `next` or `line by line`, or ask anything.
+**Show one suggestion in a message, and wait for its answer before the next.** Never put two in one message, never group small ones, and never show a suggestion as a table row. Order them by how much they matter, the worst first. Each has these parts:
 
-When the brief names extra rules, such as a domain glossary or team conventions, check each chunk they apply to against them. Show how the chunk meets them, with a small table or diagram when it helps, and flag what breaks them.
+1. **Background.** What the code at this place does, and for whom, with each term explained and the lines it's about: a numbered snippet with the file, its lines, and the commit, and a link. Assume that the user remembers nothing from the explanation.
+2. **The problem.** What goes wrong, as a concrete case from start to end: who does what, what they get, and what they should get. Say whether you ran it or only read it.
+3. **What I'd change.** The proposed edit as a numbered `diff`, not as a description of it. Take the numbers of the unchanged lines from the reviewed head, and leave the new lines without one, because they aren't in a commit yet. Then say in words what each part does, and which test proves it.
+4. **Why this way.** What it fixes, what it costs or risks, which other code it touches, and which other ways there are, with why they lost.
+5. **My pick:** make the change or not, and the reason.
 
-Use a small Mermaid diagram when it helps, sent as an image like the map, or as ASCII where images can't be sent: a call hierarchy for usage, a sequence diagram for ordering, a data-flow diagram for transformations, or a state diagram or flowchart for lifecycle choices. Label real calls, payloads, and failure paths, and mark anything unverified. Don't invent a call graph, defend unnecessary complexity, or force a diagram onto a trivial rename. Check diagrams the change adds or edits in files with the mermaid-image script, and don't claim a diagram renders if you haven't checked. Without mermaid-image, say that it wasn't checked.
+Then one line of choices, such as "Make this change? Say `yes` or `no`, or ask anything."
 
-> For the chunk above, a sequence diagram would show `login()`, `record_failure()`, and the account store, with a locked account's "Try again at 14:35" drawn as its own arrow back to the user.
+> Too thin: "**Suggested change:** add a valid one of each, then break one field at a time." The user can't tell what would be added, to which file, or what it proves. [Sample chunk](references/sample-chunk.md#a-suggestion) shows the same kind of suggestion in full.
 
-**Show other code the same way.** When you show code to explain it, not as a diff, such as a caller under How it's used or an answer to "show callers", use a block for its language, numbered from the reviewed head, with the file, its lines, and the commit above it.
+Record each answer as it's made, and show the next suggestion. Edit nothing until the chunk's last suggestion is decided.
 
-> For the chunk above, the user asks where `record_failure()` is called:
->
-> `auth/login.py`, lines 31–36, at `8d41e07`:
->
-> ```python
-> 31  def login(account, password):
-> 32      if account.locked_until and account.locked_until > now():
-> 33          return locked_message(account)
-> 34      if not check_password(account, password):
-> 35          record_failure(account)
-> 36          return WRONG_PASSWORD
-> ```
->
-> - Line 32 checks the lock before the password, so a locked account gets "Try again at 14:35", even with the right password.
-> - Line 35 is the only call to `record_failure()`.
+**Why one at a time:** a long list of points makes the user skim, and then approve in bulk what they'd have questioned alone.
 
-**Show each finding as its own block, never as a table row.** Give each finding in this order:
+### Make the accepted edits together
 
-1. What goes wrong, in a sentence or two, with an example.
-2. The lines it points at, right there: a numbered snippet with the file, its lines, and the commit above it, or a single line's text in quotes. Link the file at that line too.
-3. **Suggested change:** what to change, in a sentence.
-4. **My pick:** change it or not, and why.
+After the chunk's last suggestion, when the brief allows edits, make all the accepted ones where it says, and check them the way it says. Then say in one message what was made, with its commit and the results. Show a diff only where it differs from the one the user accepted, and say why it differs.
 
-**Why:** a table cell can't hold a code block, so line numbers in a table end up bare, such as "line 63", with no text to read and no link to open. A wide table also scrolls sideways on a phone.
+When the checks of those edits find something new, such as the re-review of the edited files:
 
-> The **Before you accept it** part of the chunk above shows one finding this way.
+- **A real bug** comes back as a suggestion of the same chunk, before the next chunk starts.
+- **Anything smaller,** such as a wording or a missing test case, is logged in the record and waits for the [final review](#finish-with-the-final-review).
 
-## Pause after each chunk
+**Why:** every edit gets checked, and every check finds something. If each small point came back at once, a chunk would never end.
 
-**After one chunk, end the response and wait.** Close with one line of choices, such as "Reply `next` or `line by line`, or ask anything", because the user can't ask for a mode they don't know about. Don't explain the whole diff at once, and don't treat silence as agreement. Adapt the detail to the user, and keep your place through their questions.
+When the brief doesn't allow edits, such as for a colleague's pull request, write each accepted suggestion as a draft review comment with its code, record it, and mark the chunk ✎.
+
+## Follow the user
+
+**After each message, end the response and wait.** Close with one line of choices, because the user can't ask for a mode they don't know about. Don't treat silence as agreement. Adapt the detail to the user, and keep your place through their questions.
 
 ```mermaid
 flowchart TD
-    Explain[Explain the current chunk or line] --> User{What does the user say?}
-    User -->|Go deeper| Detail[Trace usage or individual lines]
-    Detail --> Explain
-    User -->|Next or looks good| More{More to review?}
+    Explain[Explain the chunk: background, what, why, use] --> User{Does the user understand?}
+    User -->|A question, or line by line| Explain
+    User -->|I understand| Left{A suggestion left?}
+    Left -->|Yes| One[Show that one, and wait]
+    One --> Answer[Record yes or no]
+    Answer --> Left
+    Left -->|No| Edits[Make and check the accepted edits, or write them as draft comments]
+    Edits --> Bug{Did the checks find a real bug?}
+    Bug -->|Yes| One
+    Bug -->|No| More{More chunks?}
     More -->|Yes| Explain
-    More -->|No| Decision[Recap and record the decision on the whole change]
-    User -->|Change requested| Edits{Does the brief allow edits?}
-    Edits -->|Yes| Edit[Make only that edit, check it, and refresh the chunks]
-    Edits -->|No| Suggest[Write it as a suggestion and mark the chunk ✎]
-    Edit --> Explain
-    Suggest --> Explain
+    More -->|No| Final[Final review, then the decision]
 ```
 
 | What the user says | What happens |
 | --- | --- |
-| Next / continue | Move on by one group in line mode, or one chunk in chunk mode. This never approves the whole change |
-| Why / show callers / what if it fails | Stay on this chunk and explain the requested path |
+| I understand / next, at the explanation | Show the first suggestion. With none, go on to the next chunk |
+| Yes / no, or another choice, at a suggestion | Record it, and show the next one. `next` alone doesn't decide a suggestion: ask |
+| Change it differently | Show the new proposed diff, and wait again |
+| Why / show callers / what if it fails | Stay, and explain the requested path |
 | Line by line | Go through the chunk's other changed lines in small groups of about 10 lines or one function. Show each group as a diff with notes, and wait between steps |
-| Looks good / approve this chunk | Record this chunk as accepted and present the next one. It covers only this chunk, not the whole change |
-| Change this, or accept a suggested change | Pause the review. If the brief allows edits, make only the requested edit where it says, check it the way it says, and refresh the affected chunks. If not, write the change as a suggestion the user can pass on, such as a draft review comment, record it, and mark the chunk ✎ |
+| Go with your picks | Take your pick for this suggestion only. For all the rest of the chunk, only when they say so |
 | Skip / pause | Record the skipped part, or save the position. Neither is approval |
-| The final decision, such as "approve" or "approve for `<destination>`" | Record that exact decision, in the words the brief defines. Recognize an explicit waiver if the user deliberately skips the rest |
+| The final decision, such as "approve" or "approve for `<destination>`" | Give it at the end of the final review. Before that, recognize an explicit waiver if the user deliberately skips the rest |
 
-A question about an alternative isn't an edit request. When the change does something its why doesn't cover, such as new behavior or a new shared term, raise it as an open question for the decision: the code doesn't become the decision just by being there. Don't silently fix code while explaining it, or rewrite the spec or ticket to justify it.
+A question about an alternative isn't an edit request. When the change does something its why doesn't cover, such as new behavior or a new shared term, raise it as a suggestion: the code doesn't become the decision just by being there. Don't silently fix code while explaining it, or rewrite the spec or ticket to justify it.
 
 **Without an edit policy in the brief, the review is read-only:** no edits, commits, branch switches, or pushes, until the user asks for a specific edit on a branch they own.
 
 **Post nothing on your own.** Don't post PR comments, Jira comments, or approvals, or create other external artifacts, just because this looks like a PR review. When the user asks you to post, show the exact text and where it goes, and wait for their OK.
+
+## Finish with the final review
+
+After the last chunk, give the final review. It belongs to this skill, so every review has one: with a workflow, and for a colleague's pull request without one. Start it with the heading `## Final review`, and go through these parts. Each part that waits for the user is a message of its own.
+
+1. **What the change does now:** its purpose, and each chunk in a few sentences, as the code is after the edits.
+2. **Your decisions:** every suggestion with its chunk and the user's answer, and the commit that made it, or the draft comment it became.
+3. **What was really built:** the diff of each accepted suggestion. If one differs from the diff the user accepted, start with it and say why. A read-only review shows each draft comment word for word instead.
+4. **What's left:** the small points that were logged, one at a time, each with the same parts as a suggestion. An edit made here is checked like any other, and parts 2, 3 and 5 are shown again for it. Then the open issues, the findings outside the change, and what nobody checked.
+5. **The checks,** each with the exact commit it ran on. Name the ones that ran only before the last edit.
+6. **What the brief adds,** such as Spec Workflow's squash message.
+
+Then ask for the decision, in the words the brief defines. **Finishing the walkthrough isn't the decision.** Recognize clear approval of the concrete whole-change proposal without asking twice. Then hand the record and decision back to the workflow that asked for the review, which does only the authorized action. With no workflow, stop there: nothing is posted, merged, or changed unless the user asks. Approving one part, such as one repository or one pull request, doesn't approve the others.
+
+**Why:** the suggestions were decided one by one, and their edits came later. The final review is the one place where the user sees everything they decided, and what came of it, before they approve it.
 
 ## Keep the review record
 
@@ -270,15 +247,17 @@ After edits, rebases, new pushes to the branch, or unexpected changes in other r
 
 **Why:** an approval belongs to the exact code the user saw.
 
-When coverage is complete or explicitly waived, recap the scope, open issues, checks, and limits. **Finishing the walkthrough isn't the decision.** Recognize clear approval of the concrete whole-change proposal without asking twice. Then hand the record and decision back to the workflow that asked for the review, which does only the authorized action. With no workflow, stop there: nothing is posted, merged, or changed unless the user asks. Approving one part, such as one repository or one pull request, doesn't approve the others. Keep the user's review position until they move on, for example with "next" or "looks good".
+Keep the user's review position until they move on, for example with "next" or "I understand".
 
 ## Check before you send
 
 - **The banner,** "Starting Guided Review", comes before everything else, once for each review.
 - **The first reply** names the comparison, from the merge base to a pinned head, and where each input came from. It flags each gap. If the change has code and no bug review covered it, one ran first.
-- **Each chunk** starts with its heading, such as "Chunk 2 of 3: Lock after 5 failures", then the progress map, then the location line. It covers what changed, why, how it's used, and what to know before you accept it, with the key lines as a `diff` and the file, lines, and commit above them. Each line-by-line step shows its lines the same way, after the location line.
-- **Each reply** explains one chunk at most, and ends with one line of choices. Each line of code it shows has its number from Git, except a removed line.
-- **Each finding** is its own block, never a table row: what goes wrong, the lines it points at with their text and a link, the suggested change, and your pick.
-- **Never** take "next" or "looks good" as approval of the whole change, or show the base branch's newer commits as part of the change. Never edit, switch branches, commit, push, or post unless the brief or the user allows it.
+- **The band** shows the state that this message leaves the review in. Without the band, the chunk starts with the map. Never both.
+- **Each explanation** has its heading, its location line, and all four parts: Background, What changed, Why, and How it's used. Everything it counts is listed, every term is explained, and at least one real case goes from start to end. It shows no suggestion, says how many follow, and waits for "I understand".
+- **Each suggestion** is alone in its message, with its background, a concrete problem, the proposed diff, why this way, and your pick. A reader who forgot the explanation can still decide it.
+- **Each line of code** has its number from Git, except a removed line and a proposed new one. Each line you point at shows its text and a link.
+- **The final review** comes before the decision, in every review.
+- **Never** take "next", "yes" to a suggestion, or "I understand" as approval of the whole change, or show the base branch's newer commits as part of the change. Never edit, switch branches, commit, push, or post unless the brief or the user allows it.
 
 More examples, such as which code goes in the chat: [Examples](references/examples.md).
