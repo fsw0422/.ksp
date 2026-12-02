@@ -100,7 +100,7 @@ If the brief has a starting plan, such as a chunk map planned before building or
 
 - **The heading** is a second-level heading with the chunk's number and title, such as `## Chunk 2 of 3: Lock after 5 failures`. A suggestion has its own, such as `### Suggestion 1 of 2: two logins at once`. The band doesn't replace the headings: it keeps no history, and the user finds a chunk again by its heading when they scroll back.
 - **The location line** names the worktree folder and the branch, with the folder name linked to its absolute path. Repeat it even when unchanged. If a chunk spans repositories, name each worktree and its repository. Take the locations from the brief and Git, not from the chat's working directory.
-- For a pull request that isn't checked out, the location line names the repository and the branch or commit, and says that no local worktree is in use.
+- For a pull request that isn't checked out, make a review worktree for its branch with the `git-worktrees` skill before the first chunk, so the links open the reviewed code. The location line names that worktree. Making it doesn't count as an edit. If the repository isn't cloned and the user declines a clone, the location line names the repository and the commit, and the links are GitHub permalinks at that commit.
 - In line-by-line steps, repeat the location line and name the lines being explained, such as `limiter.py`, lines 18–25.
 
 **Why:** with many worktrees open, the location line means the user never has to guess which copy of the code they're reading.
@@ -227,6 +227,7 @@ After the last chunk, give the final review. It belongs to this skill, so every 
 4. **What's left:** the small points that were logged, one at a time, each with the same parts as a suggestion. An edit made here is checked like any other, and parts 2, 3 and 5 are shown again for it. Then the open issues, the findings outside the change, and what nobody checked.
 5. **The checks,** each with the exact commit it ran on. Name the ones that ran only before the last edit.
 6. **What the brief adds,** such as Spec Workflow's squash message.
+7. **Review worktrees:** if this review made one, offer to remove it with the `git-worktrees` skill. Keep it if the user wants to try the code first.
 
 Then ask for the decision, in the words the brief defines. **Finishing the walkthrough isn't the decision.** Recognize clear approval of the concrete whole-change proposal without asking twice. Then hand the record and decision back to the workflow that asked for the review, which does only the authorized action. With no workflow, stop there: nothing is posted, merged, or changed unless the user asks. Approving one part, such as one repository or one pull request, doesn't approve the others.
 

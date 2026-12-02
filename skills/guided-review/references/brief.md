@@ -18,7 +18,7 @@ A workflow hands the [guided review](../SKILL.md) a brief: what to review, and w
 ## Find the comparison
 
 - **A local branch:** compare it with the branch it was created from, or else with the repository's default branch.
-- **A pull request:** take its base and head from `gh pr view <number> --json baseRefName,headRefName,headRefOid`, or from what the user pasted. Read its code from the fetched head, without checking it out.
+- **A pull request:** take its base and head from `gh pr view <number> --json baseRefName,headRefName,headRefOid`, or from what the user pasted. Read its code from the fetched head, without switching the main checkout. Its links open a review worktree, as the location line rule in the skill describes.
 - **A ticket:** use its linked branch or pull request. If it has none, ask.
 
 In every case, the base is the merge base, so the diff holds only the change's own work, as in `git diff main...feature`. A plain `git diff main feature` would also show the newer commits on `main`, reversed, as if the change undid them.
