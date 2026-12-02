@@ -47,6 +47,6 @@ A workflow's brief gives the comparison and the plan, but no checks. The opening
 
 A chunk has 4 suggestions. At the first, the user says "go with your picks". The agent records a yes to the first one, and shows the second. It doesn't take the other three, because the user hasn't seen them. If the user says "go with your picks for the rest of this chunk", it takes all of them, and the final review lists each with the diff that was built.
 
-## A small point after the edits
+## A small note after the edits
 
-The user accepts 2 suggestions, and the agent makes both. The re-review of the edited files finds that a comment now names the wrong function, and that an empty list makes the new code fail. The empty list is a real bug, so it comes back as the chunk's next suggestion. The comment is logged, and comes up in the final review.
+The user accepts 2 suggestions, and the agent makes both. The re-review of the edited files finds that a comment now names the wrong function, and that an empty list makes the new code fail. The empty list is a real bug, so it comes back as the chunk's next suggestion. The comment is logged, and comes up as one line in the final review's list of small notes.

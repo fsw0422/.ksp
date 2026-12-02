@@ -109,7 +109,9 @@ Show no code and no suggestions yet. End with "Say `next` to start chunk 1, or a
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.
 - During the overview, every chunk is `open`, and the steps are one `Overview` that is `now`. The band draws it above chunk 1.
-- During the final review, no chunk is `now`, and the steps are one `Final review` that is `now`. The band draws it below the last chunk.
+- During the final review, no chunk is `now`, and the steps are its parts, in order: `What it does now`, `Your decisions`, `What was built`, `Small notes`, `Checks`, then any part that applies, such as `Squash message` or `Review worktrees`, and last `Decision`. The band draws them below the last chunk, and each moves to `done` as it's covered, or to `skipped` or `change` like a suggestion.
+
+**Why:** the final review can be as long as a chunk. Its parts in the band show what's covered and what's left in it, such as the small notes and the checks before the decision.
 
 **Without the band, send the progress map** as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill, at the start of each chunk: left to right for 4 chunks or fewer, top-down for more, with a thicker border on the current chunk. Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change. Where images can't be sent either, use a text map, one chunk per line with its repositories. Never send both the band and the map.
 
@@ -197,7 +199,7 @@ When the checks of those edits find something new, such as the re-review of the 
 - **A real bug** comes back as a suggestion of the same chunk, before the next chunk starts.
 - **Anything smaller,** such as a wording or a missing test case, is logged in the record and waits for the [final review](#finish-with-the-final-review).
 
-**Why:** every edit gets checked, and every check finds something. If each small point came back at once, a chunk would never end.
+**Why:** every edit gets checked, and every check finds something. If each small note came back at once, a chunk would never end.
 
 When the brief doesn't allow edits, such as for a colleague's pull request, write each accepted suggestion as a draft review comment with its code, record it, and mark the chunk ✎. Then say "Draft comments saved." and start the next chunk the same way.
 
@@ -245,7 +247,7 @@ After the last chunk, give the final review. It belongs to this skill, so every 
 1. **What the change does now:** its purpose, and each chunk in a few sentences, as the code is after the edits.
 2. **Your decisions:** every suggestion with its chunk and the user's answer, and the commit that made it, or the draft comment it became.
 3. **What was really built:** the diff of each accepted suggestion. If one differs from the diff the user accepted, start with it and say why. A read-only review shows each draft comment word for word instead.
-4. **What's left:** the small points that were logged, one at a time, each with the same parts as a suggestion. An edit made here is checked like any other, and parts 2, 3 and 5 are shown again for it. Then the open issues, the findings outside the change, and what nobody checked.
+4. **What's left:** the small notes that were logged, as one short list, one line each with its file and line, such as "`limiter.py:31` – the error says 'try later' but not when". End it with "Say a number to turn it into a suggestion, or `next` to skip them all." A note the user picks becomes a full suggestion. An edit made from it is checked like any other, and parts 2, 3 and 5 are shown again for it. Then the open issues, the findings outside the change, and what nobody checked.
 5. **The checks,** each with the exact commit it ran on. Name the ones that ran only before the last edit.
 6. **What the brief adds,** such as Spec Workflow's squash message.
 7. **Review worktrees:** if this review made one, offer to remove it with the `git-worktrees` skill. Keep it if the user wants to try the code first.

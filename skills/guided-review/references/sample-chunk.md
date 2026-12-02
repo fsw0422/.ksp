@@ -139,8 +139,12 @@ After the last chunk of the same review, on a branch that the user owns:
 >
 > **What was really built:** one suggestion, and it differs from the diff you accepted. `add_failure()` also returns `locked_until`, because the test found that the second request could overwrite the lock of the first. Its diff follows, with a note for each line.
 >
-> **What's left:** one small point was logged, and it comes next, alone. Outside the change: the password reset doesn't clear `locked_until`. Nobody checked the phone app against the new message.
+> **What's left:** one small note came from re-checking your edits:
+>
+> 1. `limiter.py:29` – the comment above `reset()` still says it runs after every login, not only a right one
+>
+> Say `1` to turn it into a suggestion, or `next` to skip it. Outside the change: the password reset doesn't clear `locked_until`. Nobody checked the phone app against the new message.
 >
 > **The checks:** 44 tests pass on `c02a771`. The re-review of the edited files ran on it too. CI ran only on `8d41e07`.
 
-Then comes the logged point in a message of its own, and then the question for the decision.
+Then comes the question for the decision.

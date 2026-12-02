@@ -112,12 +112,13 @@ test('refuses a state it could not draw, and keeps the one it has', async $ => {
 
 /** The titles the band draws, top to bottom. */
 const titlesOf = async (ui: { findAll: (query: never) => Promise<{ text?: string }[]> }) =>
-  (await ui.findAll({ type: 'Text', text: /First|Second|Overview|Final review/ } as never)).map(({ text: words }) => words)
+  (await ui.findAll({ type: 'Text', text: /First|Second|Overview|What it does now|Small notes|Decision/ } as never)).map(({ text: words }) => words)
 
-test('shows the steps of the final review last, when no chunk is current', async $ => {
-  await $.tool.call(call('A change', { chunks: [item('1 First', 'done')], steps: [item('Final review', 'now')] }))
-  const ui = await $.ui.mount(band('terminal', 4))
-  expect(await titlesOf(ui)).toEqual(['1 First', 'Final review'])
+test('shows the parts of the final review last, when no chunk is current', async $ => {
+  const steps = [item('What it does now', 'done'), item('Small notes', 'now'), item('Decision', 'open')]
+  await $.tool.call(call('A change', { chunks: [item('1 First', 'done')], steps }))
+  const ui = await $.ui.mount(band('terminal'))
+  expect(await titlesOf(ui)).toEqual(['1 First', 'What it does now', 'Small notes', 'Decision'])
   await ui.unmount()
 })
 
