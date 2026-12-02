@@ -9,6 +9,8 @@ The desktop app makes only `http` links clickable, and drops `vscode://` and `id
 | `http://127.0.0.1:8770/vscode/Users/kev/projects/app/src/a.ts:12` | `code -r -g /Users/kev/projects/app/src/a.ts:12` |
 | `http://127.0.0.1:8770/idea/Users/kev/projects/app/src/a.ts:12` | `idea --line 12 /Users/kev/projects/app/src/a.ts` |
 
+After opening the file, it sends the tab on to a page at `/opened?…` that only says what it opened, so reloading the tab, or the app restoring it later, doesn't open the file again.
+
 It opens only existing files under `~/projects`, `~/.ksp`, and the `~/.ksp-<branch>` worktrees. It refuses a request that a web page sends, and it listens only on this Mac.
 
 ## Install
