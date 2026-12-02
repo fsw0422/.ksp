@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { parse } from './input'
-import { MARKS } from './rows'
+import { MARKS, STAGES } from './rows'
 import { band } from './view'
 
 const review = atom({ plugin: 'review-band', key: 'review' } as const, null, { shape: 'review-1' })
@@ -28,8 +28,13 @@ const tool = {
     type: 'object',
     properties: {
       title: { type: 'string', description: 'What is under review. Empty ends the review and clears the band.' },
+      stage: {
+        type: 'string',
+        enum: Object.keys(STAGES),
+        description: 'overview before chunk 1, chunks while going through them (the default), final for the final review. The overview and the final review each draw as one row, not counted as a chunk.',
+      },
       chunks: items('Every chunk of the review, in order.'),
-      steps: items("The current chunk's steps: the explanation, then each suggestion."),
+      steps: items("The current chunk's steps: the explanation, then each suggestion. In the final review, each small note."),
     },
     required: ['title', 'chunks', 'steps'],
   },

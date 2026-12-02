@@ -105,27 +105,31 @@ test('refuses a state it could not draw, and keeps the one it has', async $ => {
     { chunks: [item('', 'open')] },
     { chunks: [item('1 First', 'now'), item('2 Second', 'now')] },
     { title: undefined },
+    { stage: 'toString' },
   ])
     expect((await $.tool.call(call('Broken', broken))).deny).toBeDefined()
   expect(await isShown($ as never)).toBe(true)
 })
 
 /** The titles the band draws, top to bottom. */
-const titlesOf = async (ui: { findAll: (query: never) => Promise<{ text?: string }[]> }) =>
-  (await ui.findAll({ type: 'Text', text: /First|Second|Overview|What it does now|Small notes|Decision/ } as never)).map(({ text: words }) => words)
+const rowsShown = async (ui: { findAll: (query: never) => Promise<{ text?: string }[]> }) =>
+  (await ui.findAll({ type: 'Text', text: /First|Second|Overview|Final review|Note/ } as never)).map(({ text: words }) => words)
 
-test('shows the parts of the final review last, when no chunk is current', async $ => {
-  const steps = [item('What it does now', 'done'), item('Small notes', 'now'), item('Decision', 'open')]
-  await $.tool.call(call('A change', { chunks: [item('1 First', 'done')], steps }))
+test('shows the final review as one row after the chunks, with its small notes under it', async $ => {
+  const chunks = [item('1 First', 'done'), item('2 Second', 'skipped')]
+  const steps = [item('Note 1: wrong comment', 'done'), item('Note 2: no test for 5', 'now')]
+  await $.tool.call(call('A change', { stage: 'final', chunks, steps }))
   const ui = await $.ui.mount(band('terminal'))
-  expect(await titlesOf(ui)).toEqual(['1 First', 'What it does now', 'Small notes', 'Decision'])
+  expect(await rowsShown(ui)).toEqual(['1 First', '2 Second', 'Final review', 'Note 1: wrong comment', 'Note 2: no test for 5'])
+  expect(await ui.find(text('2 of 2 reviewed'))).toBeDefined()
   await ui.unmount()
 })
 
-test('shows the overview before the chunks, when none has started', async $ => {
-  await $.tool.call(call('A change', { chunks: [item('1 First', 'open'), item('2 Second', 'open')], steps: [item('Overview', 'now')] }))
+test('shows the overview as one row before the chunks, not counted as a chunk', async $ => {
+  await $.tool.call(call('A change', { stage: 'overview', chunks: [item('1 First', 'open'), item('2 Second', 'open')], steps: [] }))
   const ui = await $.ui.mount(band('terminal'))
-  expect(await titlesOf(ui)).toEqual(['Overview', '1 First', '2 Second'])
+  expect(await rowsShown(ui)).toEqual(['Overview', '1 First', '2 Second'])
+  expect(await ui.find(text('0 of 2 reviewed'))).toBeDefined()
   await ui.unmount()
 })
 

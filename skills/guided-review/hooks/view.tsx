@@ -63,7 +63,7 @@ function header({ Box, Text, Button }: Elements, review: Review, hide: () => unk
 
 export function band(elements: Elements, review: Review, { maxRows, bodyColumns }: Screen, hide: () => unknown) {
   const { Box, Svg } = elements
-  const all = rowsOf(review.chunks, review.steps)
+  const all = rowsOf(review)
   // A short terminal gets no border, and only the rows around the current one.
   const isShort = !Svg && all.length + HEADER + BORDER > maxRows
   const rows = isShort ? fitting(all, Math.max(1, maxRows - HEADER)) : all

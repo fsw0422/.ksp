@@ -104,14 +104,15 @@ Show no code and no suggestions yet. End with "Say `next` to start chunk 1, or a
 
 ## Show where the review stands
 
-**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user says `next`, a suggestion is decided, or the review ends. An ended review clears the band.
+**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. Each top row is a chunk, and under the current one are its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user says `next`, a suggestion is decided, or the review ends. An ended review clears the band.
 
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.
-- During the overview, every chunk is `open`, and the steps are one `Overview` that is `now`. The band draws it above chunk 1.
-- During the final review, no chunk is `now`, and the steps are its parts, in order: `What it does now`, `Your decisions`, `What was built`, `Small notes`, `Checks`, then any part that applies, such as `Squash message` or `Review worktrees`, and last `Decision`. The band draws them below the last chunk, and each moves to `done` as it's covered, or to `skipped` or `change` like a suggestion.
+- During the overview, send `stage: overview` with every chunk `open` and no steps. The band draws one `Overview` row above chunk 1.
+- During the final review, send `stage: final` with the chunks as they ended, and each small note as a step, such as `Note 1: wrong comment`. The band draws one `Final review` row below the last chunk, with the notes under it. A note the user picks is `now` while it's a suggestion, then `done` or `skipped`, and `next` skips the rest. With no small notes, send no steps.
+- Neither row counts as a chunk, so the band's "2 of 3 reviewed" stays about the chunks.
 
-**Why:** the final review can be as long as a chunk. Its parts in the band show what's covered and what's left in it, such as the small notes and the checks before the decision.
+**Why:** each top row is a chunk, so the user sees the size of the change at a glance. The final review's other parts, such as the checks, are short, and rows for them would look like more chunks.
 
 **Without the band, send the progress map** as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill, at the start of each chunk: left to right for 4 chunks or fewer, top-down for more, with a thicker border on the current chunk. Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change. Where images can't be sent either, use a text map, one chunk per line with its repositories. Never send both the band and the map.
 

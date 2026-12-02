@@ -1,5 +1,5 @@
-import type { Item, Review } from '../types'
-import { MARKS } from './rows'
+import type { Item, Review, Stage } from '../types'
+import { MARKS, STAGES } from './rows'
 
 const isItem = (value: unknown): value is Item => {
   const { title, status } = (value ?? {}) as Partial<Item>
@@ -8,10 +8,11 @@ const isItem = (value: unknown): value is Item => {
 
 /** The state that a call sends, or what is wrong with it. A wrong one would draw nothing. */
 export function parse(input: unknown): Review | string {
-  const { title, chunks, steps } = input as Partial<Review>
+  const { title, stage = 'chunks', chunks, steps } = input as Partial<Review>
   if (typeof title !== 'string') return 'title must be a text.'
+  if (typeof stage !== 'string' || !Object.hasOwn(STAGES, stage)) return `stage must be one of: ${Object.keys(STAGES).join(', ')}.`
   if (!Array.isArray(chunks) || !chunks.every(isItem)) return `chunks must be a list, each with a title and one of: ${Object.keys(MARKS).join(', ')}.`
   if (!Array.isArray(steps) || !steps.every(isItem)) return `steps must be a list, each with a title and one of: ${Object.keys(MARKS).join(', ')}.`
   if (chunks.filter(({ status }) => status === 'now').length > 1) return 'Only one chunk can be `now`.'
-  return { title, chunks, steps }
+  return { title, stage: stage as Stage, chunks, steps }
 }
