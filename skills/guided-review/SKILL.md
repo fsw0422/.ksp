@@ -108,6 +108,8 @@ Show no code and no suggestions yet. End with "Say `next` to start chunk 1, or a
 
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.
+- During the overview, every chunk is `open`, and the steps are one `Overview` that is `now`. The band draws it above chunk 1.
+- During the final review, no chunk is `now`, and the steps are one `Final review` that is `now`. The band draws it below the last chunk.
 
 **Without the band, send the progress map** as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill, at the start of each chunk: left to right for 4 chunks or fewer, top-down for more, with a thicker border on the current chunk. Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change. Where images can't be sent either, use a text map, one chunk per line with its repositories. Never send both the band and the map.
 
@@ -186,7 +188,9 @@ Record each answer as it's made, and show the next suggestion. Edit nothing unti
 
 ### Make the accepted edits together
 
-After the chunk's last suggestion, when the brief allows edits, make all the accepted ones where it says, and check them the way it says. Then say in one message what was made, with its commit and the results. Show a diff only where it differs from the one the user accepted, and say why it differs.
+After the chunk's last suggestion, when the brief allows edits, make all the accepted ones where it says, and check them the way it says. When the checks find no real bug, say only that the edits are made, with the commit, such as "Edits made in `a41c9e2`.", and start the next chunk, or the final review after the last one, in the same message, without waiting. An edit that differs from the diff the user accepted waits for the [final review](#finish-with-the-final-review), which shows it first.
+
+**Why:** the user already decided each edit. A report of what they just accepted only adds a stop before the next chunk.
 
 When the checks of those edits find something new, such as the re-review of the edited files:
 
@@ -195,7 +199,7 @@ When the checks of those edits find something new, such as the re-review of the 
 
 **Why:** every edit gets checked, and every check finds something. If each small point came back at once, a chunk would never end.
 
-When the brief doesn't allow edits, such as for a colleague's pull request, write each accepted suggestion as a draft review comment with its code, record it, and mark the chunk ✎.
+When the brief doesn't allow edits, such as for a colleague's pull request, write each accepted suggestion as a draft review comment with its code, record it, and mark the chunk ✎. Then say "Draft comments saved." and start the next chunk the same way.
 
 ## Follow the user
 

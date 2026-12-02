@@ -12,11 +12,13 @@ export const isSettled = ({ status }: Item) => status !== 'open' && status !== '
 
 /**
  * Every row of the band: the chunks, with the steps under the current one. With no current chunk,
- * such as in the final review, the steps come last.
+ * the steps go before the first open chunk, such as the overview before chunk 1, or else last,
+ * such as the final review.
  */
 export function rowsOf(chunks: Item[], steps: Item[]): Row[] {
   const current = chunks.findIndex(({ status }) => status === 'now')
-  const below = current < 0 ? chunks.length : current + 1
+  const open = chunks.findIndex(({ status }) => status === 'open')
+  const below = current >= 0 ? current + 1 : open >= 0 ? open : chunks.length
   const indent = current < 0 ? 0 : 3
   return [
     ...chunks.slice(0, below).map(item => ({ item, indent: 0 })),
