@@ -37,6 +37,16 @@ Git checkpoints don't save external databases, devices, or ignored files. If one
 
 Create the worktree with the [git-worktrees](../../git-worktrees/SKILL.md) script. Pass the parent branch as `--from`, so the script records it as the parent and its `sync` keeps the new branch on that head. Pass the parent's recorded worktree path as `--env-from`, so the `.env` comes from the parent. Record the start commit the script prints as the base, and whether the `.env` was copied or skipped. Only [project setup](project-setup.md) creates a `.code-workspace` file.
 
+Start the branch's own flow map from each map that its parent has, one per platform, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. Name its folder after the branch, with any `/` as `-`, as the worktree's folder is:
+
+```sh
+python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-initial-pause-limit/android --parent <workspace>/flow-map/001-initial/android
+```
+
+**Why:** each branch's runs then go into its own map, so a run on one branch never replaces or removes another branch's flows.
+
+If the parent has no map yet, the branch draws into a map with no parent for now. Once the parent has one, start the branch's map again in that folder: move the old one to the Trash, start it with `--parent`, and walk every flow into it, as [before the review](#freeze-the-review-inputs) asks anyway. If the parent still has no map at the squash, move the branch's map folder into the parent's place instead of landing it.
+
 ### If the actual parent changes
 
 A new parent commit or a priority change doesn't rename anything. A change to the actual parent branch does.
@@ -63,6 +73,10 @@ git diff <base> <head>
 
 Check `git status` so intended uncommitted or untracked files aren't left out. Then run the [test merges](#test-merge-with-open-branches) on the committed head.
 
+Then walk every flow test on the committed heads, into the change's own map, with `--all` and `--code` for each checkout that the tests run on, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. This is the walk that [lands](#land-the-flow-map) in the parent's map after the squash.
+
+**Why every flow:** the map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text, and the flow's calls may not name that file.
+
 Draft each repository's squash message, as [Fold the messages at each squash](writing-specs.md#fold-the-messages-at-each-squash) describes. Keep each draft in a file beside the work record, outside every repository, such as `.squash-messages/<change>/backend.md`.
 
 Start the [guided review](guided-review.md) with the brief that [Fill the brief](guided-review.md#fill-the-brief) lists. A checkpoint doesn't approve a merge. If the work is already committed, don't create an empty commit to mark it approved.
@@ -78,6 +92,7 @@ Before merging, verify that:
 - the parent is clean, and every child below the merging branch is resolved and removed
 - every required repository is current, checked, and approved, or verified unaffected
 - the test merges cover the current heads of this change and of every branch it was tested against, or were run again
+- every flow was walked on the current heads into the change's map, and its report names no flow to walk again
 
 Unexpected changes to the parent, the child, or the accepted stories need a fresh cleanup assessment of the affected work, and they cancel affected approvals. Update and check the work, then review the changed version. Never put a newer tip under an old approval.
 
@@ -177,17 +192,32 @@ A partly finished batch is still incomplete. When resuming, continue from the re
 
 If a squash fails, keep what you need in Git before resolving or resetting anything. The recorded parent HEAD and child SHA are enough to run the same squash again. If you've started resolving conflicts, commit the partial resolution, conflict markers included, and keep it as a ref under `refs/recovery/` first. Don't rely on `git merge --abort`: a squash doesn't record a merge in progress, so there is nothing to abort. Review any materially different conflict resolution, and check the result before dependent work continues.
 
+### Land the flow map
+
+Once every repository is squashed, land each of the change's maps in its parent's map, with `--code` for each of the parent's checkouts:
+
+```sh
+python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-initial-pause-limit/android --land --code <workspace>/shop-frontend-001-initial
+```
+
+It puts the change's flows into the parent's map, takes out the flows that the change removed, and draws the parent's page again. A squash keeps the reviewed files, so the walk from [before the review](#freeze-the-review-inputs) counts for the parent too.
+
+If it refuses, it says why, and lands nothing. For example, `Not landed:` and then `Walked on other code than the checkouts hold now: Pause.` means the code changed after that walk. Walk every flow again on the parent's checkouts, into the change's map, then land again.
+
+**Why:** the parent's map then shows the merged code, and every other branch takes it in at its next draw.
+
 ## Remove the child, then rebase the survivors
 
-1. Check the squash result in the parent, and that its push went through.
+1. Check the squash result in the parent, that its push went through, and that the change's flow maps landed.
 2. Remove the completed child with the git-worktrees `remove`, which also deletes its branch here and on the remote.
-3. Run the git-worktrees `sync`, which rebases the remaining siblings and their children.
-4. Check the results and reopen affected reviews.
-5. Choose the next task.
+3. Move the child's map folder, such as `<workspace>/flow-map/001-initial-pause-limit/`, to the Trash.
+4. Run the git-worktrees `sync`, which rebases the remaining siblings and their children.
+5. Check the results and reopen affected reviews.
+6. Choose the next task.
 
 Remove a child only when its approved changes are verified in the parent, all its descendants are resolved and removed, and no unique edits, untracked files, commits, or other needed files are unaccounted for. Keep source and checkpoint history reachable through recorded recovery refs.
 
-A paused, blocked, or merged-but-not-removed child still keeps its parent from merging or being removed. Canceling work, or moving it elsewhere, needs an authorized decision about who owns it and how to recover it. Never remove `main` as part of child removal.
+A paused, blocked, or merged-but-not-removed child still keeps its parent from merging or being removed. Canceling work, or moving it elsewhere, needs an authorized decision about who owns it and how to recover it. A canceled change's map goes to the Trash without landing, so nothing of it reaches the parent's map. Never remove `main` as part of child removal.
 
 Remove the worktree with the [git-worktrees](../../git-worktrees/SKILL.md) script. It uses `git worktree remove`, which respects dirty state and locks; never force it. Once the parent has all the branch's work, the script also deletes the branch here and its copy on the remote, after saving its tip under `refs/recovery/removed/`. Its check doesn't replace the ones above: prove the approved content is in the parent first. Recovery-only refs aren't active child tasks.
 
@@ -215,7 +245,7 @@ Before removing or replacing content, verify that the saved refs or commits can 
 
 Stashes may hold older saved work, but they aren't part of the normal worktree flow. Honor an explicit instruction not to create checkpoint commits, and explain any dependent step this prevents.
 
-Use checks that fit the change: focused behavior tests, relevant type, lint, and build checks, then the flow tests of the affected paths. Report what actually ran. Keep local checks, emulator runs, and what the user tried by hand apart in the report. Testing a child doesn't test all the parent work it inherited, and a clean rebase doesn't prove that the code still matches the stories.
+Use checks that fit the change: focused behavior tests, relevant type, lint, and build checks, then the flow tests of the affected paths while you work, and of every path [before the review](#freeze-the-review-inputs). Report what actually ran. Keep local checks, emulator runs, and what the user tried by hand apart in the report. Testing a child doesn't test all the parent work it inherited, and a clean rebase doesn't prove that the code still matches the stories.
 
 Record evidence when a repository is unaffected instead of creating an empty counterpart commit. Keep source and result SHAs and actual results for each repository through the final release merge and worktree removal.
 

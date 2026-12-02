@@ -246,24 +246,24 @@ A sheet shows one flow. The **flow map** shows every flow on one page: flows tha
 Draw it as the last step of a run with pictures, after the sheets, with this skill's script, then [open it for the user](#open-the-map-for-the-user). A run that only repeats one test to find a failure needs no map.
 
 ```sh
-python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all]
+python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all] [--code <checkout>]... [--changed <file>]
 ```
 
 For example, a run of two flows, into a map that already held a third (made up):
 
 ```text
-Flow map: 3 flows on 9 screens, in /Users/kev/projects/shop/flow-map/index.html
+Flow map: 3 flows on 9 screens, in /Users/kev/projects/shop/flow-map/001-initial/android/index.html
 New: Sign up
 Walked again: Sign in
 Kept from earlier runs: 1 flow
-The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/pictures.json
+The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/001-initial/android/pictures.json
 ```
 
 - **It only draws.** It reads the run's pictures and writes into the map folder. It changes no test, no sheet, and nothing in a repository.
-- **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/`. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page, and the map keeps that name until another `--title` changes it.
+- **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/<branch>/android/`. Where branches are worked on side by side, give each one its own map, as [A change's map](#a-changes-map) says. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page, and the map keeps that name until another `--title` changes it.
 - **With only the map folder, it draws the page again** from the flows it has kept, such as after a flow's [calls](#the-calls-of-a-flow) changed: `python3 -I <this skill's folder>/scripts/flow_map.py <map folder>`. It takes in no run, and changes no flow. `--title` still renames the page. `--all` needs a run, so it's refused there.
-- **Keep one map for each platform,** when the workspace has more than one, such as `<workspace>/flow-map/android/` and `<workspace>/flow-map/web/`. A map draws every picture in the shape of its first one, and flows share a screen while their step names agree from the start, so an Android "Welcome" and a web "Welcome" would be drawn as one screen.
-- **After a run of every flow test, add `--all`.** A flow that the run didn't walk then leaves the map, such as one whose test was renamed or removed.
+- **Keep one map for each platform,** when the workspace has more than one, such as `<workspace>/flow-map/<branch>/android/` and `<workspace>/flow-map/<branch>/web/`. A map draws every picture in the shape of its first one, and flows share a screen while their step names agree from the start, so an Android "Welcome" and a web "Welcome" would be drawn as one screen.
+- **After a run of every flow test, add `--all`.** A flow that the run didn't walk then leaves the map, such as one whose test was renamed or removed. In a change's map, it leaves only that map, until the change lands.
 - **It reads one folder for each flow** in the pictures folder: the step pictures, numbered in order, such as `02-the-email-screen.png`, and for a step with a clip, the clip of the same name that ends in `.gif`. Without a `flow.json`, a step is named after its file, so `03-ident-004-home-signed-in.png` becomes "IDENT-004: home signed in". With one, the map takes the exact names, and marks each flow as ✓ or ✗ by its outcome, and the screen where a failed flow stopped.
 - **It draws each picture in the shape of the run's pictures:** 170 × 378 for a phone screen, 320 × 180 for a browser window.
 - **It draws a step that has a text and no picture as a box of that text,** cut off where it doesn't fit. The large view shows all of it. A map with no picture at all uses the wide shape, 320 × 180. On a screen that flows share, the text comes from the flow that was walked last, as a picture does. Once a flow that walked that step with a picture is picked, its picture takes the text's place.
@@ -280,7 +280,58 @@ The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/pictures.
 
 **Why by the start, and not by the name alone:** a step's name says what its picture shows, and two screens can share a name. "The same button opens the sheet again" follows both a sign-up and a sign-in, on two different screens. Flows that have walked the same steps from the same start are on the same screen.
 
-The map script needs only Python 3, and its page loads nothing from the network.
+The map script needs only Python 3, and its page loads nothing from the network. `--code` also needs Git.
+
+### A change's map
+
+When branches are worked on side by side, each in its own worktree, one shared map mixes them up. A run on one branch replaces what another branch walked, and its `--all` deletes the other branch's new flows. So give each branch its own map, built on its parent branch's map:
+
+```text
+<workspace>/flow-map/
+  001-initial/android/                 the parent's map
+  001-initial-pause-limit/android/     its own flows, and the parent's walk of every other flow
+  001-initial-review-memory/android/   the same, for another change
+```
+
+1. **Start it when the branch's worktree is made,** from the parent's map: `flow_map.py <map folder> --parent <the parent's map folder>`. It shows every flow of the parent's map. The map keeps its parent, so `--parent` is given once.
+2. **Draw each run into it,** with `--code` for each checkout that the run walked, such as `--code <workspace>/shop-frontend-001-initial-pause-limit`. The flows that the run walked are now the change's own. Every other flow shows the parent's walk, and each draw takes in what the parent's map got since.
+3. **Before the review, walk every flow** with `--all` and `--code`, on the commits under review.
+4. **After the squash, land it** in the parent's map: `flow_map.py <map folder> --land --code <the parent's checkout>`, once more `--code` for each other checkout. It puts the change's flows into the parent's map, takes out the flows it removed, and draws the parent's page again.
+5. **Move the map folder to the Trash when the branch is removed.** A change that's dropped leaves nothing behind in its parent's map.
+
+A change's map ends its report with what it shows of the change, and what to walk again. For example (made up):
+
+```text
+This change walked 3 flows and removed 0. From the parent's map, /Users/kev/projects/shop/flow-map/001-initial/android: 23 flows.
+Changed on the parent's map since this change walked them: Pause. Sync the branch, then walk them again here.
+Shown as the parent walked them, though this change edited files they pass through: Player. Walk them here.
+```
+
+Each flow on a change's map shows one walk, and is marked "(may be out of date)" in the page's list when it may be wrong:
+
+```mermaid
+flowchart TD
+    Flow[A flow on a change's map] --> Own{Did this change walk it, or remove it?}
+    Own -->|No| Parent[It shows the parent's walk]
+    Parent --> Edited{Do its calls name a file that this change edited?}
+    Edited -->|Yes| Stale[Marked: walk it here]
+    Edited -->|No| Shown[Shown as it is]
+    Own -->|Yes| Since{Did the parent's map change it since?}
+    Since -->|No| Mine[It shows this change's walk]
+    Since -->|Yes| Clash[Marked: sync, then walk it again]
+```
+
+- **`--changed <file>` names the files that the change edited,** one path on a line, such as the list that Spec Workflow's [Rebuild only what changed](../spec-workflow/references/spec-from-code.md#rebuild-only-what-changed) makes. A flow from the parent whose [calls](#the-calls-of-a-flow) name one of them is marked. The map keeps the list until the next `--changed`. A flow without calls can't be checked, and the report says how many there are.
+- **`--code` records which code a walk saw:** the tree of each checkout's last commit. A walk on changes that aren't committed can't land, and the report says so.
+- **`--land` refuses, and lands nothing,** while a flow still shows the parent's walk, a flow was walked on other code than the `--code` checkouts hold, a checkout has changes that aren't committed, or the parent's map changed a flow since this change walked it. It names each one.
+- **A map that keeps flows of its own takes no parent,** so an existing map is never emptied by mistake. Start a change's map in a new folder.
+- **A map from before branches had maps,** with its `flows.json` right in `<workspace>/flow-map/`, is the map of the branch it was drawn on, usually the main line. Move the whole folder there once, `link.txt` included, such as with `mv flow-map flow-map-old && mkdir -p flow-map/001-initial && mv flow-map-old flow-map/001-initial/android`. Nothing inside it changes. Then point the map's server at `<workspace>/flow-map`. When nobody knows which branch it was drawn on, walk every flow on the branch it moved to, with `--all`.
+- **A change's map never names the parent's published page.** `link.txt` stays with the map that was published.
+- **A branch of a branch** builds on that branch's map, and lands there. When that branch lands in turn, what its child landed goes along.
+
+**Why every flow before landing:** a map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text, and the calls don't name every file. A walk of every flow on the final commit is the one way to be sure that the parent's map matches the merged code.
+
+**Why a tree, and not a commit:** a squash merge makes a new commit with the same files, so its tree is the same as the reviewed branch's. The walk of the branch counts for the parent.
 
 ### The calls of a flow
 
@@ -355,18 +406,18 @@ flowchart TD
     Which -->|None| Tell[Tell the user where index.html is]
 ```
 
-- **Serve the map folder, because a `file://` page won't open.** Neither the Claude desktop app's browser pane nor the `playwright-chromium-browser` server opens one. Serve the folder with Python's `http.server`, on `127.0.0.1` only, and on a port that nothing else uses, such as 8765.
-- **In the Claude desktop app, start it with `preview_start`,** by its name, `flow-map`. Add this entry once, under `configurations` in the session folder's `.claude/launch.json`, with the map folder's full path:
+- **Serve the folder of all maps, because a `file://` page won't open.** Neither the Claude desktop app's browser pane nor the `playwright-chromium-browser` server opens one. Serve the folder that holds every map, such as `<workspace>/flow-map/`, with Python's `http.server`, on `127.0.0.1` only, and on a port that nothing else uses, such as 8765. One server then shows every branch's map, each at its own address, such as `http://localhost:8765/001-initial-pause-limit/android/`.
+- **In the Claude desktop app, start it with `preview_start`,** by its name, `flow-map`, then go to the map's address. Add this entry once, under `configurations` in the session folder's `.claude/launch.json`, with that folder's full path:
 
   ```json
-  {"name": "flow-map", "runtimeExecutable": "python3", "runtimeArgs": ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "<map folder>"], "port": 8765}
+  {"name": "flow-map", "runtimeExecutable": "python3", "runtimeArgs": ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "<workspace>/flow-map"], "port": 8765}
   ```
 
-- **With another browser,** such as the `playwright-chromium-browser` server in a CLI, run `python3 -I -m http.server 8765 --bind 127.0.0.1 --directory <map folder>` in the background, and open `http://127.0.0.1:8765/` in a new tab.
+- **With another browser,** such as the `playwright-chromium-browser` server in a CLI, run `python3 -I -m http.server 8765 --bind 127.0.0.1 --directory <workspace>/flow-map` in the background, and open the map's address in a new tab.
 - **With no browser tool at all, tell the user where `index.html` is.** Don't run `open` on it: that opens the user's own browser.
 - **A later run reuses the server** while it still runs, and a reload shows the new map.
 
-> Example: a run drew the map and only named `flow-map/index.html`, so the user had to ask where the page that joins all the screens was. With the entry above, `preview_start` opened the map at `http://localhost:8765/`, in the Claude desktop app's browser pane.
+> Example: a run drew the map and only named `flow-map/index.html`, so the user had to ask where the page that joins all the screens was. With the entry above, `preview_start` opened the map at `http://localhost:8765/001-initial/android/`, in the Claude desktop app's browser pane.
 
 **Why `127.0.0.1` only:** `http.server` listens on every network interface unless `--bind` says otherwise, so other devices on the network could open the map. Its pictures show whatever the screens showed, such as the test account's address.
 
@@ -378,4 +429,5 @@ flowchart TD
 - **Each calls file** names a flow on the map, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
 - **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user).
+- **A branch's run went into its own map,** [with `--code`](#a-changes-map), and each flow that the report says to walk again was walked, or named to the user.
 - **Nothing was installed** on the machine, and each missing tool was named.

@@ -184,7 +184,7 @@ it("SCHOOL-002: List a school's Classes, the school doesn't exist", async () => 
 - **Take a step's text from the real answer,** before the checks, so a failed check still shows what came back.
 - **The helper writes `flow.json`,** in the flow-tests format. It's a few lines in the tests' own language: it keeps the steps, and writes the file after each step and when the test ends.
 - **Never put a secret into a step's text,** such as a real key or a token. Show a made-up one.
-- **Keep the API's map apart from an app's,** such as in `<workspace>/flow-map/api/`.
+- **Keep the API's map apart from an app's,** such as in `<workspace>/flow-map/<branch>/api/`.
 
 > Example: a public API lets a school list its learners' Classes. The map shows the call `GET /schools/{id}/classes` once, with an arrow to each way it can go: "SCHOOL-001: The school's Classes", "SCHOOL-002: An unknown school", and "SCHOOL-003: Another school's key". `SCHOOL-004: a school never gets another school's learners` shows in no single answer, so it's the title of a service test.
 

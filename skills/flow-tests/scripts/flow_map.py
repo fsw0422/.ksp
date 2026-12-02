@@ -1,7 +1,9 @@
 """Draw one map of the flows that flow tests walked: each screen once, with an arrow to each next one.
 
-  python3 flow_map.py <pictures folder> <map folder> [--title <title>] [--all]
-  python3 flow_map.py <map folder> [--title <title>]
+  python3 flow_map.py <pictures folder> <map folder> [--parent <map>] [--code <checkout>]... [--changed <file>]
+                      [--title <title>] [--all]
+  python3 flow_map.py <map folder> [--parent <map>] [--changed <file>] [--title <title>]
+  python3 flow_map.py <map folder> --land --code <checkout> [--code <checkout>]...
 
 The pictures folder is where a test run left its step pictures, in one folder for each flow. The map
 folder keeps every flow the map has seen, so a later run adds to the map, or replaces what it walked again.
@@ -9,6 +11,9 @@ folder keeps every flow the map has seen, so a later run adds to the map, or rep
 With the map folder alone, the script takes no run and changes no flow. It draws the page again from the flows
 that the map has kept, such as after a calls file changed. The calls files, `calls/<flow name>.json` in the map
 folder, say which parts of the code each step passes through, and the page draws them under the map.
+
+A change's map builds on its parent's map, with --parent: it shows the flows that the change walked, and the
+parent's walk of every other flow. --land puts a merged change's flows into its parent's map.
 """
 import argparse
 import json
@@ -20,15 +25,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 from calls import Graph, read_calls  # noqa: E402
 from calls_page import OnPage  # noqa: E402
 from descriptions import notes  # noqa: E402
+import family  # noqa: E402
+from landing import land  # noqa: E402
 from map_folder import load, save, take_in  # noqa: E402
 from map_page import counted, draw, layout_for  # noqa: E402
 from run_pictures import read_run  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
+from stale import read_changed, stale, without_calls  # noqa: E402
+from walked_code import walked_on  # noqa: E402
 
 NO_RUN = {'new': [], 'again': [], 'gone': []}  # what changed when the page is drawn again without a run
+ON_ITS_OWN = argparse.Namespace(parent=None, code=[], changed=None)  # a map that no change's options touch
 
 
-def update(pictures, folder, title, every):
+def update(pictures, folder, title, every, change=ON_ITS_OWN):
     """Take a run's flows into the map, and draw it."""
     if not pictures.is_dir():
         sys.exit(f'{pictures} is not a folder.')
@@ -36,31 +46,60 @@ def update(pictures, folder, title, every):
     if not run:
         sys.exit(f'{pictures} holds no flow, so the map is unchanged. A flow is a folder of step pictures '
                  'named like 01-welcome.png, or one whose flow.json gives its steps a text.')
+    code, code_notes = walked_on(change.code)
     folder.mkdir(parents=True, exist_ok=True)
     saved = load(folder)
-    saved['title'] = title or saved.get('title') or 'Flow Map'
+    build_on(folder, saved, change)
+    parent = family.parent_of(folder, saved)
+    saved['title'] = title or saved.get('title') or (parent and load(parent).get('title')) or 'Flow Map'
     changed = take_in(folder, saved, run, every)
+    family.remember(folder, saved, run, every, code)
     save(folder, saved)
-    draw_map(folder, saved, changed)
+    draw_map(folder, saved, changed, code_notes)
 
 
-def draw_again(folder, title):
-    """Draw the page again from the flows that the map has kept. Only a new title is saved."""
-    if not (folder / 'flows.json').is_file():
+def draw_again(folder, title, change=ON_ITS_OWN):
+    """Draw the page again from the flows that the map has kept, and from its parent's map. No run is taken in.
+
+    A new change's map can start here, with only its parent's flows.
+    """
+    starts = change.parent and not (folder / 'flows.json').is_file()
+    if not starts and not (folder / 'flows.json').is_file():
         sys.exit(f'{folder} has no flows.json, so there is no map to draw again. '
                  'Draw one from a run: flow_map.py <pictures folder> <map folder>')
-    saved = load(folder)
-    if not saved.get('flows'):
-        sys.exit(f'{folder / "flows.json"} keeps no flow, so there is no map to draw again.')
+    saved = {'title': load(change.parent).get('title') or 'Flow Map', 'flows': {}} if starts else load(folder)
     if title:
         saved['title'] = title
-        save(folder, saved)
+    build_on(folder, saved, change)
+    if not saved.get('flows'):
+        sys.exit(f'{folder / "flows.json"} keeps no flow, so there is no map to draw again.')
+    folder.mkdir(parents=True, exist_ok=True)
+    save(folder, saved)
     draw_map(folder, saved, NO_RUN)
 
 
-def draw_map(folder, saved, changed):
+def build_on(folder, saved, change):
+    """Take in the parent's flows, and the files that the change edited, when the map has a parent."""
+    if change.parent:
+        family.set_parent(folder, saved, change.parent)
+    family.refresh(folder, saved)
+    if change.changed:
+        saved['changed'] = read_changed(change.changed)
+
+
+def land_in_parent(folder, checkouts):
+    """Land a merged change's map in its parent's map, and draw the parent's page again."""
+    parent, up, changed = land(folder, checkouts)
+    print(f'Landed in {parent}.')
+    draw_map(parent, up, changed)
+
+
+def draw_map(folder, saved, changed, code_notes=()):
     """Write the page and the list of its pictures, and report."""
-    by_title = sorted(saved['flows'].items(), key=lambda named: (named[1]['title'].lower(), named[0]))
+    clashing, touched = family.clashes(folder, saved), stale(folder, saved)
+    marked = {name: {**flow, 'stale': True} if name in clashing + touched else flow
+              for name, flow in saved['flows'].items()}
+    by_title = sorted(marked.items(), key=lambda named: (named[1]['title'].lower(), named[0]))
     names, flows = [name for name, _ in by_title], [flow for _, flow in by_title]
     starts = join(flows)
     screens = list(each(starts))
@@ -70,8 +109,31 @@ def draw_map(folder, saved, changed):
     shown = sorted({picture for screen in screens for picture in screen.own.values()})
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
     report(folder, flows, len(screens), shown, changed)
-    for note in notes(flows) + calls_notes:
+    for note in list(code_notes) + change_notes(folder, saved, clashing, touched) + notes(flows) + calls_notes:
         print(note)
+
+
+def change_notes(folder, saved, clashing, touched):
+    """What a change's map shows of the change, and which flows to walk again."""
+    if not saved.get('parent'):
+        return []
+
+    def titles(names):
+        return ', '.join(saved['flows'][name]['title'] for name in names if name in saved['flows'])
+    own, gone = saved.get('own', {}), saved.get('gone', {})
+    lines = [f'This change walked {counted(len(own), "flow")} and removed {len(gone)}. '
+             f"From the parent's map, {family.parent_of(folder, saved)}: "
+             f"{counted(len(saved['flows']) - len(own), 'flow')}."]
+    if clashing:
+        lines.append(f"Changed on the parent's map since this change walked them: {titles(clashing)}. "
+                     'Sync the branch, then walk them again here.')
+    if touched:
+        lines.append("Shown as the parent walked them, though this change edited files they pass through: "
+                     f'{titles(touched)}. Walk them here.')
+    if saved.get('changed') and (unknown := without_calls(folder, saved)):
+        lines.append(f'No calls are known for {counted(len(unknown), "flow")} from the parent, '
+                     'so the map cannot tell whether this change touched them.')
+    return lines
 
 
 def calls_for(folder, names, flows, starts):
@@ -112,13 +174,34 @@ def main():
     parser.add_argument('--title', help="the page's title, such as 'Shop Flow Map'. The map keeps it once it is set.")
     parser.add_argument('--all', action='store_true',
                         help='the run walked every flow, so a flow that it did not walk leaves the map')
+    parser.add_argument('--parent', type=resolved,
+                        help="the map of the parent change, which this change's map builds on. The map keeps it")
+    parser.add_argument('--code', type=resolved, action='append', default=[],
+                        help='a checkout that the run walked, once for each, so the map knows which code it saw')
+    parser.add_argument('--changed', type=resolved,
+                        help='a file of the paths that this change edited, one on each line, such as '
+                             'frontend/src/screens/Player.tsx. The map keeps the last list it was given')
+    parser.add_argument('--land', action='store_true',
+                        help="put a merged change's flows into its parent's map. Needs --code for each of the "
+                             "parent's checkouts")
     args = parser.parse_intermixed_args()
-    if args.pictures:
-        update(Path(args.pictures).resolve(), Path(args.map).resolve(), args.title, args.all)
-    elif args.all:
-        parser.error('--all needs a run: give the pictures folder before the map folder.')
+    folder = resolved(args.map)
+    if args.land:
+        if args.pictures or args.all or args.parent or args.changed or args.title:
+            parser.error('--land takes only the map folder and --code.')
+        if not args.code:
+            parser.error("--land needs --code for each checkout of the parent's code, as merged.")
+        land_in_parent(folder, args.code)
+    elif args.pictures:
+        update(resolved(args.pictures), folder, args.title, args.all, args)
+    elif args.all or args.code:
+        parser.error(f'{"--all" if args.all else "--code"} needs a run: give the pictures folder before the map folder.')
     else:
-        draw_again(Path(args.map).resolve(), args.title)
+        draw_again(folder, args.title, args)
+
+
+def resolved(path):
+    return Path(path).resolve()
 
 
 if __name__ == '__main__':

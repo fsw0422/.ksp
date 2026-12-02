@@ -53,7 +53,7 @@ flowchart TD
 - **Flow tests, in the frontend repository,** for the named scope, or beside the tests of a suite that the product already has.
 - **The contract, in the backend repository,** written from the routes and the message shapes. For an API, also the steps of its route tests.
 - **Spec IDs in the titles of tests that exist,** and a test ID on a view that a flow test can't find any other way.
-- **The map folder, outside every repository:** the flow map, and each flow's calls.
+- **The branch's map folder, outside every repository:** its flow map, and each flow's calls. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its calls never reach another branch's map before it lands.
 - **No page** about a decision, or about how the code is built.
 - **No behavior.** What the product does stays as it is, including what looks like a bug.
 - **Nothing outside the scope.** A second scope needs its own request.
@@ -241,8 +241,8 @@ flowchart TD
    ```
 
    The first command lists what differs from the parent, committed or not. With `--no-renames`, a file that was renamed or moved is listed under its old path too, which is the path that a flow's calls still name. The second adds new files that Git doesn't track yet. On a branch with no parent, compare with the commit that the last run recorded instead.
-2. **Find the flows that pass through them:** `grep -lFf <changed.txt> <map folder>/calls/*.json`. Each file it names is one flow.
-3. **Walk only those flows again,** rewrite their calls, and draw the map. It replaces what was walked again, and keeps every other flow as it was.
+2. **Find the flows that pass through them:** `grep -lFf <changed.txt> <map folder>/calls/*.json`, in the branch's own map folder. Each file it names is one flow.
+3. **Walk only those flows again,** rewrite their calls, and draw the map with `--changed <changed.txt>`. It replaces what was walked again, and keeps every other flow as it was. In a change's map, it also marks each flow from the parent's map that passes through a changed file and wasn't walked here, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says, so none is left out by mistake.
 4. **Read each changed file that is on no flow's calls.** New code that a user or a caller can reach needs a new flow. Code that nothing reaches yet needs none.
 5. **Say what the run left alone:** how many flows stayed as they were, and that none of them passes through a changed file.
 

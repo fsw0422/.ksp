@@ -24,7 +24,7 @@ Every repository has one main checkout. Each change adds a worktree beside it fo
   <project>.code-workspace
   WORK_RECORD.md                         current work
   WORK_HISTORY.md                        finished changes
-  flow-map/                              one map of every path that the flow tests walked
+  flow-map/                              one map for each branch and platform, such as flow-map/001-initial/android/
   .squash-messages/                      drafted squash messages, each until its squash
   <project>-frontend/                    main checkout of the frontend repository
   <project>-backend/                     main checkout of the backend repository

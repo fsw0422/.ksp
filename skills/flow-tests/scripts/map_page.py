@@ -19,6 +19,7 @@ PNG_START = b'\x89PNG\r\n\x1a\n'
 GIF_STARTS = b'GIF87a', b'GIF89a'
 RULES = re.compile(r'^((?:[A-Z][A-Z0-9]*-\d+)(?:, ?[A-Z][A-Z0-9]*-\d+)*): (.+)$', re.S)
 MARKS = {'passed': '✓ ', 'failed': '✗ '}
+STALE = ' (may be out of date)'  # after a flow that a change's map shows, but that the change may have changed
 # Claude wraps a page it publishes in a document of its own, so this page has no doctype, html, head or
 # body tags. A browser opens it as it is.
 PAGE = '''<meta charset="utf-8">
@@ -163,7 +164,7 @@ def counted(number, word):
 
 
 def label(flow):
-    return html.escape(MARKS.get(flow['outcome'], '') + flow['title'])
+    return html.escape(MARKS.get(flow['outcome'], '') + flow['title'] + (STALE if flow.get('stale') else ''))
 
 
 def option(number, flow):

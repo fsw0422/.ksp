@@ -468,6 +468,7 @@ sequenceDiagram
     U->>R: Approve for the destination
     R->>W: Review record with the decision
     W->>G: Squash each repository into its parent and push it, one at a time
+    W->>W: Land the change's flow map in its parent's map
     W->>G: Remove the child worktree and branch
     W->>G: Rebase the remaining siblings
 ```
@@ -480,8 +481,9 @@ sequenceDiagram
 6. **Draft the squash message** for each repository. Fold the branch's messages into one, with a decision record for each big choice that still holds, as [Fold the messages at each squash](references/writing-specs.md#fold-the-messages-at-each-squash) describes. It says what holds now, and never how the decisions changed on the way. **Why:** the message is the only place where the reasons are kept, so it's reviewed like the code.
 7. **Review.** Run the [guided-review](../guided-review/SKILL.md) skill in this conversation, with the brief that [Guided review](references/guided-review.md) describes: the repositories, the exact parent and head commits, the commit where the stories were accepted, the cleanup, bug review, and test merge results, the chunk map, the drafted squash messages, and the destination. Reuse a review only while its approval still matches those inputs. **Why:** approval covers exact commits. If they change, nobody approved the new ones.
 8. **Squash** each child into its immediate parent as one commit with the approved message, including the final release merge, following [Git operations](references/git-operations.md): the backend first, then the frontend. Then push the parent right away if it has a copy on the remote, as a plain push. The merge approval covers that push. **Why:** the parent's history then shows one reviewed commit per change. Pushing at once keeps the remote in step: the child's copy can then be deleted, and the other children's pull requests show only their own work.
-9. **Children first.** A parent can merge into its own parent, or be removed, only after all its children are resolved and removed, at every depth.
-10. **Sync the survivors,** as described in [Keep children on their parent's head](#keep-children-on-their-parents-head).
+9. **Land the flow map.** Put the change's map into its parent's map, as [Land the flow map](references/git-operations.md#land-the-flow-map) says. It lands only a walk of every flow on the merged code. **Why:** each branch draws into its own map, so the parent's map gets the change only here, and never something that wasn't merged.
+10. **Children first.** A parent can merge into its own parent, or be removed, only after all its children are resolved and removed, at every depth.
+11. **Sync the survivors,** as described in [Keep children on their parent's head](#keep-children-on-their-parents-head).
 
 ### Check for conflicts before review
 
