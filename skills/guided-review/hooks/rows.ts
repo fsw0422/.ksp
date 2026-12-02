@@ -17,17 +17,18 @@ const top = (item: Item): Row => ({ item, indent: 0 })
 const under = (item: Item): Row => ({ item, indent: 3 })
 
 /**
- * Every row of the band: one for each chunk, with the steps under the current one. The overview
- * comes first and the final review last, each as one row with its steps under it, such as the
- * final review's small notes.
+ * Every row of the band, the whole review at every stage: the overview first, one row for each
+ * chunk, and the final review last. The steps go under the current chunk: its explanation, then
+ * each suggestion.
  */
 export function rowsOf({ stage = 'chunks', chunks, steps }: Review): Row[] {
-  const name = STAGES[stage]
-  if (stage === 'overview') return [top({ title: name!, status: 'now' }), ...steps.map(under), ...chunks.map(top)]
-  if (stage === 'final') return [...chunks.map(top), top({ title: name!, status: 'now' }), ...steps.map(under)]
+  const overview = top({ title: STAGES.overview!, status: stage === 'overview' ? 'now' : 'done' })
+  const final = top({ title: STAGES.final!, status: stage === 'final' ? 'now' : 'open' })
+  if (stage === 'overview') return [overview, ...steps.map(under), ...chunks.map(top), final]
+  if (stage === 'final') return [overview, ...chunks.map(top), final, ...steps.map(under)]
   const current = chunks.findIndex(({ status }) => status === 'now')
   const below = current < 0 ? chunks.length : current + 1
-  return [...chunks.slice(0, below).map(top), ...steps.map(under), ...chunks.slice(below).map(top)]
+  return [overview, ...chunks.slice(0, below).map(top), ...steps.map(under), ...chunks.slice(below).map(top), final]
 }
 
 /** The rows that fit a short screen: those around the current one. */

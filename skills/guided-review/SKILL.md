@@ -1,6 +1,6 @@
 ---
 name: guided-review
-description: "Walk the user through a code or spec change one chunk at a time: first a detailed explanation with the changed code as diffs, then each suggestion alone, and at the end a final review of every decision. Works on its own, for a local branch, a colleague's pull request, or a Jira ticket's change, and as the review step of a workflow such as Spec Workflow, which hands it a brief. Use when the user wants to go through a change with you: a guided review, 'walk me through' a branch, PR, diff, or commit, or reviewing a PR or a ticket's change together. Not for a one-shot bug hunt, which a code review command does alone. Reviewing approves nothing by itself: edits, posts, and merges each need their own OK."
+description: "Walk the user through a code or spec change one chunk at a time: first a detailed explanation with the changed code as diffs, then each suggestion alone, and at the end a final review that sums up the change. Works on its own, for a local branch, a colleague's pull request, or a Jira ticket's change, and as the review step of a workflow such as Spec Workflow, which hands it a brief. Use when the user wants to go through a change with you: a guided review, 'walk me through' a branch, PR, diff, or commit, or reviewing a PR or a ticket's change together. Not for a one-shot bug hunt, which a code review command does alone. Reviewing approves nothing by itself: edits, posts, and merges each need their own OK."
 ---
 
 # Guided Review
@@ -63,7 +63,7 @@ Every check in the brief must cover the exact commits under review. If a check i
 - Use `/code-review` in Claude Code, or the host's own code review command elsewhere, on exactly the comparison under review. Give it the comparison as its target, or name both commits in the request if it can't take one.
 - Always pass the level: `medium`, unless the user asks for another one. Without a level, `/code-review` reuses the last level the user typed, which may be `max`.
 - Never pass `--fix` or `--comment`. The review edits nothing, and posts nothing.
-- Check that each finding falls inside the diff. Fix nothing: each finding becomes a suggestion of its chunk, for the user to decide. Findings outside the change go into the final review.
+- Check that each finding falls inside the diff. Fix nothing: each finding becomes a suggestion of its chunk, for the user to decide. Findings outside the change go into the review record, not into the review.
 
 **Why:** whoever explains a change tends to accept its choices. A bug review reads the code fresh, and in a review without a workflow, it's the only bug hunt the change gets.
 
@@ -104,15 +104,15 @@ Show no code and no suggestions yet. End with "Say `next` to start chunk 1, or a
 
 ## Show where the review stands
 
-**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. Each top row is a chunk, and under the current one are its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user says `next`, a suggestion is decided, or the review ends. An ended review clears the band.
+**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. Each top row is a chunk, between an `Overview` row and a `Final review` row, and under the current one are its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user says `next`, a suggestion is decided, or the review ends. An ended review clears the band.
 
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.
-- During the overview, send `stage: overview` with every chunk `open` and no steps. The band draws one `Overview` row above chunk 1.
-- During the final review, send `stage: final` with the chunks as they ended, and each small note as a step, such as `Note 1: wrong comment`. The band draws one `Final review` row below the last chunk, with the notes under it. A note the user picks is `now` while it's a suggestion, then `done` or `skipped`, and `next` skips the rest. With no small notes, send no steps.
+- The band draws the `Overview` row above chunk 1 and the `Final review` row below the last chunk at every stage. `stage` sets them: during the overview, send `stage: overview` with every chunk `open` and no steps. Then send `stage: chunks`, or leave it out, and the overview shows as done.
+- During the final review, send `stage: final` with the chunks as they ended, and no steps.
 - Neither row counts as a chunk, so the band's "2 of 3 reviewed" stays about the chunks.
 
-**Why:** each top row is a chunk, so the user sees the size of the change at a glance. The final review's other parts, such as the checks, are short, and rows for them would look like more chunks.
+**Why:** each top row is a chunk, so the user sees the size of the change at a glance.
 
 **Without the band, send the progress map** as an image made with the [mermaid-image](../mermaid-image/SKILL.md) skill, at the start of each chunk: left to right for 4 chunks or fewer, top-down for more, with a thicker border on the current chunk. Mark each chunk: ✓ accepted, ▶ now, ○ not yet, ↷ skipped, ✎ needs a change. Where images can't be sent either, use a text map, one chunk per line with its repositories. Never send both the band and the map.
 
@@ -198,9 +198,9 @@ After the chunk's last suggestion, when the brief allows edits, make all the acc
 When the checks of those edits find something new, such as the re-review of the edited files:
 
 - **A real bug** comes back as a suggestion of the same chunk, before the next chunk starts.
-- **Anything smaller,** such as a wording or a missing test case, is logged in the record and waits for the [final review](#finish-with-the-final-review).
+- **Anything smaller,** such as a wording or a missing test case, is left alone.
 
-**Why:** every edit gets checked, and every check finds something. If each small note came back at once, a chunk would never end.
+**Why:** every edit gets checked, and every check finds something. Only a real bug is worth another stop, or a chunk would never end.
 
 When the brief doesn't allow edits, such as for a colleague's pull request, write each accepted suggestion as a draft review comment with its code, record it, and mark the chunk ✎. Then say "Draft comments saved." and start the next chunk the same way.
 
@@ -243,19 +243,19 @@ A question about an alternative isn't an edit request. When the change does some
 
 ## Finish with the final review
 
-After the last chunk, give the final review. It belongs to this skill, so every review has one: with a workflow, and for a colleague's pull request without one. Start it with the heading `## Final review`, and go through these parts. Each part that waits for the user is a message of its own.
+After the last chunk, give the final review: a summary of the change as it stands after every chunk and suggestion. It belongs to this skill, so every review has one: with a workflow, and for a colleague's pull request without one. Start it with the heading `## Final review`, in one message:
 
 1. **What the change does now:** its purpose, and each chunk in a few sentences, as the code is after the edits.
-2. **Your decisions:** every suggestion with its chunk and the user's answer, and the commit that made it, or the draft comment it became.
-3. **What was really built:** the diff of each accepted suggestion. If one differs from the diff the user accepted, start with it and say why. A read-only review shows each draft comment word for word instead.
-4. **What's left:** the small notes that were logged, as one short list, one line each with its file and line, such as "`limiter.py:31` – the error says 'try later' but not when". End it with "Say a number to turn it into a suggestion, or `next` to skip them all." A note the user picks becomes a full suggestion. An edit made from it is checked like any other, and parts 2, 3 and 5 are shown again for it. Then the open issues, the findings outside the change, and what nobody checked.
-5. **The checks,** each with the exact commit it ran on. Name the ones that ran only before the last edit.
-6. **What the brief adds,** such as Spec Workflow's squash message.
-7. **Review worktrees:** if this review made one, offer to remove it with the `git-worktrees` skill. Keep it if the user wants to try the code first.
+2. **What you decided:** every suggestion with its chunk and the user's answer, and the commit that made it, or the draft comment it became. If an edit came out different from the diff the user accepted, show its diff and say why.
+3. **What the brief adds,** such as Spec Workflow's squash message.
+
+If a check failed, or didn't run on the last commit, say so in one line. **Propose nothing new here:** no notes, small fixes, or suggestions. A real bug already came back inside its chunk.
 
 Then ask for the decision, in the words the brief defines. **Finishing the walkthrough isn't the decision.** Recognize clear approval of the concrete whole-change proposal without asking twice. Then hand the record and decision back to the workflow that asked for the review, which does only the authorized action. With no workflow, stop there: nothing is posted, merged, or changed unless the user asks. Approving one part, such as one repository or one pull request, doesn't approve the others.
 
-**Why:** the suggestions were decided one by one, and their edits came later. The final review is the one place where the user sees everything they decided, and what came of it, before they approve it.
+After the decision, if this review made a worktree, offer to remove it with the `git-worktrees` skill. Keep it if the user wants to try the code first.
+
+**Why:** the suggestions were decided one by one, and their edits came later. The final review is the one place where the user sees what they decided, and what came of it, before they approve it. New points at this stage only hold up the decision.
 
 ## Keep the review record
 
@@ -283,7 +283,7 @@ Keep the user's review position until they move on, for example with "next".
 - **Each explanation** has its heading, its location line, and all four parts: Background, What changed, Why, and How it's used. Everything it counts is listed, every term is explained, and at least one real case goes from start to end. It shows no suggestion, says how many follow, and waits for "next".
 - **Each suggestion** is alone in its message, with its background, a concrete problem, the proposed diff, why this way, and your pick. A reader who forgot the explanation can still decide it.
 - **Each line of code** has its number from Git, except a removed line and a proposed new one. Each line you point at shows its text and a link.
-- **The final review** comes before the decision, in every review.
+- **The final review** comes before the decision, in every review. It only sums up the change, and proposes nothing new.
 - **Never** take "next" or a "yes" to a suggestion as approval of the whole change, or show the base branch's newer commits as part of the change. Never edit, switch branches, commit, push, or post unless the brief or the user allows it.
 
 More examples, such as which code goes in the chat: [Examples](references/examples.md).

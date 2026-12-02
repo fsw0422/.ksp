@@ -34,7 +34,7 @@ const tool = {
         description: 'overview before chunk 1, chunks while going through them (the default), final for the final review. The overview and the final review each draw as one row, not counted as a chunk.',
       },
       chunks: items('Every chunk of the review, in order.'),
-      steps: items("The current chunk's steps: the explanation, then each suggestion. In the final review, each small note."),
+      steps: items("The current chunk's steps: the explanation, then each suggestion. None in the overview or the final review."),
     },
     required: ['title', 'chunks', 'steps'],
   },

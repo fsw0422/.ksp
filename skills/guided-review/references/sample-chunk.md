@@ -130,21 +130,15 @@ After the last chunk of the same review, on a branch that the user owns:
 >
 > **What the change does now:** it limits failed logins, as AUTH-88 asks. Chunk 1 counts wrong passwords in a row, chunk 2 locks the account for 15 minutes after the fifth, and chunk 3 tells the user when they can try again.
 >
-> **Your decisions**
+> **What you decided**
 >
 > | Chunk | Suggestion | Your answer | Made in |
 > | --- | --- | --- | --- |
 > | 2 | Two logins at once | Yes | `c02a771` |
 > | 3 | Show the time in the user's time zone | No: the phone app does that | – |
 >
-> **What was really built:** one suggestion, and it differs from the diff you accepted. `add_failure()` also returns `locked_until`, because the test found that the second request could overwrite the lock of the first. Its diff follows, with a note for each line.
+> One edit came out different from the diff you accepted: `add_failure()` also returns `locked_until`, because the test found that the second request could overwrite the lock of the first. Its diff follows, with a note for each line.
 >
-> **What's left:** one small note came from re-checking your edits:
->
-> 1. `limiter.py:29` – the comment above `reset()` still says it runs after every login, not only a right one
->
-> Say `1` to turn it into a suggestion, or `next` to skip it. Outside the change: the password reset doesn't clear `locked_until`. Nobody checked the phone app against the new message.
->
-> **The checks:** 44 tests pass on `c02a771`. The re-review of the edited files ran on it too. CI ran only on `8d41e07`.
+> CI ran only on `8d41e07`, not on `c02a771`.
 
 Then comes the question for the decision.

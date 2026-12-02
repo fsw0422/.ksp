@@ -46,7 +46,7 @@ A fix changes the change. Rerun the affected tests, and reassess the [cleanup pa
 2. **Stop if the same code breaks again.** If the re-review finds a new problem in code a fix changed, don't patch it again. Tell the user what it found, and propose a redesign of that code. The user decides: redesign it, or keep the fix and judge the new problem in its chunk.
 3. **Send everything else to the guided review.** Other findings from the re-review go to their chunks as plausible issues, for the user to decide.
 
-The edits that the user accepts during the guided review are made together, once all of the chunk's suggestions are decided. They get the same: their tests, the cleanup check, and one re-review of the files they changed. A real bug that the re-review finds comes back as a suggestion, and anything smaller waits for the final review.
+The edits that the user accepts during the guided review are made together, once all of the chunk's suggestions are decided. They get the same: their tests, the cleanup check, and one re-review of the files they changed. A real bug that the re-review finds comes back as a suggestion, and anything smaller is left alone.
 
 **Why:** each fix can bring its own rare case. Without a limit, fix, review, and new finding can repeat round after round, and each round is another review. Two problems in a row in the same code usually mean its design is wrong, and another patch won't fix that.
 
