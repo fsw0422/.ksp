@@ -17,8 +17,10 @@ sequenceDiagram
     W->>R: A brief, or nothing
     R->>U: The "Starting Guided Review" banner
     R->>R: Fill gaps with defaults, read the whole change, and bug-review its code if none did
-    R->>U: Inputs and their sources, then chunk 1's explanation
-    U->>R: Questions, then "I understand"
+    R->>U: Inputs and their sources, then an overview of the whole change
+    U->>R: Questions, then "next"
+    R->>U: Chunk 1's explanation
+    U->>R: Questions, then "next"
     R->>U: Chunk 1's suggestions, one at a time
     U->>R: Yes or no to each
     R->>U: The next chunk, until the last
@@ -38,7 +40,7 @@ Before anything else, send this banner as a top-level heading:
 
 Send it once for each review, before you read the change or run a check. A review that continues after a pause, or in a new session, gets no second banner: its next chunk starts with its own heading, as usual.
 
-> Example: Spec Workflow finishes its bug review and its test merges, then starts the review. The next thing the user sees is the banner. The inputs and chunk 1 follow it.
+> Example: Spec Workflow finishes its bug review and its test merges, then starts the review. The next thing the user sees is the banner. The inputs and the overview follow it.
 
 **Why:** a workflow reports on a lot of work before the review, such as a cleanup pass and a bug review. The banner shows the moment the review starts, and the user finds it again when they scroll back.
 
@@ -67,7 +69,7 @@ Every check in the brief must cover the exact commits under review. If a check i
 
 ## Open the review
 
-Start with the purpose, the comparison, and the checks, then explain the first chunk right away. The band or the map shows the whole plan. Say where each input came from, and flag any that came from a default or is missing. For example, for a Jira ticket (made up):
+Start with the purpose, the comparison, and the checks, then give the [overview](#give-the-overview) in the same message. Say where each input came from, and flag any that came from a default or is missing. For example, for a Jira ticket (made up):
 
 ```text
 Reviewing   AUTH-88-login-limit against main, from merge base 3f2a9c1 to 8d41e07   (from the ticket)
@@ -85,9 +87,24 @@ If the brief has a starting plan, such as a chunk map planned before building or
 
 **Why one chunk at a time:** a whole diff at once is too much to question. One chunk lets the user push back before the next one builds on it.
 
+## Give the overview
+
+Before chunk 1, explain the whole change end to end, so each chunk lands in a picture the user already has. Under the heading `## Overview`, answer:
+
+1. **What it does:** the behavior before and after, in words, for whoever uses it.
+2. **One real case:** a request or a user action, from start to end, after the change.
+3. **The path:** one diagram, made with the [mermaid-image](../mermaid-image/SKILL.md) skill, of the parts the change touches and how data moves between them, such as a sequence diagram from the browser to the database. Skip it when the change touches only one place, and say so.
+4. **The chunks:** each with its title and one line on what it covers, in the order they come, and why that order.
+
+Show no code and no suggestions yet. End with "Say `next` to start chunk 1, or ask anything", and wait.
+
+> Example: for AUTH-88, the overview says that today a script can try passwords forever, and after the change the fifth wrong password in a row locks the account for 15 minutes. Its case follows one login from the form to the lock. Its diagram shows the login form, the auth API, the limiter, and the store. Its chunks are "Count failures", "Lock after 5 failures", and "Say when to try again", in the order a login meets them.
+
+**Why:** a chunk explains one decision. Without the whole change in mind, the user can't tell whether that decision fits, or what is missing between the chunks.
+
 ## Show where the review stands
 
-**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user understood, a suggestion is decided, or the review ends. An ended review clears the band.
+**When the tool `mcp__review-band__show` is available, use it to draw the review band.** It comes with this skill in Claude Code, so it's often listed as a deferred tool: load it with ToolSearch first, as `select:mcp__review-band__show`. The band stays above the message box while the user scrolls. It lists every chunk, and under the current one its steps: the explanation, then each suggestion by its number and title. Send the whole state again whenever something changes: a chunk starts, the user says `next`, a suggestion is decided, or the review ends. An ended review clears the band.
 
 - Use these statuses: `done`, `now`, `open`, `skipped`, and `change` for a chunk or a suggestion that needs a change somebody else makes.
 - A rejected suggestion is `skipped`, and an accepted one is `done`.
@@ -122,7 +139,7 @@ Don't leave a part out because it seems obvious. If it truly doesn't apply, say 
 
 > A weak background: "These are 8 routes: 2 for Review, 5 for the user, and the credit list." It names things the user can't picture. A good one says what a route is in this product, then lists all 8, each with what it does for the user, its address, its line, and a link.
 
-**Then end the message with the number of suggestions, such as "2 suggestions follow", and wait.** Show none of them yet. Close with the choices: "Say `I understand` to go on, `line by line` for the other changed lines, or ask anything." Stay on the explanation until the user says that they understand, or `next`. A question isn't that.
+**Then end the message with the number of suggestions, such as "2 suggestions follow", and wait.** Show none of them yet. Close with the choices: "Say `next` to go on, `line by line` for the other changed lines, or ask anything." Stay on the explanation until the user says `next`, or something that means it, such as "looks good". A question isn't that.
 
 **Why:** a decision is only worth something once the user understands what it's about. Mixed into the explanation, suggestions pull the attention away before that.
 
@@ -186,9 +203,9 @@ When the brief doesn't allow edits, such as for a colleague's pull request, writ
 
 ```mermaid
 flowchart TD
-    Explain[Explain the chunk: background, what, why, use] --> User{Does the user understand?}
+    Explain[Explain the chunk: background, what, why, use] --> User{Ready to move on?}
     User -->|A question, or line by line| Explain
-    User -->|I understand| Left{A suggestion left?}
+    User -->|next| Left{A suggestion left?}
     Left -->|Yes| One[Show that one, and wait]
     One --> Answer[Record yes or no]
     Answer --> Left
@@ -202,7 +219,7 @@ flowchart TD
 
 | What the user says | What happens |
 | --- | --- |
-| I understand / next, at the explanation | Show the first suggestion. With none, go on to the next chunk |
+| next, at the explanation | Show the first suggestion. With none, go on to the next chunk |
 | Yes / no, or another choice, at a suggestion | Record it, and show the next one. `next` alone doesn't decide a suggestion: ask |
 | Change it differently | Show the new proposed diff, and wait again |
 | Why / show callers / what if it fails | Stay, and explain the requested path |
@@ -248,17 +265,18 @@ After edits, rebases, new pushes to the branch, or unexpected changes in other r
 
 **Why:** an approval belongs to the exact code the user saw.
 
-Keep the user's review position until they move on, for example with "next" or "I understand".
+Keep the user's review position until they move on, for example with "next".
 
 ## Check before you send
 
 - **The banner,** "Starting Guided Review", comes before everything else, once for each review.
 - **The first reply** names the comparison, from the merge base to a pinned head, and where each input came from. It flags each gap. If the change has code and no bug review covered it, one ran first.
+- **The overview** follows the inputs: what the change does, one real case, the diagram of its path, and the chunks in order. It shows no code or suggestions, and waits for "next" before chunk 1.
 - **The band** shows the state that this message leaves the review in. Without the band, the chunk starts with the map. Never both.
-- **Each explanation** has its heading, its location line, and all four parts: Background, What changed, Why, and How it's used. Everything it counts is listed, every term is explained, and at least one real case goes from start to end. It shows no suggestion, says how many follow, and waits for "I understand".
+- **Each explanation** has its heading, its location line, and all four parts: Background, What changed, Why, and How it's used. Everything it counts is listed, every term is explained, and at least one real case goes from start to end. It shows no suggestion, says how many follow, and waits for "next".
 - **Each suggestion** is alone in its message, with its background, a concrete problem, the proposed diff, why this way, and your pick. A reader who forgot the explanation can still decide it.
 - **Each line of code** has its number from Git, except a removed line and a proposed new one. Each line you point at shows its text and a link.
 - **The final review** comes before the decision, in every review.
-- **Never** take "next", "yes" to a suggestion, or "I understand" as approval of the whole change, or show the base branch's newer commits as part of the change. Never edit, switch branches, commit, push, or post unless the brief or the user allows it.
+- **Never** take "next" or a "yes" to a suggestion as approval of the whole change, or show the base branch's newer commits as part of the change. Never edit, switch branches, commit, push, or post unless the brief or the user allows it.
 
 More examples, such as which code goes in the chat: [Examples](references/examples.md).

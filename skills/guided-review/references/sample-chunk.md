@@ -77,7 +77,7 @@ One chunk from start to end, as the [guided review](../SKILL.md) shows it: the e
 >
 > CI ran on `8d41e07` with 42 passing tests. The bug review ran on it too, and found one plausible issue.
 >
-> **1 suggestion follows.** Say `I understand` to go on, `line by line` for the other changed lines, or ask anything.
+> **1 suggestion follows.** Say `next` to go on, `line by line` for the other changed lines, or ask anything.
 
 ## A suggestion
 

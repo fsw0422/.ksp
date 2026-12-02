@@ -25,7 +25,7 @@ A chunk raises the lock time in the spec from 15 to 30 minutes. A diff of the sp
 
 ## "Looks good" in the middle
 
-At chunk 2's explanation, the user says "looks good". The agent takes that as "I understand" and shows the chunk's first suggestion. After the last one, it makes the accepted edits and shows chunk 3. That covers chunk 2 only. The whole change needs its own decision at the end of the final review, in the words the brief defines, such as "approve" for a pull request, or "approve for `initial`" in Spec Workflow.
+At chunk 2's explanation, the user says "looks good". The agent takes that as "next" and shows the chunk's first suggestion. After the last one, it makes the accepted edits and shows chunk 3. That covers chunk 2 only. The whole change needs its own decision at the end of the final review, in the words the brief defines, such as "approve" for a pull request, or "approve for `initial`" in Spec Workflow.
 
 ## An approval goes stale
 
