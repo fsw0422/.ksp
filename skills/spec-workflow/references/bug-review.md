@@ -4,7 +4,8 @@ Use these rules for Spec Workflow's [bug review](../SKILL.md#find-bugs-before-re
 
 ```mermaid
 flowchart TD
-    Clean[Cleanup pass done] --> Run[One bug review per repository, at medium]
+    Clean[Cleanup pass done] --> Level[Ask the user for the level]
+    Level --> Run[One bug review per repository, at that level]
     Run --> Found{What did it find?}
     Found -->|Nothing| Next[Test merges, then the guided review]
     Found -->|Confirmed bug| Fix[Fix it with a test]
@@ -22,7 +23,8 @@ flowchart TD
 
 - Run it in each repository with code changes, on the committed change: `/code-review` in Claude Code, or the host's own code review command elsewhere.
 - Review exactly this change, from its recorded base to its head. Give the tool that comparison as its target, or name both commits in the request if it can't take one. Afterwards, check that each finding falls inside that diff.
-- Always pass the level: `medium`, unless the user asks for another one. Without a level, `/code-review` reuses the last level the user typed, which may be `max`. Use `max` or `ultra` only when the user asks for them, because they start many reviewers and each run takes much longer.
+- Ask the user for the level first, unless they already gave one. Ask with the host's question tool, or in chat without one: offer `high` (the default, and recommended), `low`, `medium`, and `max`, and accept any other level the command takes, such as `xhigh` or `ultra`. Ask once for the whole change, not once per repository. Never pick `max` or `ultra` yourself, because they start many reviewers and each run takes much longer.
+- Always pass the level the user picked. Without a level, `/code-review` reuses the last level the user typed, which may be `max`.
 - Don't pass `--fix` or `--comment`. Fixes follow the rules below, and nothing is posted to a PR.
 - Skip repositories whose change is docs only, and record why.
 
@@ -42,7 +44,7 @@ flowchart TD
 
 A fix changes the change. Rerun the affected tests, and reassess the [cleanup pass](code-cleanup.md#when-the-pass-must-run-again) for the changed lines. Then:
 
-1. **Re-review the fixes once.** Review only the files the fixes changed, at `medium`. Don't rerun the full review.
+1. **Re-review the fixes once.** Review only the files the fixes changed, at the same level. Don't rerun the full review.
 2. **Stop if the same code breaks again.** If the re-review finds a new problem in code a fix changed, don't patch it again. Tell the user what it found, and propose a redesign of that code. The user decides: redesign it, or keep the fix and judge the new problem in its chunk.
 3. **Send everything else to the guided review.** Other findings from the re-review go to their chunks as plausible issues, for the user to decide.
 

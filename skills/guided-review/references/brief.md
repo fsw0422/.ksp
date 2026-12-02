@@ -38,7 +38,7 @@ Comparison   backend: 6ace5c4..72894cf, in backend-initial-class-recovery
              frontend: 1b7d3e0..9b3e1d4, in frontend-initial-class-recovery
 Why          REC-012 and REC-013, as the stories were accepted at frontend commit 4c7a113
 Plan         the chunk map in the work record
-Checks       cleanup pass: no edits. Bug review at medium: 1 fixed, 1 plausible. Test merges: clean. 18 tests pass
+Checks       cleanup pass: no edits. Bug review at high: 1 fixed, 1 plausible. Test merges: clean. 18 tests pass
 Extra rules  the stories, domain mapping, the story guardrail, the squash message, --breaking
 Edits        in the change's worktree, then its tests, the cleanup check, and one re-review
 Decision     "approve for initial", after which Spec Workflow squashes and merges

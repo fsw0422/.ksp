@@ -41,7 +41,7 @@ AUTH-88's criteria cover the login limit, but the branch also shortens the sessi
 
 ## A missing input
 
-A workflow's brief gives the comparison and the plan, but no checks. The opening says "Checks: none given, so running a bug review at medium first" instead of leaving the line out. The user sees the gap before the first chunk, and can say "CI already ran, skip it".
+A workflow's brief gives the comparison and the plan, but no checks. Before the opening, the agent asks which level to run a bug review at, and the user picks `high`. The opening then says "Checks: none given, so running a bug review at high first" instead of leaving the line out. The user sees the gap before the first chunk. If CI already ran, they can answer "skip" instead of a level.
 
 ## "Go with your picks"
 

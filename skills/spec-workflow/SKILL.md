@@ -54,7 +54,7 @@ Details live in reference files: [Frontend](references/frontend.md) and [Backend
 | Chunk | One behavior or decision, built and reviewed as a unit | "Restore saved audio on reopen" |
 | Work record | `WORK_RECORD.md` at the workspace root: the current state of all work | see [Keep one work record](#keep-one-work-record) |
 | Cleanup pass | A tidy-up of the change before review that keeps its behavior | removing a helper the change made unused |
-| Bug review | A fresh read of the change's code that looks only for bugs, run once before the guided review | `/code-review medium` on the backend change |
+| Bug review | A fresh read of the change's code that looks only for bugs, run once before the guided review | `/code-review high` on the backend change |
 | Guided review | A walk through the change with the user, one chunk at a time, before they decide | the review before `initial-retained-audio` merges |
 | Test merge | A trial merge of two branches that changes no branch or file. It shows a conflict before the real merge | this change against a paused sibling |
 
@@ -448,7 +448,7 @@ Cleanup edits go in the worktree that owns the change. [Code cleanup](references
 
 ## Find bugs before review
 
-After the cleanup pass, run one [bug review](references/bug-review.md) of each repository's code change, such as `/code-review medium` in Claude Code. Fix confirmed bugs with a test before the review starts, then re-review only the fixed files, once. If the same code breaks again, stop and ask the user instead of patching it again. Attach each plausible issue to the chunk it belongs to, with a suggested change, for the user to decide. Skip a repository whose change is docs only, and record why.
+After the cleanup pass, ask the user which level to run it at (`high` by default), then run one [bug review](references/bug-review.md) of each repository's code change at that level, such as `/code-review high` in Claude Code. Fix confirmed bugs with a test before the review starts, then re-review only the fixed files, once. If the same code breaks again, stop and ask the user instead of patching it again. Attach each plausible issue to the chunk it belongs to, with a suggested change, for the user to decide. Skip a repository whose change is docs only, and record why.
 
 **Why:** the agent that built the change also explains it, so it tends to defend its own choices. A bug review reads the code fresh, and nothing else here hunts for bugs: the cleanup pass may not change behavior, and tests only catch what they test. One run on the whole change, before the review, also catches bugs that cross chunks, and the code doesn't change while the user reviews it. The limit on reruns stops fixing and reviewing from looping: when the same code keeps breaking, its design needs another look, not another patch.
 

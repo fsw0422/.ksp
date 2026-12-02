@@ -60,12 +60,13 @@ Every check in the brief must cover the exact commits under review. If a check i
 
 **When no bug review covers the comparison and the change has code, run one before the first chunk,** unless the user says not to:
 
+- **Ask the user for the level first,** unless they already gave one, such as `/guided-review high` or "review it at max". Ask with the host's question tool, or in chat without one: offer `high` (the default, and recommended), `low`, `medium`, and `max`, and accept any other level the command takes, such as `xhigh` or `ultra`, or "skip". Wait for the answer before running it.
 - Use `/code-review` in Claude Code, or the host's own code review command elsewhere, on exactly the comparison under review. Give it the comparison as its target, or name both commits in the request if it can't take one.
-- Always pass the level: `medium`, unless the user asks for another one. Without a level, `/code-review` reuses the last level the user typed, which may be `max`.
+- Always pass the level the user picked. Without a level, `/code-review` reuses the last level the user typed, which may be `max`.
 - Never pass `--fix` or `--comment`. The review edits nothing, and posts nothing.
 - Check that each finding falls inside the diff. Fix nothing: each finding becomes a suggestion of its chunk, for the user to decide. Findings outside the change go into the review record, not into the review.
 
-**Why:** whoever explains a change tends to accept its choices. A bug review reads the code fresh, and in a review without a workflow, it's the only bug hunt the change gets.
+**Why:** whoever explains a change tends to accept its choices. A bug review reads the code fresh, and in a review without a workflow, it's the only bug hunt the change gets. The user picks the level because only they know what the change is worth: a higher level finds more, but starts more reviewers and takes much longer, so a one-line fix may need only `low`, and a payment change `max`.
 
 ## Open the review
 
@@ -76,7 +77,7 @@ Reviewing   AUTH-88-login-limit against main, from merge base 3f2a9c1 to 8d41e07
 Why         AUTH-88's 3 acceptance criteria                                         (from the ticket)
 Plan        3 chunks, one per criterion                                             (from the ticket)
 Checks      CI passed at 8d41e07                                                    (from the PR)
-            Bug review: none yet, so running one at medium first                     (default)
+            Bug review: none yet, so running one at high first                       (your pick)
 Edits       none: it's Priya's branch                                               (default)
 Decision    your verdict, posted only if you ask                                    (default)
 ```
@@ -277,7 +278,7 @@ Keep the user's review position until they move on, for example with "next".
 ## Check before you send
 
 - **The banner,** "Starting Guided Review", comes before everything else, once for each review.
-- **The first reply** names the comparison, from the merge base to a pinned head, and where each input came from. It flags each gap. If the change has code and no bug review covered it, one ran first.
+- **The first reply** names the comparison, from the merge base to a pinned head, and where each input came from. It flags each gap. If the change has code and no bug review covered it, one ran first, at the level the user picked when asked.
 - **The overview** follows the inputs: what the change does, one real case, the diagram of its path, and the chunks in order. It shows no code or suggestions, and waits for "next" before chunk 1.
 - **The band** shows the state that this message leaves the review in. Without the band, the chunk starts with the map. Never both.
 - **Each explanation** has its heading, its location line, and all four parts: Background, What changed, Why, and How it's used. Everything it counts is listed, every term is explained, and at least one real case goes from start to end. It shows no suggestion, says how many follow, and waits for "next".
