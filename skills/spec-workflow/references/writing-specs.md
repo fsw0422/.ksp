@@ -147,7 +147,7 @@ Every fact has one owner. Everything else links to the owner, or names its ID, i
 
 | Kind of fact | Its owner |
 | --- | --- |
-| What a user sees and does on a screen | One step of a flow test, in the frontend repository: its ID and its description |
+| What a user sees and does on a screen | One step of a flow test: its ID and its description. In the frontend repository, or in the e2e repository while the product has no mock for that story |
 | What a caller of an API can meet | One step of a route's test, in the backend repository: its ID and its description |
 | A rule that no screen and no caller shows | The title of the backend test that proves it |
 | What the frontend and the backend send each other, and what other systems send | The contract, in the backend repository |

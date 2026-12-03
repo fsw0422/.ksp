@@ -128,15 +128,17 @@ Each service is tested alone, and each adapter alone. Nothing tests them all tog
 
 **Example: a speed target.** The contract says `listClasses` answers in 300 ms at P95. No load test is written. The operation reports its time, and the number is read from the product's dashboard while the release goes out to a tenth of the learners first.
 
-## The local runner
+## The e2e repository
 
-The local runner starts the real frontend and backend on this machine, and the user tries them by hand.
+The e2e repository starts the real product on this machine, with every service, so the user can try it by hand. For a `--from-code` run, its flow tests walk the real product.
 
 **Example: trying a change on a phone.** Before the merge review of the call feature, the agent offers a local run. The user says yes, and connects their phone. `./run.sh setup 001-initial-call-feature` starts the local stand-ins and the backend, and puts the app on the phone. The user makes a call and finds that the ring is too quiet. That goes back into the change.
 
-**Example: no phone connected.** The runner finds no device. It doesn't start an emulator instead. It says that no device is connected, and how to connect one.
+**Example: no phone connected.** The start script finds no device. For a try by hand, it doesn't start an emulator instead. It says that no device is connected, and how to connect one.
 
-**Example: the runner's own tests.** A change adds a queue to the local stand-ins. The runner's test checks that the setup script asks for the queue, with the real start replaced by a stub. Running the runner's tests starts nothing.
+**Example: the scripts' own tests.** A change adds a queue to the local stand-ins. A test checks that the setup script asks for the queue, with the real start replaced by a stub. Running those tests starts nothing.
+
+**Example: many services at once.** A shop has a web app, an admin app, and three backend services. `./run.sh setup checkout` starts the stand-ins, then the three services in the order they need each other, then both apps, each from the change's worktree where it has one.
 
 ## An API's spec, as text
 
@@ -153,6 +155,14 @@ An API that other systems call has no screen, so its spec is text in the backend
 `--from-code` rebuilds what this workflow would have left behind, and draws the calls behind each flow.
 
 **Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description, the agent reads each step's calls from the code, and the map draws them under the screens. Then each finding is decided, and the user accepts the story.
+
+**Example: a sandbox in production.** The user asks for `--from-code the checkout` of a shop that is live. Before any walk, the agent lists what a walk could touch: the card payment, the order emails, the stock count, and the fraud check. The user gets a dummy card from the bank, and names an inbox and a test product. The fraud check has no fix, so the agent marks the declined-card paths and asks. The user sends them to staging.
+
+**Example: falling back.** In staging, the payment stand-in declines one card number, so "Card declined" is walked there, and the run makes its own customer and order on the way. "The provider timed out" has no switch in staging. The e2e repository starts the shop on this machine, with a stub for that one call, and the path is walked there. "A refund after 30 days" can't be brought up anywhere, so it's read from the code, and the table says why.
+
+**Example: two environments disagree.** In staging, the Pay screen offers "Pay later". In production, it doesn't. The run doesn't pick one. It shows both pictures as a question, and the user says that the flag isn't live yet.
+
+**Example: no production yet.** A product before its launch has only a staging environment. The run walks there, makes the data it needs on the way, and designs no sandbox.
 
 **Example: reading a flow's calls.** The user picks "Reopen a Class: the audio loads". Under the map, the calls light up from the Player's screen, through `loadAudio` and `GET /classes/{id}/audio`, to `AudioService.load` and the audio store. A click on the name of the loading screen leaves only that step's parts lit.
 

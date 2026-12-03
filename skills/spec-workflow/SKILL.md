@@ -1,6 +1,6 @@
 ---
 name: spec-workflow
-description: "Decide what a user sees on a mock before anything is built, then build it across repositories under one change name. Sketch plain screens on made-up data, and write the user stories as flow tests, whose flow map shows every screen with its spec ID and description, edge cases included. Then build a hexagonal backend, with local infrastructure first, test each service and adapter alone, and write an API's specs as text. Guide each change through worktrees, guided reviews, squash merges, and recursive rebases, and record each decision in its commit's message. Set up a new project's repositories and its local runner. Treat work as live by default; --breaking allows direct replacement of superseded stories, contracts, and code for features that aren't released yet. Understand existing code with --from-code, which rebuilds its stories and draws the calls behind each flow. Track priorities and prepare the next worktree. Questions and plans stay read-only."
+description: "Decide what a user sees on a mock before anything is built, then build it across repositories under one change name. Sketch plain screens on made-up data, and write the user stories as flow tests, whose flow map shows every screen with its spec ID and description, edge cases included. Then build a hexagonal backend, with local infrastructure first, test each service and adapter alone, and write an API's specs as text. Guide each change through worktrees, guided reviews, squash merges, and recursive rebases, and record each decision in its commit's message. Set up a new project's repositories and its e2e repository. Treat work as live by default; --breaking allows direct replacement of superseded stories, contracts, and code for features that aren't released yet. Understand existing code with --from-code, which rebuilds its stories by walking the real product, and draws the calls behind each flow. Track priorities and prepare the next worktree. Questions and plans stay read-only."
 ---
 
 # Spec Workflow
@@ -30,7 +30,7 @@ flowchart TD
 
 **Why this order:** a journey that the user has walked on a mock is a decision they made. Code written first tends to become the decision without anyone choosing it. Reviewing the finished change means the user approves exactly what lands.
 
-Details live in reference files: [Frontend](references/frontend.md) and [Backend](references/backend.md) for the work in each repository, [Writing specs](references/writing-specs.md) for stories, spec IDs, and descriptions, [Project setup](references/project-setup.md), which also covers the local runner, [Git operations](references/git-operations.md) for commands and checks, [Code cleanup](references/code-cleanup.md), [Bug review](references/bug-review.md), [Guided review](references/guided-review.md), which fills the brief for the [guided-review](../guided-review/SKILL.md) skill, [Spec from code](references/spec-from-code.md), and [Technical changes](references/technical-changes.md). [Worked examples](references/worked-examples.md) explains every rule in more detail, with several examples each.
+Details live in reference files: [Frontend](references/frontend.md) and [Backend](references/backend.md) for the work in each repository, [Writing specs](references/writing-specs.md) for stories, spec IDs, and descriptions, [Project setup](references/project-setup.md), which also covers the e2e repository, [Git operations](references/git-operations.md) for commands and checks, [Code cleanup](references/code-cleanup.md), [Bug review](references/bug-review.md), [Guided review](references/guided-review.md), which fills the brief for the [guided-review](../guided-review/SKILL.md) skill, [Spec from code](references/spec-from-code.md), and [Technical changes](references/technical-changes.md). [Worked examples](references/worked-examples.md) explains every rule in more detail, with several examples each.
 
 ## Words used here
 
@@ -44,7 +44,7 @@ Details live in reference files: [Frontend](references/frontend.md) and [Backend
 | Contract | What the frontend and the backend send each other, and what other systems send. The backend repository owns it | `contracts/openapi.yaml` |
 | Decision record | The reason for a choice that crosses features or is hard to reverse, written in the message of the commit that makes it | see [Writing specs](references/writing-specs.md#decisions) |
 | Calls | Which parts of the code a step passes through, in the frontend and the backend. `--from-code` reads them from the code, and the flow map draws them | The Player's loading step, from its screen down to the audio store |
-| Local runner | A repository of scripts that start the real frontend and backend on this machine, so the user can try them by hand | `./run.sh setup 001-initial-call-feature` |
+| E2E repository | The one repository that runs the real product: scripts that start every service on this machine, so the user can try them by hand, and the flow tests that walk the real product for `--from-code` | `./run.sh setup 001-initial-call-feature` |
 | Change | One piece of work with one name, across every repository it touches | `retained-audio` |
 | Change family | That change's branches, one per repository, all with the same full name | `initial-retained-audio` in the frontend and the backend |
 | Parent, child, sibling | A child branches from its parent and merges back into it. Siblings share a parent | `initial-retained-audio` is a child of `initial` |
@@ -205,11 +205,11 @@ More examples: [Testing the backend](references/worked-examples.md#testing-the-b
 
 ## Try the real product by hand
 
-No test runs the real frontend against the real backend. The [local runner](references/project-setup.md#the-local-runner) starts both on this machine, from the change's worktrees, so the user can try them together: a web app at a local address, and a mobile app on the user's own device, never on an emulator. Offer a run before the merge review of a change that a user can see. It's the user's choice, and what they find goes back into the change.
+No test of a change runs the real frontend against the real backend. The [e2e repository](references/project-setup.md#the-e2e-repository) starts both on this machine, with every service, from the change's worktrees, so the user can try them together: a web app at a local address, and a mobile app on the user's own device, never on an emulator. Offer a run before the merge review of a change that a user can see. It's the user's choice, and what they find goes back into the change.
 
 **Why:** the flow tests show the journey on a mock, and the backend's tests show each part alone. A person with the real product in their hand sees what's left: how it feels.
 
-More examples: [The local runner](references/worked-examples.md#the-local-runner).
+More examples: [The e2e repository](references/worked-examples.md#the-e2e-repository).
 
 ## Choose the compatibility mode
 
@@ -651,13 +651,14 @@ Nothing about the product is kept on a page of its own. Each question has one pl
 For code that nobody here has seen before, or that has no stories, the user can turn the direction around for a named scope, with `--from-code`. Read [Spec from code](references/spec-from-code.md). In short:
 
 1. A run rebuilds what this workflow would have left behind, had it built that code: the stories as flow tests on the flow map, an API's specs as text, and the contract. The product as it runs at one commit is the source, and a run changes no behavior.
-2. It maps the scope from the outside in, then walks each story with flow tests on the running product, on test data, and shows the flow map. That's the user's first look at the whole scope.
-3. One story at a time, each step gets its spec ID and its description, and the routes become the contract.
-4. It reads the calls behind each flow from the code, in the frontend and the backend, and the map draws them. Picking a flow, or one screen, lights up the code that it passes through. No page about how the code is built is kept.
-5. The reasons come from the commit history. Where the history gives none, the run says so, and makes none up.
-6. Something that looks unintended becomes a finding, not a rule and not a fix. The user decides each finding, one at a time, and then accepts the story.
-7. A later run rebuilds only what changed: in a change's worktree, only the flows that pass through the changed files.
-8. From then on, the story is the source again, and the next change starts like any other.
+2. It maps the scope from the outside in, then walks each story with flow tests on the real product, from the e2e repository, and shows the flow map. That's the user's first look at the whole scope.
+3. It walks in the best environment that is safe: production, inside a sandbox that is designed with the user first, then a long-running test environment, then this machine. What none can bring up is read from the code.
+4. One story at a time, each step gets its spec ID and its description, and the routes become the contract.
+5. It reads the calls behind each flow from the code, in the frontend and the backend, and the map draws them. Picking a flow, or one screen, lights up the code that it passes through. No page about how the code is built is kept.
+6. The reasons come from the commit history. Where the history gives none, the run says so, and makes none up.
+7. Something that looks unintended becomes a finding, not a rule and not a fix. The user decides each finding, one at a time, and then accepts the story.
+8. A later run rebuilds only what changed: in a change's worktree, only the flows that pass through the changed files.
+9. From then on, the story is the source again. The first change to it gives it a mock, as [The e2e repository](references/project-setup.md#the-e2e-repository) says, and then starts like any other.
 
 > Example: `--from-code the Class screens` starts a Class on the emulator, step by step, and shows each screen on the map. The user picks "Reopen a Class", and the calls under the map light up from the Player's screen down to the audio store. The Player's failed state says "Try again", but shows no button. That's a finding, and the user decides whether it stays.
 

@@ -1,11 +1,11 @@
 ---
 name: android-device-tests
-description: "Set up, run and fix flow tests that drive an Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames and taps for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android app's flow tests are set up or extended, when they run, or when a run fails because of the device rather than the app. Not for unit tests, never for a person's own phone, and not for trying the real product by hand, which Spec Workflow's local runner starts on a real device."
+description: "Set up, run and fix flow tests that drive an Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames and taps for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android app's flow tests are set up or extended, when they run, or when a run fails because of the device rather than the app. Not for unit tests, never for a person's own phone, and not for trying the real product by hand, which Spec Workflow's e2e repository starts on a real device."
 ---
 
 # Android Device Tests
 
-Run an Android app's flow tests on an emulator: the app's own screens, driven through adb the way a user would. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in the README of the repository that holds the tests, and its secrets, such as the PIN, in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
+Run an Android app's flow tests on an emulator: the app's own screens, driven through adb the way a user would. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. Where a `--from-code` run walks the real product, they live in the e2e repository. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in the README of the repository that holds the tests, and its secrets, such as the PIN, in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
 
 What every platform shares is in [flow-tests](../flow-tests/SKILL.md): how to write a flow test, the pictures a run leaves, and the scripts that draw the clips, the sheets and the flow map. This skill adds what is Android's own.
 
@@ -30,7 +30,7 @@ The flow tests run on an emulator, never on a person's phone. Their runner enfor
 
 > Example: a phone is connected over Wi-Fi beside the emulator. The run picks the emulator by its serial, such as `emulator-5554`, and leaves the phone alone.
 
-Trying the real product by hand is something else. Spec Workflow's [local runner](../spec-workflow/references/project-setup.md#the-local-runner) puts the real app on the user's own device, and the user's own hands walk it. No test and no agent drives that device.
+Trying the real product by hand is something else. Spec Workflow's [e2e repository](../spec-workflow/references/project-setup.md#the-e2e-repository) puts the real app on the user's own device, and the user's own hands walk it. No test and no agent drives that device.
 
 ## Set up the tests
 

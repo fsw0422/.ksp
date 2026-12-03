@@ -82,7 +82,7 @@ Write one [flow test](../../flow-tests/SKILL.md#write-a-flow-test) for each [pat
 
 - **A web app's flow tests run in a test browser,** as [web-browser-tests](../../web-browser-tests/SKILL.md) describes.
 - **A mobile app's run on an emulator,** as [android-device-tests](../../android-device-tests/SKILL.md) describes for Android. Never on a person's phone.
-- **They walk the mock.** No flow test starts the backend. The one exception is a product that `--from-code` reads before it has a mock, as [The product plays the mock](spec-from-code.md#the-product-plays-the-mock) describes.
+- **They walk the mock.** No flow test in this repository starts the backend. A product that `--from-code` reads has no mock yet, so its flow tests walk the real product, from the [e2e repository](project-setup.md#the-e2e-repository), as [The product plays the mock](spec-from-code.md#the-product-plays-the-mock) describes.
 - **When one fails, find out who is wrong** before you change anything: the run, the test, or the mock.
 
 > Example: reopening a Class has two paths, so it has two flow tests. "The audio loads" starts the mock as it is. "The audio fails to load, then loads" starts it in the scenario "the audio fails once".
@@ -134,12 +134,12 @@ sequenceDiagram
 
 ### The fake stays
 
-Flow tests walk the mock for as long as the product lives. No test in this workflow runs the real frontend against the real backend. Two things show that they work together:
+Flow tests walk the mock for as long as the product lives. No test of a change runs the real frontend against the real backend. Two things show that they work together:
 
 - **The contract, checked from both sides:** the fake against it here, and each route against it in the backend.
-- **The user's own hands,** on the [local runner](project-setup.md#the-local-runner), which starts the real frontend and backend on this machine.
+- **The user's own hands,** on a local run from the [e2e repository](project-setup.md#the-e2e-repository), which starts the real frontend and backend on this machine.
 
-**Why:** a test that needs the whole product running is slow and breaks for reasons that have nothing to do with the story. A mock starts in a second, and brings up any edge case on demand.
+**Why:** a test that needs the whole product running is slow and breaks for reasons that have nothing to do with the story. A mock starts in a second, and brings up any edge case on demand. Only a `--from-code` run walks the real product, because a product that nobody here built has no mock to walk.
 
 ### The look comes later
 

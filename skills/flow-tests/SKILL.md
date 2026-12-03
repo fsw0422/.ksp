@@ -24,7 +24,7 @@ The platform only collects. This skill draws. So a web run and an Android run lo
 
 ## Set up the flow tests
 
-Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests beside the tests it already has, and they walk the running product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
+Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests into the e2e repository, or beside the tests it already has, and they walk the real product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
 
 Before you set anything up, settle the project's facts with the user, and write each one down. The platform skill lists its own facts, such as the AVD or the viewport. Every platform has these:
 
@@ -33,6 +33,7 @@ Before you set anything up, settle the project's facts with the user, and write 
 | What drives the app | The platform skill, with the user's OK | README |
 | How the mock starts, and how a test picks a scenario | The project | README |
 | A test account, only where the tests walk a running product | The user names one, or how the project makes one, such as through its own API or seed script. Never their own account | README, with the secrets in the untracked `.env` |
+| Each environment, only where the tests walk a running product | The user names it. Production only inside a sandbox that they accepted, as Spec Workflow's [Choose where to walk](../spec-workflow/references/spec-from-code.md#choose-where-to-walk) describes | README, with the secrets in the untracked `.env` |
 | The secrets, such as an emulator's PIN | The user | Untracked `.env` |
 
 The README names each `.env` key without its value, so the next setup knows what to ask for.

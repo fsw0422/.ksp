@@ -151,7 +151,7 @@ sequenceDiagram
     Note over F,B: Neither side changes a shape without the other
 ```
 
-**Why:** no test runs the real frontend against the real backend. The contract, checked from both sides, is what keeps a screen and its route from drifting apart.
+**Why:** no test of a change runs the real frontend against the real backend. The contract, checked from both sides, is what keeps a screen and its route from drifting apart.
 
 ## An API that other systems call
 
