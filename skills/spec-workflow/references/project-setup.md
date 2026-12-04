@@ -122,7 +122,7 @@ An older workspace can have a spec repository, such as `<project>-specs`, and an
 
 | What the old workspace has | Where it goes |
 | --- | --- |
-| A feature document's rules about what a user sees, and its journey map | Steps of flow tests in the frontend repository, each with its ID and description |
+| A feature document's rules about what a user sees, and its journey map | Steps of flow tests, each with its ID and description. In the e2e repository while the product has no mock for that story, and in the frontend repository once it has one |
 | Its rules that no screen shows | Titles of backend tests |
 | Contracts | The backend repository's contract |
 | A decision record that still holds | The message of the commit that moves its feature, as a [decision record](writing-specs.md#write-a-decision-record) with the date of the old one |
@@ -132,6 +132,8 @@ An older workspace can have a spec repository, such as `<project>-specs`, and an
 | The e2e repository's flow tests | They stay, and walk the real product. A story moves to the frontend repository once the product has a fake for it, and walks the mock from then on |
 | The e2e repository's start scripts, and their own tests | They stay, as [The e2e repository](#the-e2e-repository) describes |
 | An e2e repository that can walk only on this machine | It learns the other environments, as [Set it up for every environment](#set-it-up-for-every-environment) describes: an entry for each one, and flow tests that name where they may run. That's a change of its own |
+
+> Example: an old workspace's page for Sign in has the rule `AUTH-004`, and the e2e repository already walks Sign in on the real product. `AUTH-004` becomes the description of that walk's step, in the e2e repository, and the page can go. The step moves to the frontend later, with the first change to Sign in, which writes its fake.
 
 - **Keep each rule's ID when it moves,** so the tests that name it still point at it.
 - **Move one story at a time,** each as a change with its own review.
