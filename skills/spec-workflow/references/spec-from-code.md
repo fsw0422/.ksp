@@ -74,12 +74,15 @@ A product that was built another way has no mock: nothing stands where its backe
 - **Without one, the flow tests live in the [e2e repository](project-setup.md#the-e2e-repository),** set up with the user's OK. A run then writes no new test folder into a repository that it only came to read.
 - **The e2e repository starts the services in either case,** when a walk runs on this machine and the product has no start script of its own.
 - **A web app is walked in a test browser, and a mobile app on an emulator,** as [Frontend](frontend.md#walk-every-path) describes.
+- **Load the platform's skill before you write the first flow test:** [web-browser-tests](../../web-browser-tests/SKILL.md) for a web app, or [android-device-tests](../../android-device-tests/SKILL.md) for an Android app, each with [flow-tests](../../flow-tests/SKILL.md). It holds what this page doesn't repeat: keep the app's animations on, take each step's picture once the screen stands still, and record beside the test, so the map shows a clip of each step. This holds for a suite with a framework of its own too: take the runner, the test data and the helpers from the framework, and the pictures and the recorder from the skill.
 - **Never write a fake backend to find out what the product does.** A fake answers only what its author knew, so a walk on it shows only the scenarios that the code's reader already found. The real backend also shows the ones nobody expected.
 - **When the product can't be walked anywhere safely, only read it.** Say so. Its rules are then read, not proven, and the run has no map.
 
 A story gets its fake with the first change to it, or earlier when the user asks: one story at a time. Its flow tests then move from the e2e repository to the frontend, with their spec IDs and descriptions, and walk the mock from then on.
 
 > Example: a workspace's web app had a suite of browser tests in `e2e-tests/`, with one test of the feature already. The flow tests went beside that test, in its style, and the test stayed as the evidence of the rule it proves.
+
+> Example: a run wrote its own picture helper into a product's browser suite, and turned the animations off to get steady pictures. Every test passed, but the map showed only stills. With web-browser-tests loaded, the same tests keep the animations on: its recorder takes each picture once the screen stands still, and the map shows a clip of each step.
 
 > Example: reading the code, Home lets a verified learner start a Class. A fake written from that reading would hand the learner a credit. The real backend gives a new learner none, so the start stays disabled, and only the walk on the real product shows that screen.
 
@@ -182,7 +185,7 @@ The table might look like this (made up):
 1. **Fix the scope and the commits.** Name the scope in the user's words, each repository it covers, and the commit of each one that is read. In production or a test environment, that's the commit that runs there. Record them in the work record.
 2. **Map it from the outside in,** from the code. List what can be reached from outside: screens, routes, jobs, messages, saved data, and switches in the configuration. List the tests beside them. Group the list into stories, and show it to the user, who confirms the names and the order. Every screen and every branch on this list is later accounted for: walked, or read.
 3. **Choose where to walk,** as [Choose where to walk](#choose-where-to-walk) describes, and say what that needs, such as a test account. Design production's sandbox before any walk there, and write each environment down.
-4. **Walk each story's path where nothing fails,** as a flow test whose steps have plain names and no spec IDs yet. Draw the flow map, and open it. This is the user's first look at the whole scope.
+4. **Walk each story's path where nothing fails,** as a flow test whose steps have plain names and no spec IDs yet. Load the platform's skill first, as [The product plays the mock](#the-product-plays-the-mock) describes. Draw the flow map, and open it. This is the user's first look at the whole scope.
 5. **Take one story at a time,** in the order the user confirmed. Walk its other [paths](writing-specs.md#paths-and-edge-cases): one for each branch that an environment can bring up. A branch that none can, such as a link that expires after 15 minutes, is read from the code, with the reason why no flow test walks it.
 6. **Write its rules.** Give each step its spec ID and its [description](writing-specs.md#write-the-description-for-the-user): from the picture for what the screen shows, and from the code for what stands behind it. A rule that no screen shows goes into the title of the test that already proves it. When no test does, list it as read.
 7. **Read the code once more, from the rules' side.** Check each description against the code that its evidence names, and correct a description that says more than the product does.
@@ -362,6 +365,7 @@ Finish only when the scope is walked, written down, and accepted, or say clearly
 - **Each row of the table** is decided or deferred, and the user accepted the story at the commit that holds those decisions.
 - **The names** of stories and domain terms are confirmed by the user.
 - **Each flow test** passes and checks only what its rules say. The flow map holds it, and each branch that no flow test walks has its reason.
+- **The platform's skill** was loaded before the first flow test: the app's animations are on, and the map shows a clip of each step.
 - **Each flow's calls** were read from the code, call by call, and the map draws them. No page about how the code is built was written.
 - **A later run** walked only the flows that pass through changed files, and said what it left alone.
 - **Each reason** is quoted from the history with its commit, or named as unknown.
