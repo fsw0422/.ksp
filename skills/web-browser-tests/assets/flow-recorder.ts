@@ -21,6 +21,7 @@ export class FlowRecorder {
   private count = 0;
   private paused = false;
   private lost = false;
+  private stopped = false;
   private gotFrame = false;
   private lastMove = 0;
   private resumedAt = 0;
@@ -74,6 +75,7 @@ export class FlowRecorder {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true;
     await this.cdp.send('Page.stopScreencast').catch(() => undefined);
     this.flush();
     if (this.down) this.line('inputs', { at: this.down.at, kind: 'tap', place: this.down.place });
@@ -84,7 +86,7 @@ export class FlowRecorder {
   private frame(frame: Frame): void {
     this.gotFrame = true;
     this.lastMove = Math.max(this.lastMove, frame.at);
-    if (this.paused || this.lost || frame.at < this.resumedAt) return;
+    if (this.paused || this.lost || this.stopped || frame.at < this.resumedAt) return;
     if (this.held && tenth(this.held.at) !== tenth(frame.at)) this.write(this.held);
     this.held = frame;
   }
@@ -92,7 +94,7 @@ export class FlowRecorder {
   private take(input: PageInput): void {
     const at = input.at + SHOWN_AFTER;
     this.lastMove = Math.max(this.lastMove, at);
-    if (this.paused) return;
+    if (this.paused || this.stopped) return;
     if (input.kind === 'key') {
       this.line('inputs', { at, kind: 'key' });
     } else if (input.kind === 'down') {
@@ -109,7 +111,7 @@ export class FlowRecorder {
   }
 
   private lose(why: string): void {
-    if (this.lost) return;
+    if (this.lost || this.stopped) return;
     this.flush();
     this.lost = true;
     this.line('frames', { at: now(), lost: why });
