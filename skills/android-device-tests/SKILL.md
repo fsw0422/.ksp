@@ -1,6 +1,6 @@
 ---
 name: android-device-tests
-description: "Set up, run and fix flow tests that drive an Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames and taps for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android app's flow tests are set up or extended, when they run, or when a run fails because of the device rather than the app. Not for unit tests, never for a person's own phone, and not for trying the real product by hand, which Spec Workflow's e2e repository starts on a real device."
+description: "Set up, run and fix flow tests that drive an Android app on an emulator through adb: the one-time emulator setup (Google account, screen lock PIN), starting the emulator safely, reading and driving the screen with the app's animations on, recording step pictures, frames, taps and the app's requests to the backend for flow-tests to draw, and the known traps, such as PIN lockouts, Play updates after sign-in, and the emulator's silent microphone. Use together with flow-tests, which covers writing a flow test, drawing the clips, sheets and flow map, and opening the map, when an Android app's flow tests are set up or extended, when they run, or when a run fails because of the device rather than the app. Not for unit tests, never for a person's own phone, and not for trying the real product by hand, which Spec Workflow's e2e repository starts on a real device."
 ---
 
 # Android Device Tests
@@ -127,6 +127,29 @@ Record each run in the [flow-tests format](../flow-tests/SKILL.md#the-pictures-o
 - **Note no touch that may not have happened on the recorded screen:** a command that failed, such as one Android refuses with exit code 255, or one that names a display with `-d`.
 - **The screen lock PIN is a secret.** The stream shows the secure screens that a screenshot shows as black, such as the PIN prompt, and a PIN field can show each digit for a moment. Pause the recording from before the first key until the PIN screen is gone, and for half a second more.
 
+## Record the requests
+
+Each step can also keep the requests that the app sent to the product, in the step's `flow.json`, as flow-tests' [The requests of a step](../flow-tests/SKILL.md#the-requests-of-a-step) describes. The calls under the map then show what really went through them. An app has no browser to read them from, so a recording proxy stands between the app and the backend.
+
+This skill's `assets/` holds the proxy. Copy the three files into one package of the tests, and add `mitmproxy` to the tests' packages, with its version pinned. Version 12.3.1 was tested.
+
+- **`request_proxy.py`:** `recording_proxy(adb, backend_port, folder)` starts the proxy for the whole run, and yields its log. `reverse_port(api_base_url)` gives the backend's port, or `None` when the app doesn't reach the backend through `adb reverse`.
+- **`flow_requests.py`:** the log, `RequestLog`. The tests' pictures call `skip()` when a test starts, and `take(until=<the picture's time>)` at each step, then write what it returns as the step's `requests`. The helper that types the PIN does it inside `with log.secret():`.
+- **`request_proxy_addon.py`:** the addon that mitmproxy loads. It needs nothing else.
+
+- **Put the proxy on the app's own forward.** When the app reaches the backend through `adb reverse`, such as on `tcp:3000`, point that forward at the proxy, with `adb reverse tcp:3000 tcp:<proxy port>`, and let the proxy pass each request on to the backend. The app and its settings stay as they are, and the dev server needs no restart. At the end of the run, also when it fails, point the forward at the backend again, and stop the proxy.
+- **Use mitmproxy in reverse mode,** such as `mitmdump --mode reverse:http://127.0.0.1:3000 --listen-port <port> -s <addon>`. It passes WebSockets through too. Give it `--set confdir=<a temporary folder>`, so it writes nothing into the home folder.
+- **Write each request from the addon's `response` and `error` hooks,** on a line of a file, with when it started and when it ended. mitmproxy calls `response` before it passes the answer on, so the line is written before the app shows the answer.
+- **Mask it before it's written,** by flow-tests' rules, the way the web recorder's `flow-requests.ts` does: no header, no query, a secret value as `****`, and only text bodies up to 1 MB.
+- **A request goes to the first step whose picture is taken after it ended,** in the order the app sent them. When a test starts, skip the requests of the one before.
+- **A request that starts while a secret is typed keeps no body,** for the same time that the recording pauses for the PIN. After an error there, no request keeps a body for the rest of the test.
+- **Only the app's traffic goes through the proxy.** A test's own calls, such as one that sets an account up, go straight to the backend, and no step keeps them.
+- **When the app reaches the backend by another address,** such as the Mac's Tailscale address, the proxy can't stand between them, and the steps keep no requests.
+- **A setting turns it off,** such as `E2E_FLOW_REQUESTS=false`. The steps then keep no requests.
+- **A reset of adb, such as `adb reconnect`, takes every forward away.** A helper that resets it, such as one that cuts the network, puts back the forwards that it listed before, so the app's forward points at the proxy again.
+
+> Example: in a sign-in flow, the step "Home, signed in" keeps `POST /api/v1/auth/passkeys/authenticate`, its status, 200, the email that the app sent, and the answer with its `sessionToken` as `****`. The test's own call that set the account up beforehand is in no step.
+
 ## Write a flow test
 
 Write it as [flow-tests](../flow-tests/SKILL.md#write-a-flow-test) describes. On Android, find things by their text, or by their spoken label, which a UI dump calls `content-desc`. When a test fails, first look at [When a run fails in the device](#when-a-run-fails-in-the-device).
@@ -171,4 +194,5 @@ To dig further, read `adb logcat -d` for the app and `ActivityManager`, `adb log
 - **The PIN** comes from `.env`, and is typed at most once.
 - **The app** runs with its animations on, and the tests read the screen with `uiautomator2`.
 - **The pictures** follow the flow-tests format, with a `pause` in the recording for the PIN.
+- **The requests** go through the recording proxy, masked, and the app's forward points at the backend again when the run ends.
 - **Nothing you started** is left running, except the server that shows the flow map, and nothing you didn't start is stopped.
