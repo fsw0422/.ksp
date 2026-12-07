@@ -10,6 +10,7 @@ import os
 import shutil
 
 from map_folder import load, pictures_of
+from page_family import bring_pages
 
 
 def parent_of(folder, saved):
@@ -34,7 +35,7 @@ def ancestors(folder):
 
 
 def refresh(folder, saved):
-    """Take in the parent's flows, except the ones that this change walked or removed."""
+    """Take in the parent's flows, except the ones that this change walked or removed, and its pages."""
     parent = parent_of(folder, saved)
     if not parent:
         return
@@ -50,6 +51,7 @@ def refresh(folder, saved):
             saved['flows'][name] = flow
             copy_pictures(parent, folder, name)
             bring_calls(parent, folder, saved, name)
+    bring_pages(parent, folder, saved)
 
 
 def remember(folder, saved, run, every, code):

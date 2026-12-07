@@ -195,6 +195,31 @@
     });
   }
 
+  // A map with pages has a tab for each, beside "Flows". A page takes the place of the map, its calls and its
+  // tools. The address keeps the tab, such as #deployment, so a link can open the page on it.
+  var tabs = document.querySelectorAll('.tabs [role="tab"]');
+  function showTab(name) {
+    var known = Array.prototype.some.call(tabs, function (tab) { return tab.dataset.tab === name; });
+    if (!known) name = '';
+    tabs.forEach(function (tab) {
+      var on = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', String(on));
+      if (tab.dataset.tab) document.getElementById('page-' + tab.dataset.tab).hidden = !on;
+    });
+    document.documentElement.classList.toggle('on-page', name !== '');
+  }
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      showTab(tab.dataset.tab);
+      try { history.replaceState(null, '', tab.dataset.tab ? '#' + tab.dataset.tab : location.pathname + location.search); }
+      catch (error) { /* a page inside another page may not change its address. The tab still shows */ }
+    });
+  });
+  if (tabs.length) {
+    window.addEventListener('hashchange', function () { showTab(location.hash.slice(1)); });
+    showTab(location.hash.slice(1));
+  }
+
   // The Calls button hides the calls, and shows them again.
   if (calls) {
     document.getElementById('calls-toggle').addEventListener('click', function (event) {

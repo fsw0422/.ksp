@@ -100,7 +100,20 @@ and inputs, and draws the still and moving flow sheets. It runs with
 and description, and a step with no screen, such as a call to an API, shows as
 a box of text. Under the screens, it draws the calls that the code makes for
 each flow, and lights up those of the flow or the screen that is picked. It
-needs only Python 3.
+needs only Python 3. `map_pages.py` draws each Markdown page of the map folder
+into a tab beside the flows, with its Mermaid diagrams as pictures. It runs with
+`uv run --no-project --with markdown-it-py`.
+
+### Architecture map
+
+`architecture-map` draws how a product is built and where it runs, from its
+code: an Architecture page with C4 diagrams and a Deployment page, where every
+box and arrow names the line of code it was read from. `check_pages.py` checks
+each of those lines against the checkouts, with Python 3 and Git, and reads each
+diagram's parts with the Chrome for Testing that `mermaid-image` uses. Without
+that Chrome, it checks the rest, and says so. The pages go into the flow map
+folder, where `flow-tests` draws each as a tab, and they are never committed.
+Spec Workflow's `--from-code` runs it.
 
 ### Android device tests
 

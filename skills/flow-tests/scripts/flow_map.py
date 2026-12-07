@@ -10,7 +10,8 @@ folder keeps every flow the map has seen, so a later run adds to the map, or rep
 
 With the map folder alone, the script takes no run and changes no flow. It draws the page again from the flows
 that the map has kept, such as after a calls file changed. The calls files, `calls/<flow name>.json` in the map
-folder, say which parts of the code each step passes through, and the page draws them under the map.
+folder, say which parts of the code each step passes through, and the page draws them under the map. The pages,
+`pages/<name>.md`, each get a tab beside the flows, once map_pages.py has drawn them.
 
 A change's map builds on its parent's map, with --parent: it shows the flows that the change walked, and the
 parent's walk of every other flow. --land puts a merged change's flows into its parent's map.
@@ -26,9 +27,11 @@ from calls import Graph, read_calls  # noqa: E402
 from calls_page import OnPage  # noqa: E402
 from descriptions import notes  # noqa: E402
 import family  # noqa: E402
-from landing import land  # noqa: E402
+from landing import land, page_clash_line  # noqa: E402
 from map_folder import load, save, take_in  # noqa: E402
 from map_page import counted, draw, layout_for  # noqa: E402
+from page_family import page_clashes  # noqa: E402
+from page_tabs import Tabs  # noqa: E402
 from run_pictures import read_run  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
 from stale import read_changed, stale, without_calls  # noqa: E402
@@ -104,12 +107,15 @@ def draw_map(folder, saved, changed, code_notes=()):
     starts = join(flows)
     screens = list(each(starts))
     calls, calls_notes = calls_for(folder, names, flows, starts)
-    page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), calls)
+    tabs = Tabs(folder)
+    page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), calls,
+                tabs)
     (folder / 'index.html').write_text(page, encoding='utf-8')
-    shown = sorted({picture for screen in screens for picture in screen.own.values()})
+    shown = sorted({picture for screen in screens for picture in screen.own.values()} | set(tabs.pictures))
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
     report(folder, flows, len(screens), shown, changed)
-    for note in list(code_notes) + change_notes(folder, saved, clashing, touched) + notes(flows) + calls_notes:
+    for note in (list(code_notes) + change_notes(folder, saved, clashing, touched) + notes(flows) + calls_notes
+                 + tabs.notes):
         print(note)
 
 
@@ -127,6 +133,10 @@ def change_notes(folder, saved, clashing, touched):
     if clashing:
         lines.append(f"Changed on the parent's map since this change walked them: {titles(clashing)}. "
                      'Sync the branch, then walk them again here.')
+    if clashing_pages := page_clashes(family.parent_of(folder, saved), folder, saved):
+        lines.append(page_clash_line(clashing_pages))
+    if removed_pages := sorted(saved.get('pages_gone', {})):
+        lines.append(f"This change removed pages: {', '.join(removed_pages)}.")
     if touched:
         lines.append("Shown as the parent walked them, though this change edited files they pass through: "
                      f'{titles(touched)}. Walk them here.')

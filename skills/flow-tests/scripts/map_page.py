@@ -31,7 +31,7 @@ PAGE = '''<meta charset="utf-8">
 {style}</style>
 <header class="bar">
 <h1>{title}</h1>
-<p class="count">{count}</p>
+{tabs}<p class="count">{count}</p>
 <div class="tools">
 <div class="pick">
 <label for="flow">Show</label>
@@ -61,7 +61,7 @@ PAGE = '''<meta charset="utf-8">
 {screens}
 </div>
 </main>
-{region}<dialog id="closer" aria-labelledby="closer-name">
+{region}{pages}<dialog id="closer" aria-labelledby="closer-name">
 <div class="sheet">
 <h2 id="closer-name"></h2>
 <p class="description"></p>
@@ -135,8 +135,9 @@ def layout_for(folder, screens):
     return Layout(PHONE if pictures else WIDE, described)
 
 
-def draw(title, flows, starts, rows, layout, calls):
-    """The page. `calls` is the calls' share of it, from calls_page.py: every piece is empty on a map without calls."""
+def draw(title, flows, starts, rows, layout, calls, tabs):
+    """The page. `calls` is the calls' share of it, from calls_page.py, and `tabs` the pages' share, from
+    page_tabs.py: every piece of a share is empty on a map without it."""
     screens = list(each(starts))
     width = (max(screen.depth for screen in screens) + 1) * layout.column - (layout.column - layout.width)
     height = round(rows * layout.row) - 20
@@ -146,7 +147,7 @@ def draw(title, flows, starts, rows, layout, calls):
         style=(ASSETS / 'flow-map.css').read_text(encoding='utf-8'),
         script=(ASSETS / 'flow-map.js').read_text(encoding='utf-8'),
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
-        toggle=calls.toggle, region=calls.region,
+        toggle=calls.toggle, region=calls.region, tabs=tabs.nav, pages=tabs.panels,
         more=(TEXT_HINT if any(not screen.picture for screen in screens) else '') + calls.hint,
         width=width, height=height,
         arrows='\n'.join(arrow(screen, follower, layout) for screen in screens for follower in screen.next.values()),

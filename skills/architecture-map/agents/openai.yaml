@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architecture Map"
+  short_description: "Draw how a product is built and deployed, from its code"
+  default_prompt: "Use $architecture-map to draw the architecture and deployment pages of this product from its code."

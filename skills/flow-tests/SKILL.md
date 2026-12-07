@@ -1,6 +1,6 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, and the calls behind each flow, lit up for the flow or the screen that is picked. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, the calls behind each flow, lit up for the flow or the screen that is picked, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
 ---
 
 # Flow Tests
@@ -281,7 +281,7 @@ The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/001-initi
 
 **Why by the start, and not by the name alone:** a step's name says what its picture shows, and two screens can share a name. "The same button opens the sheet again" follows both a sign-up and a sign-in, on two different screens. Flows that have walked the same steps from the same start are on the same screen.
 
-The map script needs only Python 3, and its page loads nothing from the network. `--code` also needs Git.
+The map script needs only Python 3, and its page loads nothing from the network. `--code` also needs Git. Drawing [the pages of a map](#the-pages-of-a-map) needs uv, which brings the Markdown reader.
 
 ### A change's map
 
@@ -395,9 +395,37 @@ Two files for backend AudioService.load: backend/a.ts (Sign up) and backend/b.ts
 
 **Why one graph for all flows:** most of the code serves many flows. One graph shows that shared code once, and lighting up one flow shows what is its own.
 
+### The pages of a map
+
+A map can show more than flows. A **page** is a Markdown file in the map folder, `pages/<name>.md`, and the map shows each one in a tab of its own, beside "Flows". The [architecture-map](../architecture-map/SKILL.md) skill writes two, `architecture.md` and `deployment.md`, from the code. This skill draws them.
+
+```sh
+uv run --no-project --with markdown-it-py python -I <this skill's folder>/scripts/map_pages.py <map folder>
+```
+
+For example (made up):
+
+```text
+Drawn: 2 pages (Architecture, Deployment), with 5 diagrams.
+Flow map: 3 flows on 9 screens, in /Users/kev/projects/shop/flow-map/001-initial/android/index.html
+Kept from earlier runs: 3 flows
+The page uses 16 pictures, listed in /Users/kev/projects/shop/flow-map/001-initial/android/pictures.json
+Pages: Architecture, Deployment.
+```
+
+- **It draws each page into `pages/<name>/`,** then the map again. A page holds headings, text, lists, tables, and Mermaid diagrams in `mermaid` blocks. HTML inside a page is shown as text, and an image as a link to it, so the page loads nothing.
+- **A page's first heading is its tab's title,** and the tabs stand in the order of the files' names. Name a file in small letters, digits and dashes, such as `deployment.md`, and not `flows.md`, which is the map's own tab: the name is the tab's address, so `index.html#deployment` opens the map on that tab.
+- **Each diagram becomes a picture,** drawn by the [mermaid-image](../mermaid-image/SKILL.md) skill's script, so the map's page still loads nothing from the network. A diagram that didn't change isn't drawn again. One that can't be drawn shows its text, and the report says why.
+- **`flow_map.py` shows what is drawn.** It draws no page itself, so it still needs only Python 3. When a page changed since it was drawn, or isn't drawn yet, its report says so: run `map_pages.py` again.
+- **`pictures.json` lists the pages' pictures too,** so a published map has its diagrams.
+- **A change's map shows its parent's pages,** until the change writes a page of its own. A page that the change wrote, or changed, lands in the parent's map with the change. A page that the change removes stays removed, and leaves the parent's map when the change lands. When the parent's page changed after the change wrote or removed its own, such as after a sibling landed, each draw says so, and the landing stops until the change writes the page again on the synced branch.
+- **The pages aren't test-run artifacts,** as the calls aren't. No test run writes or deletes them.
+
+**Why tabs on the map:** the stories, the calls behind them, and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
+
 ### Open the map for the user
 
-Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with calls, picking a flow, or clicking a screen's name, also lights up its calls under the screens.
+Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with calls, picking a flow, or clicking a screen's name, also lights up its calls under the screens. On a map with pages, each page has its tab beside "Flows".
 
 ```mermaid
 flowchart TD
@@ -428,6 +456,7 @@ flowchart TD
 - **Each step that names a spec ID** has its description, in plain words, and no ID has two.
 - **Each step with no screen** has its text, taken from what really happened, with no secret in it.
 - **Each calls file** names a flow on the map, and the map's report has no line about it.
+- **Each page** of the map folder is drawn, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
 - **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user).
 - **A branch's run went into its own map,** [with `--code`](#a-changes-map), and each flow that the report says to walk again was walked, or named to the user.

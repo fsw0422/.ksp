@@ -93,6 +93,7 @@ Before merging, verify that:
 - every required repository is current, checked, and approved, or verified unaffected
 - the test merges cover the current heads of this change and of every branch it was tested against, or were run again
 - every flow was walked on the current heads into the change's map, and its report names no flow to walk again
+- the map's architecture and deployment pages, if it has them, name the current heads, and their check passes, as [Rebuild only what changed](spec-from-code.md#rebuild-only-what-changed) says
 
 Unexpected changes to the parent, the child, or the accepted stories need a fresh cleanup assessment of the affected work, and they cancel affected approvals. Update and check the work, then review the changed version. Never put a newer tip under an old approval.
 
@@ -201,6 +202,8 @@ python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-init
 ```
 
 It puts the change's flows into the parent's map, takes out the flows that the change removed, and draws the parent's page again. A squash keeps the reviewed files, so the walk from [before the review](#freeze-the-review-inputs) counts for the parent too.
+
+If the map has architecture and deployment pages, run their check before landing, with `--code` for each of the parent's checkouts. A page that names the reviewed heads passes, because a squash keeps their files. If it fails, draw the pages again in the change's map, on the parent's checkouts, then land.
 
 If it refuses, it says why, and lands nothing. For example, `Not landed:` and then `Walked on other code than the checkouts hold now: Pause.` means the code changed after that walk. Walk every flow again on the parent's checkouts, into the change's map, then land again.
 

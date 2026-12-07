@@ -1,0 +1,161 @@
+"""Draw the pages of a map folder, then the map again: each `pages/<name>.md` gets a tab on the map's page.
+
+  uv run --no-project --with markdown-it-py python -I map_pages.py <map folder>
+
+A page is Markdown: headings, text, lists, tables, and Mermaid diagrams in ```mermaid blocks. Its first heading is
+its tab's title. Each diagram is drawn as a picture, by the mermaid-image skill's script, so the map's page still
+loads nothing from the network. HTML inside a page is shown as text.
+"""
+import hashlib
+import html
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
+
+from map_page import counted, picture_size  # noqa: E402
+from page_files import FLOWS, FOLDER, NAME, digest, drawn, sources  # noqa: E402
+
+MERMAID = Path(__file__).resolve().parents[2] / 'mermaid-image' / 'scripts' / 'render.py'
+IMAGE = re.compile(r'!\[[^\]]*\]\(')  # Markdown's image form, which a page shows as a link
+SCALE = 2  # mermaid-image saves two picture pixels for each pixel on the page
+DIAGRAM = ('<figure class="diagram"><img src="{src}" alt="Diagram {number}" width="{width}" height="{height}">'
+           '</figure>\n')
+NOT_DRAWN = ('<figure class="diagram"><pre><code>{source}</code></pre>'
+             "<figcaption>This diagram can't be drawn: {why}</figcaption></figure>\n")
+
+
+def mermaid(source, picture):
+    """Draw one diagram as a PNG, with the mermaid-image skill. A ValueError says why it can't be drawn."""
+    text = picture.with_suffix('.mmd')
+    text.write_text(source, encoding='utf-8')
+    try:
+        done = subprocess.run([sys.executable, '-I', str(MERMAID), str(text), str(picture)],
+                              capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ValueError(str(error)) from error
+    finally:
+        text.unlink(missing_ok=True)
+    if done.returncode != 0 or not picture.is_file():
+        raise ValueError((done.stderr or done.stdout).strip() or 'the script drew nothing')
+
+
+class Page:
+    """One page while it is drawn: its diagrams become pictures in its folder, and what goes wrong is noted."""
+
+    def __init__(self, folder, name, draw_diagram):
+        self.into, self.address, self.draw_diagram = drawn(folder, name), f'{FOLDER}/{name}', draw_diagram
+        self.pictures, self.notes, self.diagrams = [], [], 0
+
+    def diagram(self, source):
+        """The picture of a diagram, named after its text, so a diagram that didn't change isn't drawn again."""
+        self.diagrams += 1
+        picture = self.into / f'{hashlib.sha256(source.encode()).hexdigest()[:16]}.png'
+        try:
+            if not picture.is_file():
+                self.draw_diagram(source, picture)
+            width, height = picture_size(picture) or (0, 0)
+            if not (width and height):
+                raise ValueError('its picture is no PNG')
+        except ValueError as error:
+            picture.unlink(missing_ok=True)
+            self.notes.append(f"{self.address}.md: diagram {self.diagrams} can't be drawn: {first_line(error)}")
+            return NOT_DRAWN.format(source=html.escape(source), why=html.escape(first_line(error)))
+        self.pictures.append(f'{self.address}/{picture.name}')
+        return DIAGRAM.format(src=f'{self.address}/{picture.name}', number=self.diagrams,
+                              width=width // SCALE, height=height // SCALE)
+
+
+def first_line(error):
+    return (str(error).strip().splitlines() or ['no reason was given'])[0]
+
+
+def reader(page):
+    """A Markdown reader that draws the page's Mermaid blocks, and lets a wide table scroll sideways."""
+    from markdown_it import MarkdownIt
+    markdown = MarkdownIt('commonmark', {'html': False}).enable('table').disable('image')
+    plain_block = markdown.renderer.rules['fence']
+
+    def fence(_renderer, tokens, at, options, env):
+        if tokens[at].info.strip() == 'mermaid':
+            return page.diagram(tokens[at].content)
+        return plain_block(tokens, at, options, env)
+    markdown.add_render_rule('fence', fence)
+    markdown.add_render_rule('table_open', lambda *_: '<div class="table"><table>\n')
+    markdown.add_render_rule('table_close', lambda *_: '</table></div>\n')
+    return markdown
+
+
+def title_of(tokens, name):
+    """The text of the page's first heading, or its name when it has none."""
+    for at, token in enumerate(tokens):
+        if token.type == 'heading_open':
+            return ''.join(piece.content for piece in tokens[at + 1].children or []
+                           if piece.type in ('text', 'code_inline')) or name
+    return name
+
+
+def draw_page(folder, name, source, draw_diagram=mermaid):
+    """Draw one page into its folder, and return its title, how many diagrams it has, and its notes."""
+    page = Page(folder, name, draw_diagram)
+    page.into.mkdir(parents=True, exist_ok=True)
+    markdown = reader(page)
+    text = source.read_text(encoding='utf-8')
+    if IMAGE.search(text):
+        page.notes.append(f'{page.address}.md: an image is shown as a link. A page draws only Mermaid diagrams.')
+    tokens = markdown.parse(text)
+    text = markdown.renderer.render(tokens, markdown.options, {})
+    title = title_of(tokens, name)
+    kept = {picture.rsplit('/', 1)[1] for picture in page.pictures} | {'page.html', 'page.json'}
+    for file in page.into.iterdir():
+        if file.name not in kept:
+            file.unlink()
+    (page.into / 'page.html').write_text(text, encoding='utf-8')
+    (page.into / 'page.json').write_text(json.dumps(
+        {'title': title, 'pictures': page.pictures, 'source': digest(source)}, indent=2) + '\n', encoding='utf-8')
+    return title, page.diagrams, page.notes
+
+
+def draw_pages(folder, draw_diagram=mermaid):
+    """Draw every page, take away what was drawn of a page that is gone, and return the lines for the report."""
+    pages = {name: source for name, source in sources(folder).items() if NAME.fullmatch(name) and name != FLOWS}
+    for old in (folder / FOLDER).iterdir() if (folder / FOLDER).is_dir() else []:
+        if old.is_dir() and old.name not in pages:
+            shutil.rmtree(old)
+    titles, diagrams, notes = [], 0, []
+    for name, source in pages.items():
+        title, count, page_notes = draw_page(folder, name, source, draw_diagram)
+        titles.append(title)
+        diagrams += count
+        notes += page_notes
+    if not titles:
+        return [f'{folder / FOLDER} holds no page, so nothing was drawn. A page is a file such as '
+                f'{FOLDER}/architecture.md.']
+    drawn_line = f'Drawn: {counted(len(titles), "page")} ({", ".join(titles)}), with {counted(diagrams, "diagram")}.'
+    return [drawn_line] + notes
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    folder = Path(sys.argv[1]).resolve()
+    try:
+        import markdown_it  # noqa: F401
+    except ImportError:
+        sys.exit('The pages are Markdown, which needs markdown-it-py. Run this script as:\n'
+                 f'  uv run --no-project --with markdown-it-py python -I {Path(__file__).resolve()} {folder}')
+    for line in draw_pages(folder):
+        print(line)
+    if (folder / 'flows.json').is_file():
+        from flow_map import draw_again
+        draw_again(folder, None)
+    else:
+        print(f'{folder} has no map yet. Its next map shows the pages.')
+
+
+if __name__ == '__main__':
+    main()

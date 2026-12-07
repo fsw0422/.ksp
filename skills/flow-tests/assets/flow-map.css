@@ -1,5 +1,6 @@
 /* Layout: a bar of tools on top, and under it one board that scrolls both ways and holds the whole map.
-   A map with calls has them in a region of its own, under the board. */
+   A map with calls has them in a region of its own, under the board. A map with pages has a tab for each, and shows the
+   page in place of the board. */
 :root {
   --page: #e8ecf3;
   --board: #f3f5f9;
@@ -324,3 +325,47 @@ dialog::backdrop { background: var(--veil); }
   overflow-wrap: anywhere;
 }
 .sheet button { align-self: flex-end; }
+
+/* The tabs: "Flows", and one for each page. A page takes the place of the map and its calls. */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tabs button {
+  font: inherit;
+  color: var(--soft);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); background: var(--card); border-color: var(--line); font-weight: 600; }
+.on-page .board, .on-page .calls, .on-page .tools, .on-page .count { display: none; }
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--board);
+  border-top: 1px solid var(--line);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  line-height: 1.55;
+}
+.page[hidden] { display: none; }
+.page > * { max-width: 76ch; margin-block: 0 12px; }
+.page h1 { font-size: 20px; font-weight: 650; }
+.page h2 { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 16px; font-weight: 650; }
+.page h3 { margin-top: 20px; font-size: 14px; font-weight: 650; }
+.page ul, .page ol { padding-left: 20px; }
+.page li + li { margin-top: 4px; }
+.page a { color: var(--pick); }
+.page code { font: 12px/1.4 var(--data); overflow-wrap: anywhere; }
+.page pre { overflow: auto; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.page blockquote { margin-inline: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--soft); }
+/* A diagram and a table may be wider than the text, and scroll sideways when the page is narrower still. */
+.page .diagram, .page .table { max-width: 100%; width: fit-content; overflow-x: auto; }
+.page .diagram { margin-inline: 0; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.page .diagram img { display: block; max-width: none; }
+.page .diagram figcaption { color: var(--failed); }
+.page table { border-collapse: collapse; background: var(--card); font-size: 13px; }
+.page th, .page td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.page th { color: var(--soft); font-weight: 600; white-space: nowrap; }

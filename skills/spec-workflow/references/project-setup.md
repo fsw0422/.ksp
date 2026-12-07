@@ -127,7 +127,8 @@ An older workspace can have a spec repository, such as `<project>-specs`, and an
 | Contracts | The backend repository's contract |
 | A decision record that still holds | The message of the commit that moves its feature, as a [decision record](writing-specs.md#write-a-decision-record) with the date of the old one |
 | A decision record that no longer holds | Nowhere. The old repository's history still has it |
-| Architecture pages, such as a domain model or a data card | Nowhere. The code says how it's built, and `--from-code` draws its calls |
+| Pages about the architecture and the deployment | Nowhere as files. `--from-code` draws both from the code, as tabs of the flow map, with the [architecture-map](../../architecture-map/SKILL.md) skill. A sentence that the code can't show is a rule: it goes to the test that proves it, or the user decides where it lives |
+| Other architecture pages, such as a domain model or a data card | Nowhere. The code says how it's built, and `--from-code` draws its calls |
 | Research | Nowhere, apart from a number that a moved decision argues from |
 | The e2e repository's flow tests | They stay, and walk the real product. A story moves to the frontend repository once the product has a fake for it, and walks the mock from then on |
 | The e2e repository's start scripts, and their own tests | They stay, as [The e2e repository](#the-e2e-repository) describes |
