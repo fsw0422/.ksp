@@ -641,7 +641,7 @@ Nothing about the product is kept on a page of its own. Each question has one pl
 | What can a caller of an API meet? | The API's flow map, as boxes of text, and its route tests in the backend repository |
 | What do the two sides send each other? | The contract, in the backend repository |
 | Why was it built this way? | The commit messages, such as with `git log --grep='^## Decision'`, as [Read the decisions](references/writing-specs.md#read-the-decisions) shows |
-| How is the code put together? | `--from-code` reads the calls behind each flow from the code, and the map draws them. It also draws the architecture and the deployment, each in a tab of the map |
+| How is the code put together? | `--from-code` reads the calls behind each flow from the code, and the map draws them. It also draws the architecture, in a tab of the map |
 | What did we learn about the world outside, such as about competitors? | It isn't kept. A number that a decision argues from is in that decision's record |
 
 **Why:** each answer is checked by a test, frozen in a commit, or read from the code when asked. None of them can go out of date unnoticed, which a page can.
@@ -654,7 +654,7 @@ For code that nobody here has seen before, or that has no stories, the user can 
 2. It maps the scope from the outside in, then walks each story on the real product, with flow tests that it writes from scratch in the e2e repository, and shows the flow map. That's the user's first look at the whole scope.
 3. It walks in the best environment that is safe: production, inside a sandbox that is designed with the user first, then a long-running test environment, then this machine. What none can bring up is read from the code.
 4. One story at a time, each step gets its spec ID and its description. The run reads the product's own end-to-end tests last, to check that its flow tests show at least what those check, and it changes none of them.
-5. It reads the calls behind each flow from the code, in the frontend and the backend, and the map draws them. Picking a flow, or one screen, lights up the code that it passes through. It also draws the architecture and the deployment from the code, each in a tab of the map, with the [architecture-map](../architecture-map/SKILL.md) skill. No page about how the code is built is kept in a repository.
+5. It reads the calls behind each flow from the code, in the frontend and the backend, and the map draws them. Picking a flow, or one screen, lights up the code that it passes through. It also draws the architecture from the code, in a tab of the map, with the [architecture-map](../architecture-map/SKILL.md) skill. No page about how the code is built is kept in a repository.
 6. The reasons come from the commit history. Where the history gives none, the run says so, and makes none up.
 7. Something that looks unintended becomes a finding, not a rule and not a fix. The user decides each finding, one at a time, and then accepts the story.
 8. A later run rebuilds only what changed: in a change's worktree, only the flows that pass through the changed files.

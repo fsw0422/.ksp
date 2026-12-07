@@ -1,11 +1,11 @@
-"""Check the architecture and deployment pages of a map folder against the code they were read from.
+"""Check the architecture page of a map folder against the code it was read from.
 
   python3 -I check_pages.py <map folder> --code <repository>=<checkout> [--code <repository>=<checkout>]...
 
-It checks `pages/architecture.md` and `pages/deployment.md`: each has its sections, each diagram is followed by a
-"Read from" table with a row for each of its parts, as Mermaid itself reads them, each place such as
-`backend/src/Main.ts:41` is a line of a file in one of the checkouts, each rule's test has the title that the page
-gives, each promise's line holds the words that the page quotes, and the page names the commit that each checkout is at, or a commit with the same files. It changes nothing.
+It checks `pages/architecture.md`: it has its sections, each diagram is followed by a "Read from" table with a row
+for each of its parts, as Mermaid itself reads them, each place such as `backend/src/Main.ts:41` is a line of a file
+in one of the checkouts, each rule's test has the title that the page gives, and the page names the commit that each
+checkout is at, or a commit with the same files. It changes nothing.
 """
 import argparse
 import subprocess
@@ -17,36 +17,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 from mermaid_parts import read_diagrams  # noqa: E402
 from page_parts import ARROW_SIGN, NOT_IN_CODE, QUOTED, REFERENCE, Diagram, Table, read_page  # noqa: E402
 
-SECTIONS = {
-    'architecture': ['System context', 'Containers', 'Component views', 'Contract boundaries'],
-    'deployment': ['Production topology', 'Runtime placement', 'Network and trust boundaries', 'Environments',
-                   'Release and rollback'],
-}
-PART, READ_FROM, PROVEN_BY, WRITTEN_IN = 'Part', 'Read from', 'Proven by', 'Written in'
-QUOTING = {  # a column whose place must hold the words in quotes after it: what they're called, and an example
-    PROVEN_BY: ('test title', 'title', '`backend/test/a.spec.ts:12` "keeps the audio private"'),
-    WRITTEN_IN: ('words', 'words', '`backend/.github/workflows/release.yml:3` "never makes retained audio public"'),
-}
+PAGE = 'pages/architecture.md'
+SECTIONS = ['System context', 'Containers', 'Component views', 'Contract boundaries']
+PART, READ_FROM, PROVEN_BY = 'Part', 'Read from', 'Proven by'
+PROVEN = '`backend/test/a.spec.ts:12` "keeps the audio private"'  # how a cell under "Proven by" looks
 REPOSITORY, COMMIT = 'Repository', 'Commit'
 
 
 class Check:
-    """One page's check: what is wrong with it, and what it counted on the way."""
+    """The page's check: what is wrong with it, and what it counted on the way."""
 
-    def __init__(self, name, checkouts):
-        self.name, self.checkouts = name, checkouts
+    def __init__(self, checkouts):
+        self.checkouts = checkouts
         self.wrong, self.files, self.outside, self.diagrams, self.parts = [], set(), [], 0, 0
         self.repositories = set()
 
     def say(self, line, what):
-        self.wrong.append(f'pages/{self.name}.md, line {line}: {what}')
+        self.wrong.append(f'{PAGE}, line {line}: {what}')
 
     def page(self, page, parts):
-        """Check a page that read_page read. `parts` holds what Mermaid read of each diagram, or is None."""
+        """Check the page that read_page read. `parts` holds what Mermaid read of each diagram, or is None."""
         diagrams = iter(parts or [])
-        for section in SECTIONS[self.name]:
+        for section in SECTIONS:
             if section not in page.headings:
-                self.wrong.append(f'pages/{self.name}.md has no "## {section}" section.')
+                self.wrong.append(f'{PAGE} has no "## {section}" section.')
         self.commits(page)
         for at, item in enumerate(page.items):
             if isinstance(item, Diagram):
@@ -59,7 +53,7 @@ class Check:
         table = next((table for table in page.items
                       if isinstance(table, Table) and table.column(COMMIT) is not None), None)
         if table is None:
-            self.wrong.append(f'pages/{self.name}.md has no table that names each repository and its "{COMMIT}".')
+            self.wrong.append(f'{PAGE} has no table that names each repository and its "{COMMIT}".')
             return
         self.repositories = {cell.strip('`') for cell in table.column(REPOSITORY) or []}
         commits = {repository.strip('`'): commit.strip('`')
@@ -70,7 +64,7 @@ class Check:
             checkout = self.checkouts[repository]
             head = git(checkout, 'rev-parse', 'HEAD')
             if not same_code(checkout, named, head):
-                self.wrong.append(f"pages/{self.name}.md doesn't name {head[:7]} for {repository}, the commit that "
+                self.wrong.append(f"{PAGE} doesn't name {head[:7]} for {repository}, the commit that "
                                   f'{checkout} is at, or a commit with the same files. Read the page from the '
                                   'code at one commit, and name it.')
 
@@ -108,26 +102,24 @@ class Check:
                 self.say(table.line, f'"{row}" is no box and no arrow of the diagram.')
 
     def places(self, table):
-        """Each cell under "Read from" names a line of the code, or says why it can't. Each cell under "Proven by" or
-        "Written in" names a line, and the words in quotes that the line holds."""
-        for column in (READ_FROM, *QUOTING):
-            quoting = QUOTING.get(column)
+        """Each cell under "Read from" names a line of the code, or says why it can't. Each cell under "Proven by"
+        names a line, and the test title in quotes that the line holds."""
+        for column in (READ_FROM, PROVEN_BY):
+            proven = column == PROVEN_BY
             for cell, first in zip(table.column(column) or [], (row[0] for row in table.rows)):
                 self.parts += 1
                 places = REFERENCE.findall(cell)
-                if not places and not quoting and cell.startswith(NOT_IN_CODE) and cell[len(NOT_IN_CODE):].strip():
+                if not places and not proven and cell.startswith(NOT_IN_CODE) and cell[len(NOT_IN_CODE):].strip():
                     self.outside.append(first)
                 elif not places:
                     self.say(table.line, f'"{first}" names no place in the code, such as `backend/src/Main.ts:41`'
-                             + ('.' if quoting else f', and no reason after "{NOT_IN_CODE}".'))
-                elif quoting and not QUOTED.findall(cell):
-                    self.say(table.line, f'"{first}" names no {quoting[0]} in quotes after its place, such as '
-                             f'{quoting[2]}.')
+                             + ('.' if proven else f', and no reason after "{NOT_IN_CODE}".'))
+                elif proven and not QUOTED.findall(cell):
+                    self.say(table.line, f'"{first}" names no test title in quotes after its place, such as {PROVEN}.')
                 for path, line in places:
-                    self.place(table, first, path, int(line), QUOTED.findall(cell) if quoting else [],
-                               quoting[1] if quoting else '')
+                    self.place(table, first, path, int(line), QUOTED.findall(cell) if proven else [])
 
-    def place(self, table, first, path, line, titles, called):
+    def place(self, table, first, path, line, titles):
         self.files.add(path)
         if Path(path).parts[0] not in self.repositories:
             self.say(table.line, f'"{first}": {path} starts with no repository that the commit table names.')
@@ -145,7 +137,7 @@ class Check:
         if not 1 <= line <= len(lines):
             self.say(table.line, f'"{first}": {path} has no line {line}.')
         elif titles and not any(title in lines[line - 1] for title in titles):
-            self.say(table.line, f'"{first}": line {line} of {path} doesn\'t hold the {called} "{titles[0]}".')
+            self.say(table.line, f'"{first}": line {line} of {path} doesn\'t hold the title "{titles[0]}".')
 
 
 def arrow_names(start, end, both):
@@ -154,7 +146,7 @@ def arrow_names(start, end, both):
 
 
 def checkout(text):
-    """`backend=../shop-backend`: a checkout, by the repository that a page's paths start with."""
+    """`backend=../shop-backend`: a checkout, by the repository that the page's paths start with."""
     repository, sign, path = text.partition('=')
     if not (sign and repository and path):
         raise argparse.ArgumentTypeError(f'give it as <repository>=<checkout>, such as backend=../shop-backend, '
@@ -185,41 +177,31 @@ def counted(number, word):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Check the architecture and deployment pages of a map folder '
-                                                 'against the code they were read from.')
-    parser.add_argument('map', help='the map folder, which holds pages/architecture.md and pages/deployment.md')
+    parser = argparse.ArgumentParser(description='Check the architecture page of a map folder against the code it '
+                                                 'was read from.')
+    parser.add_argument('map', help='the map folder, which holds pages/architecture.md')
     parser.add_argument('--code', action='append', default=[], type=checkout, metavar='REPOSITORY=CHECKOUT',
-                        help='a checkout that the pages were read from, by the repository that its paths start '
+                        help='a checkout that the page was read from, by the repository that its paths start '
                              'with, such as backend=../shop-backend; once for each')
     args = parser.parse_args()
-    folder, checks = Path(args.map).resolve(), []
-    sources = {name: folder / 'pages' / f'{name}.md' for name in SECTIONS}
-    pages = {name: read_page(source.read_text(encoding='utf-8'))
-             for name, source in sources.items() if source.is_file()}
-    read = read_diagrams([item.source for page in pages.values() for item in page.items if isinstance(item, Diagram)])
-    for name, source in sources.items():
-        check = Check(name, dict(args.code))
-        if name in pages:
-            count = sum(isinstance(item, Diagram) for item in pages[name].items)
-            check.page(pages[name], read[:count] if isinstance(read, list) else None)
-            read = read[count:] if isinstance(read, list) else read
-        else:
-            check.wrong.append(f'{source} is missing.')
-        checks.append(check)
-    wrong = [line for check in checks for line in check.wrong]
-    for line in wrong:
+    source, check, read = Path(args.map).resolve() / PAGE, Check(dict(args.code)), None
+    if source.is_file():
+        page = read_page(source.read_text(encoding='utf-8'))
+        read = read_diagrams([item.source for item in page.items if isinstance(item, Diagram)])
+        check.page(page, read if isinstance(read, list) else None)
+    else:
+        check.wrong.append(f'{source} is missing.')
+    for line in check.wrong:
         print(line)
-    outside = [part for check in checks for part in check.outside]
-    files = set().union(*(check.files for check in checks))
-    print(f'Checked: {counted(sum(check.diagrams for check in checks), "diagram")}, and '
-          f'{counted(sum(check.parts for check in checks), "row")} read from {counted(len(files), "file")}.')
-    if outside:
-        print(f'Not in the code, by the pages\' own words: {", ".join(sorted(set(outside)))}.')
+    print(f'Checked: {counted(check.diagrams, "diagram")}, and {counted(check.parts, "row")} read from '
+          f'{counted(len(check.files), "file")}.')
+    if check.outside:
+        print(f'Not in the code, by the page\'s own words: {", ".join(sorted(set(check.outside)))}.')
     if isinstance(read, str):
         print(f"{read}, so no diagram's parts were checked against its table. The mermaid-image skill sets it up.")
     if not args.code:
         print('No --code was given, so no place and no commit was checked against the code.')
-    sys.exit(1 if wrong else 0)
+    sys.exit(1 if check.wrong else 0)
 
 
 if __name__ == '__main__':

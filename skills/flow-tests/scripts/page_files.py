@@ -9,7 +9,7 @@ import json
 import re
 
 FOLDER = 'pages'
-NAME = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')  # a page's name is part of its tab's address, such as #deployment
+NAME = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')  # a page's name is part of its tab's address, such as #architecture
 FLOWS = 'flows'                                # the map's own tab, so no page may take it
 
 

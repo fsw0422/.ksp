@@ -444,7 +444,7 @@ Where one call has both, what was seen wins, and the shape doesn't show. Each va
 
 ### The pages of a map
 
-A map can show more than flows. A **page** is a Markdown file in the map folder, `pages/<name>.md`, and the map shows each one in a tab of its own, beside "Flows". The [architecture-map](../architecture-map/SKILL.md) skill writes two, `architecture.md` and `deployment.md`, from the code. This skill draws them.
+A map can show more than flows. A **page** is a Markdown file in the map folder, `pages/<name>.md`, and the map shows each one in a tab of its own, beside "Flows". The [architecture-map](../architecture-map/SKILL.md) skill writes one, `architecture.md`, from the code. This skill draws each page.
 
 ```sh
 uv run --no-project --with markdown-it-py python -I <this skill's folder>/scripts/map_pages.py <map folder>
@@ -453,15 +453,15 @@ uv run --no-project --with markdown-it-py python -I <this skill's folder>/script
 For example (made up):
 
 ```text
-Drawn: 2 pages (Architecture, Deployment), with 5 diagrams.
+Drawn: 1 page (Architecture), with 3 diagrams.
 Flow map: 3 flows on 9 screens, in /Users/kev/projects/shop/flow-map/001-initial/android/index.html
 Kept from earlier runs: 3 flows
-The page uses 16 pictures, listed in /Users/kev/projects/shop/flow-map/001-initial/android/pictures.json
-Pages: Architecture, Deployment.
+The page uses 14 pictures, listed in /Users/kev/projects/shop/flow-map/001-initial/android/pictures.json
+Pages: Architecture.
 ```
 
 - **It draws each page into `pages/<name>/`,** then the map again. A page holds headings, text, lists, tables, and Mermaid diagrams in `mermaid` blocks. HTML inside a page is shown as text, and an image as a link to it, so the page loads nothing.
-- **A page's first heading is its tab's title,** and the tabs stand in the order of the files' names. Name a file in small letters, digits and dashes, such as `deployment.md`, and not `flows.md`, which is the map's own tab: the name is the tab's address, so `index.html#deployment` opens the map on that tab.
+- **A page's first heading is its tab's title,** and the tabs stand in the order of the files' names. Name a file in small letters, digits and dashes, such as `architecture.md`, and not `flows.md`, which is the map's own tab: the name is the tab's address, so `index.html#architecture` opens the map on that tab.
 - **Each diagram becomes a picture,** drawn by the [mermaid-image](../mermaid-image/SKILL.md) skill's script, so the map's page still loads nothing from the network. A diagram that didn't change isn't drawn again. One that can't be drawn shows its text, and the report says why.
 - **`flow_map.py` shows what is drawn.** It draws no page itself, so it still needs only Python 3. When a page changed since it was drawn, or isn't drawn yet, its report says so: run `map_pages.py` again.
 - **`pictures.json` lists the pages' pictures too,** so a published map has its diagrams.

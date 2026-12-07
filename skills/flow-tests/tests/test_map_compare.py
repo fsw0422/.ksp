@@ -141,7 +141,7 @@ class Digests(ChangeMapTest):
 
     def test_each_drawn_page_is_listed_with_its_title_and_the_digests_of_its_markdown(self):
         drawn_page(self.parent, 'architecture', 'Architecture')
-        write(self.parent, 'deployment', '# Deployment\n')  # not drawn yet
+        write(self.parent, 'data-model', '# Data model\n')  # not drawn yet
 
         draw_again(self.parent)
 

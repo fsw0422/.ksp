@@ -23,7 +23,7 @@ class Tabs:
             shown = f'{FOLDER}/{source.name}'
             if not NAME.fullmatch(name):
                 self.notes.append(f"{shown} is left out: name a page in small letters, digits and dashes, "
-                                  'such as deployment.md.')
+                                  'such as architecture.md.')
             elif name == FLOWS:
                 self.notes.append(f'{shown} is left out: "{FLOWS}" is the map\'s own tab. Give the page another name.')
             elif not (page := read_drawn(folder, name)):

@@ -124,26 +124,26 @@ class DrawingPages(FlowMapTest):
         self.assertIn('<h2>Containers</h2>', self.page())
 
     def test_the_tabs_follow_the_names_of_the_files(self):
-        write(self.map, 'deployment', '# Deployment\n')
+        write(self.map, 'data-model', '# Data model\n')
         write(self.map, 'architecture')
 
         lines = draw_pages(self.map)
         out = draw_again(self.map)
 
-        self.assertEqual(lines[0], 'Drawn: 2 pages (Architecture, Deployment), with 1 diagram.')
-        self.assertEqual(out.splitlines()[-1], 'Pages: Architecture, Deployment.')
+        self.assertEqual(lines[0], 'Drawn: 2 pages (Architecture, Data model), with 1 diagram.')
+        self.assertEqual(out.splitlines()[-1], 'Pages: Architecture, Data model.')
 
     def test_a_page_that_is_gone_loses_its_tab_and_what_was_drawn_of_it(self):
         write(self.map, 'architecture')
-        write(self.map, 'deployment', '# Deployment\n')
+        write(self.map, 'data-model', '# Data model\n')
         draw_pages(self.map)
-        (self.map / 'pages' / 'deployment.md').unlink()
+        (self.map / 'pages' / 'data-model.md').unlink()
 
         draw_pages(self.map)
         draw_again(self.map)
 
-        self.assertFalse((self.map / 'pages' / 'deployment').exists())
-        self.assertNotIn('page-deployment', self.page())
+        self.assertFalse((self.map / 'pages' / 'data-model').exists())
+        self.assertNotIn('page-data-model', self.page())
 
     def test_the_map_says_when_a_page_changed_since_it_was_drawn(self):
         write(self.map, 'architecture')
@@ -188,7 +188,7 @@ class PagesOnTheMap(FlowMapTest):
 
     def test_a_page_named_flows_is_left_out(self):
         drawn_page(self.map, 'flows', 'Flows')
-        drawn_page(self.map, 'deployment', 'Deployment')
+        drawn_page(self.map, 'data-model', 'Data model')
 
         out = draw(self.pictures, self.map)
 
@@ -242,11 +242,11 @@ class PagesOfAChange(ChangeMapTest):
         change = self.map_of('001-initial-pause-limit')
         draw_again(change, '--parent', str(self.parent))
         drawn_page(self.parent, 'architecture', 'Architecture, later')
-        drawn_page(self.parent, 'deployment', 'Deployment')
+        drawn_page(self.parent, 'data-model', 'Data model')
 
         out = draw_again(change)
 
-        self.assertIn('Pages: Architecture, later, Deployment.', out.splitlines())
+        self.assertIn('Pages: Architecture, later, Data model.', out.splitlines())
 
     def test_a_page_that_the_parent_dropped_leaves_the_change_too(self):
         drawn_page(self.parent, 'architecture', 'Architecture')
@@ -309,19 +309,19 @@ class PagesOfAChange(ChangeMapTest):
     def test_a_page_that_both_maps_made_on_their_own_is_a_clash(self):
         change = self.map_of('001-initial-pause-limit')
         draw_again(change, '--parent', str(self.parent))
-        drawn_page(change, 'deployment', 'Deployment, by the change')
+        drawn_page(change, 'data-model', 'Data model, by the change')
         draw_again(change)
-        drawn_page(self.parent, 'deployment', 'Deployment, by a sibling')
+        drawn_page(self.parent, 'data-model', 'Data model, by a sibling')
 
         out = draw_again(change)
 
-        self.assertIn(CLASH.format('deployment'), out.splitlines())
+        self.assertIn(CLASH.format('data-model'), out.splitlines())
 
     def removed_by_the_change(self):
-        drawn_page(self.parent, 'deployment', 'Deployment')
+        drawn_page(self.parent, 'data-model', 'Data model')
         change = self.map_of('001-initial-pause-limit')
         draw_again(change, '--parent', str(self.parent))
-        (change / 'pages' / 'deployment.md').unlink()
+        (change / 'pages' / 'data-model.md').unlink()
         return change
 
     def test_a_page_that_the_change_removed_stays_removed(self):
@@ -330,44 +330,44 @@ class PagesOfAChange(ChangeMapTest):
         out = draw_again(change)
         out = draw_again(change)
 
-        self.assertFalse((change / 'pages' / 'deployment.md').exists())
-        self.assertIn('This change removed pages: deployment.', out.splitlines())
+        self.assertFalse((change / 'pages' / 'data-model.md').exists())
+        self.assertIn('This change removed pages: data-model.', out.splitlines())
         self.assertNotIn('Pages:', out)
 
     def test_a_removed_page_that_is_put_back_is_the_change_s_own(self):
         change = self.removed_by_the_change()
         draw_again(change)
-        drawn_page(change, 'deployment', 'Deployment, put back')
+        drawn_page(change, 'data-model', 'Data model, put back')
 
         out = draw_again(change)
 
-        self.assertIn('Pages: Deployment, put back.', out.splitlines())
+        self.assertIn('Pages: Data model, put back.', out.splitlines())
         self.assertNotIn('This change removed pages', out)
 
     def test_a_page_that_the_parent_changed_after_the_change_removed_it_is_told(self):
         change = self.removed_by_the_change()
         draw_again(change)
-        drawn_page(self.parent, 'deployment', 'Deployment, later')
+        drawn_page(self.parent, 'data-model', 'Data model, later')
 
         out = draw_again(change)
 
-        self.assertIn(CLASH.format('deployment'), out.splitlines())
-        self.assertFalse((change / 'pages' / 'deployment.md').exists())
+        self.assertIn(CLASH.format('data-model'), out.splitlines())
+        self.assertFalse((change / 'pages' / 'data-model.md').exists())
 
 
 class LandingPages(LandingTest):
     def test_a_page_that_the_change_wrote_lands_and_one_it_removed_leaves(self):
         drawn_page(self.parent, 'architecture', 'Architecture')
-        drawn_page(self.parent, 'deployment', 'Deployment')
+        drawn_page(self.parent, 'data-model', 'Data model')
         self.walk_all()
         drawn_page(self.a, 'architecture', 'Architecture, by the change')
-        (self.a / 'pages' / 'deployment.md').unlink()
+        (self.a / 'pages' / 'data-model.md').unlink()
 
         land(self.a, self.code)
 
         self.assertEqual((self.parent / 'pages' / 'architecture.md').read_text(), '# Architecture, by the change\n')
-        self.assertFalse((self.parent / 'pages' / 'deployment.md').exists())
-        self.assertNotIn('Deployment', (self.parent / 'index.html').read_text())
+        self.assertFalse((self.parent / 'pages' / 'data-model.md').exists())
+        self.assertNotIn('Data model', (self.parent / 'index.html').read_text())
 
     def test_a_page_that_the_parent_changed_since_the_change_wrote_it_stops_the_landing(self):
         drawn_page(self.parent, 'architecture', 'Architecture')

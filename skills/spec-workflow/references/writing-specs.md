@@ -160,11 +160,10 @@ Every fact has one owner. Everything else links to the owner, or names its ID, i
 | How a part starts, such as the mock or the backend | The command that starts it, under a usual name, such as `./run.sh` or the manifest's `start` script, and the runner's config |
 | An environment that a walk may use: its address, its test accounts by name, and the rest that [Choose where to walk](spec-from-code.md#choose-where-to-walk) lists | Its own file in the e2e repository, which the walk's command reads |
 | A rule about the work in a repository, such as a build check after a dependency change | A check that fails: a test, a script, or a step of the build |
-| A promise about a release that no test can prove, such as what a rollback never undoes | A comment beside the code that it is about: the release step, or, where the release has no step for it, the setting that the promise protects |
 
 No repository keeps pages about decisions, about how the code is built, or about research. A number from the world outside the app, such as a provider's price, goes into the decision record that argues from it, with its date and its source.
 
-**A README that this workflow writes stays a few lines:** what the product is, and for whom. It names no command, no setting, no environment, and no rule. When someone asks for that picture, `--from-code` draws it from the files above, on the map's Deployment tab: each environment, how it's started, and how a release goes out and is undone. A repository that this workflow didn't create keeps its README as it is.
+**A README that this workflow writes stays a few lines:** what the product is, and for whom. It names no command, no setting, no environment, and no rule. A repository that this workflow didn't create keeps its README as it is.
 
 **Why:** two copies of one rule drift apart, and then every reader has to guess which one is current. A page about how the code is built is a second copy of the code. A README is the first page that a person opens, so a fact in it gets trusted, and it goes stale without anything failing. A fact in a file that the code reads fails when it's wrong.
 

@@ -244,7 +244,7 @@
   }
 
   // A map with pages has a tab for each, beside "Flows". A page takes the place of the map, its calls and its
-  // tools. The address keeps the tab, such as #deployment, so a link can open the page on it.
+  // tools. The address keeps the tab, such as #architecture, so a link can open the page on it.
   var tabs = document.querySelectorAll('.tabs [role="tab"]');
   function showTab(name) {
     var known = Array.prototype.some.call(tabs, function (tab) { return tab.dataset.tab === name; });

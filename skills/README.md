@@ -111,13 +111,13 @@ the other branches' maps again.
 
 ### Architecture map
 
-`architecture-map` draws how a product is built and where it runs, from its
-code: an Architecture page with C4 diagrams and a Deployment page, where every
-box and arrow names the line of code it was read from. `check_pages.py` checks
-each of those lines against the checkouts, with Python 3 and Git, and reads each
-diagram's parts with the Chrome for Testing that `mermaid-image` uses. Without
-that Chrome, it checks the rest, and says so. The pages go into the flow map
-folder, where `flow-tests` draws each as a tab, and they are never committed.
+`architecture-map` draws how a product is built, from its code: an Architecture
+page with C4 diagrams, where every box and arrow names the line of code it was
+read from. `check_pages.py` checks each of those lines against the checkouts,
+with Python 3 and Git, and reads each diagram's parts with the Chrome for
+Testing that `mermaid-image` uses. Without that Chrome, it checks the rest, and
+says so. The page goes into the flow map folder, where `flow-tests` draws it as
+a tab, and it is never committed.
 Spec Workflow's `--from-code` runs it.
 
 ### Android device tests

@@ -1,4 +1,4 @@
-"""Tests of the page check, on this skill's example pages and a made-up checkout that holds every line they name."""
+"""Tests of the page check, on this skill's example page and a made-up checkout that holds every line it names."""
 import importlib.util
 import os
 import re
@@ -12,8 +12,6 @@ SKILL = Path(__file__).resolve().parent.parent
 SCRIPT = SKILL / 'scripts' / 'check_pages.py'
 PLACE = re.compile(r'`([^`\s:]+):(\d+)`(?: "([^"]+)")?')
 COMMIT = re.compile(r'^\| (\w+) \| `([0-9a-f]{7})` \|$', re.MULTILINE)
-PROMISE_PLACE = '`backend/.github/workflows/release.yml:3`'  # the comment that holds the example's release promise
-PROMISE = f'{PROMISE_PLACE} "never makes retained audio public"'
 
 
 def has_chrome():
@@ -42,20 +40,19 @@ class CheckTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name).resolve()
         self.map, self.code = root / 'flow-map', root / 'code'
-        (self.map / 'pages').mkdir(parents=True)
-        self.pages = {name: (SKILL / 'assets' / f'{name}.md').read_text(encoding='utf-8')
-                      for name in ('architecture', 'deployment')}
+        self.source = self.map / 'pages' / 'architecture.md'
+        self.source.parent.mkdir(parents=True)
+        self.example = (SKILL / 'assets' / 'architecture.md').read_text(encoding='utf-8')
         self.write_code()
-        self.write_pages()
+        self.write_page()
 
     def write_code(self):
-        """A checkout for each repository the example pages name, holding each file they name, long enough, with
+        """A checkout for each repository the example page names, holding each file it names, long enough, with
         each test's title on its line."""
         lines = {}
-        for text in self.pages.values():
-            for path, line, title in PLACE.findall(text):
-                held = lines.setdefault(path, {})
-                held[int(line)] = title or held.get(int(line), '')
+        for path, line, title in PLACE.findall(self.example):
+            held = lines.setdefault(path, {})
+            held[int(line)] = title or held.get(int(line), '')
         for path, held in lines.items():
             file = self.code / path
             file.parent.mkdir(parents=True, exist_ok=True)
@@ -68,15 +65,15 @@ class CheckTest(unittest.TestCase):
             self.checkouts[checkout.name] = checkout
             self.heads[checkout.name] = git(checkout, 'rev-parse', '--short=7', 'HEAD')
 
-    def write_pages(self, **changed):
-        """The example pages, read from these checkouts' commits, each with its changes: old text to new text."""
-        for name, text in self.pages.items():
-            for repository, commit in COMMIT.findall(text):
-                text = text.replace(f'`{commit}`', f'`{self.heads[repository]}`')
-            for old, new in changed.get(name, {}).items():
-                self.assertIn(old, text)
-                text = text.replace(old, new)
-            (self.map / 'pages' / f'{name}.md').write_text(text, encoding='utf-8')
+    def write_page(self, changed=None):
+        """The example page, read from these checkouts' commits, with its changes: old text to new text."""
+        text = self.example
+        for repository, commit in COMMIT.findall(text):
+            text = text.replace(f'`{commit}`', f'`{self.heads[repository]}`')
+        for old, new in (changed or {}).items():
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        self.source.write_text(text, encoding='utf-8')
 
     def check(self, *options, code=True, env=None, leave_out=()):
         given = [f'--code={name}={path}' for name, path in self.checkouts.items() if code and name not in leave_out]
@@ -85,36 +82,42 @@ class CheckTest(unittest.TestCase):
         return done.returncode, (done.stdout + done.stderr).splitlines()
 
     @needs_chrome
-    def test_the_example_pages_pass(self):
+    def test_the_example_page_passes(self):
         code, lines = self.check()
 
         self.assertEqual(lines, [
-            'Checked: 5 diagrams, and 55 rows read from 24 files.',
-            "Not in the code, by the pages' own words: An API task's memory, Automatic rollback, Learner."])
+            'Checked: 3 diagrams, and 26 rows read from 13 files.',
+            "Not in the code, by the page's own words: Learner."])
         self.assertEqual(code, 0)
 
-    def test_a_missing_section_and_a_missing_page_are_told(self):
-        self.write_pages(architecture={'## Containers': '## What runs'})
-        (self.map / 'pages' / 'deployment.md').unlink()
+    def test_a_missing_section_is_told(self):
+        self.write_page({'## Containers': '## What runs'})
 
         code, lines = self.check()
 
         self.assertIn('pages/architecture.md has no "## Containers" section.', lines)
-        self.assertIn(f'{self.map / "pages" / "deployment.md"} is missing.', lines)
         self.assertEqual(code, 1)
 
-    def test_a_place_in_a_repository_without_a_commit_is_told(self):
-        self.write_pages(deployment={f'| e2e | `{self.heads["e2e"]}` |\n': ''})
+    def test_a_missing_page_is_told(self):
+        self.source.unlink()
 
         code, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 84: "Local": e2e/run.sh starts with no repository '
-                      'that the commit table names.', lines)
+        self.assertIn(f'{self.source} is missing.', lines)
+        self.assertEqual(code, 1)
+
+    def test_a_place_in_a_repository_without_a_commit_is_told(self):
+        self.write_page({f'| frontend | `{self.heads["frontend"]}` |\n': ''})
+
+        code, lines = self.check()
+
+        self.assertIn('pages/architecture.md, line 22: "Class Player": frontend/package.json starts with no '
+                      'repository that the commit table names.', lines)
         self.assertEqual(code, 1)
 
     @needs_chrome
     def test_a_box_and_an_arrow_of_a_c4_diagram_without_a_row_are_told(self):
-        self.write_pages(architecture={
+        self.write_page({
             '| Speech service | `backend/src/adapters/secondary/speech/SpeechClient.ts:14` |\n| Learner →':
                 '| Learner →',
             '| Class Player → Speech service | `backend/src/adapters/secondary/speech/SpeechClient.ts:31` |\n': ''})
@@ -127,7 +130,7 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_an_arrow_of_a_flowchart_without_a_row_is_told(self):
-        self.write_pages(architecture={
+        self.write_page({
             '| Product API → Speech service | `backend/src/adapters/secondary/speech/SpeechClient.ts:31` |\n': ''})
 
         _, lines = self.check()
@@ -136,8 +139,8 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_a_flowchart_is_read_as_mermaid_reads_it(self):
-        self.write_pages(architecture={'```mermaid\nflowchart TD\n': '```mermaid\n%% What runs\nflowchart TD\n',
-                                       '    App -->|"HTTPS"| API\n': '    App -->|"HTTPS"| API --> Table\n'})
+        self.write_page({'```mermaid\nflowchart TD\n': '```mermaid\n%% What runs\nflowchart TD\n',
+                         '    App -->|"HTTPS"| API\n': '    App -->|"HTTPS"| API --> Table\n'})
 
         code, lines = self.check()
 
@@ -146,17 +149,20 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_a_participant_without_a_row_is_told(self):
-        self.write_pages(deployment={'| Audio bucket | `backend/infra/modules/s3/main.tf:1` |\n| The 404': '| The 404'})
+        self.write_page({'## Rules that a test proves': '## Reopening a Class\n\n```mermaid\nsequenceDiagram\n'
+                         '    participant App as Mobile app\n    participant API as Product API\n'
+                         '    App->>API: Reopen the Class\n```\n\n| Part | Read from |\n| --- | --- |\n'
+                         '| Mobile app | `frontend/package.json:12` |\n\n## Rules that a test proves'})
 
         _, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 67: the participant "Audio bucket" has no row.', lines)
+        self.assertIn('pages/architecture.md, line 109: the participant "Product API" has no row.', lines)
 
     @needs_chrome
     def test_a_chart_needs_a_row_that_says_where_it_was_read_from(self):
-        self.write_pages(architecture={'## Rules that a test proves': '## Plays\n\n```mermaid\npie\n    "Plays" : 3\n'
-                                       '    "Pauses" : 1\n```\n\n| Part | Read from |\n| --- | --- |\n\n'
-                                       '## Rules that a test proves'})
+        self.write_page({'## Rules that a test proves': '## Plays\n\n```mermaid\npie\n    "Plays" : 3\n'
+                         '    "Pauses" : 1\n```\n\n| Part | Read from |\n| --- | --- |\n\n'
+                         '## Rules that a test proves'})
 
         _, lines = self.check()
 
@@ -165,7 +171,7 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_a_diagram_that_mermaid_cannot_read_is_told(self):
-        self.write_pages(architecture={'    App -->|"HTTPS"| API\n': '    App -->|"HTTPS| API\n'})
+        self.write_page({'    App -->|"HTTPS"| API\n': '    App -->|"HTTPS| API\n'})
 
         _, lines = self.check()
 
@@ -175,7 +181,7 @@ class CheckTest(unittest.TestCase):
             "pages/architecture.md, line 35: Mermaid can't read the diagram: Parse error"))
 
     def test_without_chrome_the_diagrams_are_not_read_and_it_says_so(self):
-        self.write_pages(architecture={'| Learner | Not in the code: the person who uses the app |\n': ''})
+        self.write_page({'| Learner | Not in the code: the person who uses the app |\n': ''})
 
         code, lines = self.check(env={'MERMAID_IMAGE_BROWSER': str(self.map / 'no-chrome')})
 
@@ -186,7 +192,7 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_a_row_for_something_the_diagram_does_not_show_is_told(self):
-        self.write_pages(architecture={'| Learner | Not in the code': '| Teacher | Not in the code'})
+        self.write_page({'| Learner | Not in the code': '| Teacher | Not in the code'})
 
         _, lines = self.check()
 
@@ -194,24 +200,24 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_an_arrow_with_two_heads_takes_a_row_in_either_direction(self):
-        self.write_pages(architecture={'| Product API → Product table |': '| Product table → Product API |'})
+        self.write_page({'| Product API → Product table |': '| Product table → Product API |'})
 
         code, _ = self.check()
 
         self.assertEqual(code, 0)
 
     def test_a_diagram_without_its_table_is_told(self):
-        self.write_pages(deployment={'| Part | Read from |\n| --- | --- |\n| Mobile app |':
-                                     '| Step | Where |\n| --- | --- |\n| Mobile app |'})
+        self.write_page({'| Part | Read from |\n| --- | --- |\n| Mobile app |':
+                         '| Step | Where |\n| --- | --- |\n| Mobile app |'})
 
         _, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 55: the diagram has no table with "Part" and "Read from" right '
+        self.assertIn('pages/architecture.md, line 35: the diagram has no table with "Part" and "Read from" right '
                       'after it.', lines)
 
     def test_a_place_that_the_code_does_not_have_is_told(self):
-        self.write_pages(architecture={'`backend/src/Main.ts:18`': '`backend/src/Main.ts:900`',
-                                       '`frontend/src/api/classClient.ts:8`': '`frontend/src/api/gone.ts:8`'})
+        self.write_page({'`backend/src/Main.ts:18`': '`backend/src/Main.ts:900`',
+                         '`frontend/src/api/classClient.ts:8`': '`frontend/src/api/gone.ts:8`'})
 
         _, lines = self.check()
 
@@ -220,8 +226,7 @@ class CheckTest(unittest.TestCase):
                       'frontend checkout.', lines)
 
     def test_a_place_is_looked_up_only_in_its_own_repository(self):
-        self.write_pages(architecture={'| Mobile app | `frontend/package.json:12` |':
-                                       '| Mobile app | `frontend/src/Main.ts:18` |'})
+        self.write_page({'| Mobile app | `frontend/package.json:12` |': '| Mobile app | `frontend/src/Main.ts:18` |'})
 
         _, lines = self.check()
 
@@ -229,10 +234,10 @@ class CheckTest(unittest.TestCase):
                       lines)
 
     def test_a_place_in_a_repository_that_no_code_names_is_told(self):
-        _, lines = self.check(leave_out=('e2e',))
+        _, lines = self.check(leave_out=('frontend',))
 
-        self.assertIn('pages/deployment.md, line 85: "Local": e2e/run.sh starts with e2e, which no --code names.',
-                      lines)
+        self.assertIn('pages/architecture.md, line 23: "Class Player": frontend/package.json starts with frontend, '
+                      'which no --code names.', lines)
 
     def test_a_checkout_must_be_named_by_its_repository(self):
         done = subprocess.run([sys.executable, '-I', str(SCRIPT), str(self.map), '--code', str(self.code / 'backend')],
@@ -242,7 +247,7 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
 
     def test_a_row_with_no_place_and_no_reason_is_told(self):
-        self.write_pages(architecture={'Not in the code: the person who uses the app': 'The person who uses the app'})
+        self.write_page({'Not in the code: the person who uses the app': 'The person who uses the app'})
 
         _, lines = self.check()
 
@@ -250,63 +255,16 @@ class CheckTest(unittest.TestCase):
                       '`backend/src/Main.ts:41`, and no reason after "Not in the code:".', lines)
 
     def test_a_rule_whose_test_has_another_title_is_told(self):
-        self.write_pages(deployment={'"signs an upload link for 15 minutes"': '"signs an upload link for a day"'})
+        self.write_page({'"the core imports no adapter"': '"the core imports no port"'})
 
         _, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 109: "An upload link stops working after 15 minutes": line 65 of '
-                      'backend/test/adapters/FileAudioStore.spec.ts doesn\'t hold the title "signs an upload link '
-                      'for a day".', lines)
-
-    def test_a_release_promise_whose_line_has_other_words_is_told(self):
-        self.write_pages(deployment={'"never makes retained audio public"': '"never deletes retained audio"'})
-
-        _, lines = self.check()
-
-        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public": line 3 of '
-                      'backend/.github/workflows/release.yml doesn\'t hold the words "never deletes retained audio".',
-                      lines)
-
-    def test_a_release_promise_needs_the_words_in_quotes(self):
-        self.write_pages(deployment={PROMISE: PROMISE_PLACE})
-
-        _, lines = self.check()
-
-        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no words '
-                      f'in quotes after its place, such as {PROMISE}.', lines)
-
-    def test_a_release_promise_takes_no_reason_in_its_place(self):
-        self.write_pages(deployment={PROMISE: 'Not in the code: everyone knows it'})
-
-        _, lines = self.check()
-
-        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no place '
-                      'in the code, such as `backend/src/Main.ts:41`.', lines)
-
-    def test_a_release_promise_may_be_quoted_from_a_readme(self):
-        backend = self.checkouts['backend']
-        (backend / 'README.md').write_text('# Product\n\nA rollback never makes retained audio public.\n')
-        git(backend, 'add', '-A')
-        git(backend, 'commit', '-q', '-m', 'A README with a promise')
-        self.heads['backend'] = git(backend, 'rev-parse', '--short=7', 'HEAD')
-        self.write_pages(deployment={PROMISE: '`backend/README.md:3` "never makes retained audio public"'})
-
-        code, lines = self.check()
-
-        self.assertEqual([line for line in lines if line.startswith('pages/')], [])
-        self.assertEqual(code, 0)
-
-    def test_a_deployment_page_without_its_release_section_is_told(self):
-        self.write_pages(deployment={'## Release and rollback': '## Releases'})
-
-        code, lines = self.check()
-
-        self.assertIn('pages/deployment.md has no "## Release and rollback" section.', lines)
-        self.assertEqual(code, 1)
+        self.assertIn('pages/architecture.md, line 102: "The core imports nothing from an adapter": line 8 of '
+                      'backend/test/structure.spec.ts doesn\'t hold the title "the core imports no port".', lines)
 
     def test_a_rule_needs_its_test_title_in_quotes(self):
-        self.write_pages(architecture={'`backend/test/structure.spec.ts:8` "the core imports no adapter"':
-                                       '`backend/test/structure.spec.ts:8`'})
+        self.write_page({'`backend/test/structure.spec.ts:8` "the core imports no adapter"':
+                         '`backend/test/structure.spec.ts:8`'})
 
         _, lines = self.check()
 
@@ -316,9 +274,9 @@ class CheckTest(unittest.TestCase):
 
     @needs_chrome
     def test_an_escaped_pipe_stays_in_its_cell(self):
-        self.write_pages(architecture={'App["Mobile app\\nReact Native"]': 'App["Mobile app | tablet\\nReact Native"]',
-                                       '| Mobile app | `frontend': '| Mobile app \\| tablet | `frontend',
-                                       '| Mobile app → Product API |': '| Mobile app \\| tablet → Product API |'})
+        self.write_page({'App["Mobile app\\nReact Native"]': 'App["Mobile app | tablet\\nReact Native"]',
+                         '| Mobile app | `frontend': '| Mobile app \\| tablet | `frontend',
+                         '| Mobile app → Product API |': '| Mobile app \\| tablet → Product API |'})
 
         code, lines = self.check()
 
@@ -326,8 +284,8 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_a_rule_needs_a_test_and_takes_no_reason_in_its_place(self):
-        self.write_pages(architecture={'`backend/test/structure.spec.ts:8` "the core imports no adapter"':
-                                       'Not in the code: everyone knows it'})
+        self.write_page({'`backend/test/structure.spec.ts:8` "the core imports no adapter"':
+                         'Not in the code: everyone knows it'})
 
         _, lines = self.check()
 
@@ -358,7 +316,7 @@ class CheckTest(unittest.TestCase):
         self.assertFalse([line for line in lines if "doesn't name" in line], lines)
 
     def test_a_page_read_at_a_commit_that_git_no_longer_has_is_told(self):
-        self.write_pages(architecture={f'`{self.heads["backend"]}`': '`0000000`'})
+        self.write_page({f'`{self.heads["backend"]}`': '`0000000`'})
 
         code, lines = self.check()
 
@@ -367,7 +325,7 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_without_a_checkout_only_the_shape_is_checked_and_it_says_so(self):
-        self.write_pages(architecture={'`backend/src/Main.ts:18`': '`backend/src/Main.ts:900`'})
+        self.write_page({'`backend/src/Main.ts:18`': '`backend/src/Main.ts:900`'})
 
         code, lines = self.check(code=False)
 
