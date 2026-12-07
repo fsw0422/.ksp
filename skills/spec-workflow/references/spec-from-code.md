@@ -247,9 +247,8 @@ flowchart TD
    - **The product does it:** the run missed it. Walk it as a new path or a new step, and give it its rule, like any other. What no environment can bring up is read, with the reason.
    - **The product doesn't do it:** the test is out of date, such as one that is skipped, or one that checks what a later change removed. That's a finding, and the user decides whether the product or the test is right.
    - **The code doesn't say:** a question.
-5. **Read the product's other tests of the story as a checklist,** such as its unit tests, and a backend's tests of one service. They check one piece of code on made-up data, so match their rows with rules, not with steps: each thing they check that can be seen from outside is on the run's list of rules, proven or read, or is handled as step 4 says.
-6. **Say what the run adds:** the rules that a flow test shows, and that none of the product's own tests checks.
-7. **Keep the comparison in the evidence file,** one row for each check: the test, what it checks, and where it ended.
+5. **Say what the run adds:** the rules that a flow test shows, and that none of the product's own tests checks.
+6. **Keep the comparison in the evidence file,** one row for each check: the test, what it checks, and where it ended.
 
 A comparison might look like this (made up):
 
@@ -258,12 +257,12 @@ A comparison might look like this (made up):
 | `pause.spec.ts`, "pauses a Class" | After a tap on Pause, the Player says "Paused" | Covered: "Pause a Class", step 3 |
 | `pause.spec.ts`, "stays paused after a restart" | A paused Class is still paused when the app starts again | The run missed it: now walked, as "Pause a Class: the app restarts" |
 | `pause.spec.ts`, "refuses a fourth Pause", skipped | A fourth Pause is refused | Out of date: the product allows 5. Finding 1 |
-| `PauseLimit.test.ts`, "counts each Class alone" | Each Class has its own count of pauses | On the list: `PAUSE-004`, read |
 
-- **Only the checks inside the scope count.** A test that signs in on its way to the Pause button checks the sign-in too. Name what you left out.
+- **Only the checks inside the scope count.** A test that signs in on its way to the Pause button checks the sign-in too. Name what you left out. A check that belongs to another story of the scope waits for that story, and is compared there.
 - **Never copy what one of them expects.** A row that sends you back means a walk: write what the walk shows.
 - **Change none of them.** A test that is out of date stays as it is, and its finding says so.
 - **When the product has no test of the story, say so.** There's nothing to compare.
+- **Read its other tests, such as unit tests, only when the user asks.** They check one piece of code on made-up data, so no step can match them, and the code that they check is read anyway.
 
 > Example: a suite's test said "the fourth Pause is refused", and had been skipped for a year. A run that began from that test would have written 3 as the limit. This run walked first, saw 5 pauses, and then found the test: one row, out of date, beside the finding that the message still says 3.
 
@@ -407,6 +406,7 @@ flowchart TD
 
 - **A file that every flow passes through touches every flow,** such as the app's start, or the sign-in. Say so, and ask before walking them all.
 - **A changed flow test counts as its flow.** A test's file is on no calls, so add its flow by hand.
+- **Compare each of the product's own tests that changed,** new ones included, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes, once the flows are walked again. A test's file is on no calls, so no flow leads to it.
 - **Without calls files, there's nothing to look up.** Find the flows by reading the code outward from the changed files, and write the calls on this run.
 - **When in doubt, walk the flow.** A walk that wasn't needed costs a minute. A flow that changed unnoticed leaves a wrong map.
 
@@ -434,10 +434,10 @@ Finish only when the scope is walked, written down, and accepted, or say clearly
 - **The names** of stories and domain terms are confirmed by the user.
 - **Each flow test** passes and checks only what its rules say. The flow map holds it, and each branch that no flow test walks has its reason.
 - **Each flow test lives in the e2e repository,** and was written from the code and the walks. None of the product's own tests changed, and none has a spec ID.
-- **Each thing that the product's own tests check** in the scope is covered by a step, on the list of rules, or a row of the table. The evidence file holds the comparison.
+- **Each thing that the product's own end-to-end tests check** in the scope is covered by a step, or a row of the table. The evidence file holds the comparison.
 - **Each flow test that walks a screen** follows the platform's skill: the app's animations are on, and the map shows a clip of each step where something happens.
 - **Each flow's calls** were read from the code, call by call, and the map draws them. No page about how the code is built was written.
-- **A later run** walked only the flows that pass through changed files, and said what it left alone.
+- **A later run** walked only the flows that pass through changed files, compared each of the product's own tests that changed, and said what it left alone.
 - **Each reason** is quoted from the history with its commit, or named as unknown.
 - **Each environment** was named by the user, and written down before its first walk, with the commits that run there.
 - **No walk in production** left the sandbox that the user accepted. Each part that it doesn't cover is marked, with the user's answer.
