@@ -87,8 +87,8 @@ class CheckTest(unittest.TestCase):
         code, lines = self.check()
 
         self.assertEqual(lines, [
-            'Checked: 5 diagrams, and 50 rows read from 23 files.',
-            "Not in the code, by the pages' own words: An API task's memory, Learner."])
+            'Checked: 5 diagrams, and 55 rows read from 24 files.',
+            "Not in the code, by the pages' own words: An API task's memory, Automatic rollback, Learner."])
         self.assertEqual(code, 0)
 
     def test_a_missing_section_and_a_missing_page_are_told(self):
@@ -252,9 +252,44 @@ class CheckTest(unittest.TestCase):
 
         _, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 92: "An upload link stops working after 15 minutes": line 65 of '
+        self.assertIn('pages/deployment.md, line 109: "An upload link stops working after 15 minutes": line 65 of '
                       'backend/test/adapters/FileAudioStore.spec.ts doesn\'t hold the title "signs an upload link '
                       'for a day".', lines)
+
+    def test_a_release_promise_whose_line_has_other_words_is_told(self):
+        self.write_pages(deployment={'"never makes retained audio public"': '"never deletes retained audio"'})
+
+        _, lines = self.check()
+
+        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public": line 44 of '
+                      'backend/README.md doesn\'t hold the words "never deletes retained audio".', lines)
+
+    def test_a_release_promise_needs_the_words_in_quotes(self):
+        self.write_pages(deployment={'`backend/README.md:44` "never makes retained audio public"':
+                                     '`backend/README.md:44`'})
+
+        _, lines = self.check()
+
+        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no words '
+                      'in quotes after its place, such as `backend/README.md:44` "never makes retained audio public".',
+                      lines)
+
+    def test_a_release_promise_takes_no_reason_in_its_place(self):
+        self.write_pages(deployment={'`backend/README.md:44` "never makes retained audio public"':
+                                     'Not in the code: everyone knows it'})
+
+        _, lines = self.check()
+
+        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no place '
+                      'in the code, such as `backend/src/Main.ts:41`.', lines)
+
+    def test_a_deployment_page_without_its_release_section_is_told(self):
+        self.write_pages(deployment={'## Release and rollback': '## Releases'})
+
+        code, lines = self.check()
+
+        self.assertIn('pages/deployment.md has no "## Release and rollback" section.', lines)
+        self.assertEqual(code, 1)
 
     def test_a_rule_needs_its_test_title_in_quotes(self):
         self.write_pages(architecture={'`backend/test/structure.spec.ts:8` "the core imports no adapter"':

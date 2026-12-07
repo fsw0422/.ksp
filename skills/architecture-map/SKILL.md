@@ -1,6 +1,6 @@
 ---
 name: architecture-map
-description: "Draw how a product is built and where it runs, from its code: an Architecture page with C4 diagrams (system context, containers, and the components of each container) and its contract boundaries, and a Deployment page with the production topology, where state lives, the trust boundaries, and the environments. Every box and arrow names the line of code it was read from, and a script checks each one against the checkouts. The pages go into the branch's flow map folder, where flow-tests draws each as a tab beside the flows, and they are never committed. Use when Spec Workflow's --from-code draws the architecture, when the user asks how a product is built, structured or deployed, or for an architecture, C4, container, component or deployment diagram of existing code, and after a change that moved a boundary. Not for a design that isn't built yet, which is a decision record, and not for one flow's path through the code, which are its calls on the flow map."
+description: "Draw how a product is built and where it runs, from its code: an Architecture page with C4 diagrams (system context, containers, and the components of each container) and its contract boundaries, and a Deployment page with the production topology, where state lives, the trust boundaries, the environments, and how a release goes out and is undone. Every box and arrow names the line of code it was read from, and a script checks each one against the checkouts. The pages go into the branch's flow map folder, where flow-tests draws each as a tab beside the flows, and they are never committed. Use when Spec Workflow's --from-code draws the architecture, when the user asks how a product is built, structured or deployed, or for an architecture, C4, container, component or deployment diagram of existing code, and after a change that moved a boundary. Not for a design that isn't built yet, which is a decision record, and not for one flow's path through the code, which are its calls on the flow map."
 ---
 
 # Architecture Map
@@ -67,6 +67,7 @@ A workspace with a map for each platform, such as `android/` and `web/`, gets th
 | Runtime placement | The stores' adapters, and what the app keeps on the device | Which state lives where |
 | Network and trust boundaries | The infrastructure code's network rules, roles, and secrets | Who may reach what, and where secrets come from |
 | Environments | The e2e repository's README, and the settings for each environment | Each environment, what it's for, and how it's started |
+| Release and rollback | The release workflow or script, the service's deployment settings, and the release steps in each README | How a release goes out, what checks it, and how it's undone |
 
 - **Name a setting by its key, never by its value.** A page gets drawn and may be published, so it holds no secret, no token, and no address of a private system.
 - **Read what would run, even when it never ran.** Infrastructure code that was never applied still says what production is meant to be. Say so in the section's first line.
@@ -107,13 +108,24 @@ The Architecture page follows the [C4 model](https://c4model.com)'s first three 
 
 The optional sections are "Capability boundaries" on the Architecture page, for which feature may use which, and "Connection and failure model" on the Deployment page. Leave one out when the code shows nothing for it.
 
+## Show how a release is undone
+
+The Deployment page's "Release and rollback" section has a table with `Step`, `What happens` and `Read from`. It has a row for each of these steps: how a release goes out, how the old version is replaced, what undoes a failing release by itself, and how a person undoes one. Each row names its line, like every other part.
+
+- **Where the code has nothing for a step, the row says so,** with `Not in the code:` and what's missing, such as "the service sets no circuit breaker". The check lists it, and you tell the user: a release that nothing undoes is worth knowing about before one fails.
+- **A promise about a release,** such as what a rollback never undoes, goes under the steps, in a table with `Promise` and `Written in`. It goes there only when the repository writes it beside its release steps, such as in its README. `Written in` names that line, and quotes words from it. The check opens the line and looks for the words.
+
+> Example: the service's settings say `deployment_minimum_healthy_percent = 0`, so a release stops the old task before the new one starts. The "Replacing the tasks" row says the API is down for a moment on each release, and names that line. No setting turns on a circuit breaker, so the "Automatic rollback" row says `Not in the code: the service sets no circuit breaker`.
+
+**Why:** when a release goes wrong, the first question is how to undo it. A page that answers from the code, and says where nothing does, answers it before it's needed. A promise sits beside the release steps, where the person who releases reads it, and the page shows that it's there.
+
 ## Rules only with a test
 
 Both pages may end with "Rules that a test proves": a table with `Rule` and `Proven by`. A rule is a promise, such as "an upload link stops working after 15 minutes". The code's shape can't show a promise, so a rule goes on a page only with the test that proves it: the test's file and line, and its title in quotes. The check opens that line and looks for the title.
 
-A rule that no test proves doesn't go on a page. List those for the user, each with where it came from, such as an older page or a comment. They decide: a new test's title, the repository's README, or nowhere.
+A rule that no test proves doesn't go on a page, except a promise about a release, which [Release and rollback](#show-how-a-release-is-undone) shows from its README line. List the others for the user, each with where it came from, such as an older page or a comment. They decide: a new test's title, the repository's README, or nowhere.
 
-> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it in the backend's README, beside how to release.
+> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it in the backend's README, beside how to release, and the Release and rollback section shows it from there.
 
 ## When the product has older pages
 
@@ -149,12 +161,14 @@ An older workspace may have hand-written pages, such as `architecture/overview.m
 | `... starts with e2e, which no --code names.` | Run the check with `--code e2e=<checkout>` too |
 | `doesn't hold the title "..."` | Quote the test's title as its line has it, or take the rule out |
 | `names no test title in quotes after its place` | Add the test's title in quotes after its place, or take the rule out |
+| `doesn't hold the words "..."` | Quote the promise's words as its line has them, or take the promise out |
+| `names no words in quotes after its place` | Quote words from the promise's line after its place, or take the promise out |
 | `doesn't name ... for backend, the commit that ... is at, or a commit with the same files.` | The checkout moved, or the page was read at another commit. Read the code again at the checkout's commit, and name it |
 | map_pages.py: `diagram 2 can't be drawn` | Fix the Mermaid text at the line it names, as [mermaid-image](../mermaid-image/SKILL.md#check-the-syntax) describes |
 
 ## How it works
 
-- `scripts/check_pages.py` checks the two pages, and `scripts/page_parts.py` reads a page's headings, diagrams and tables. They change nothing.
+- `scripts/check_pages.py` checks the two pages: their sections, each diagram's table, each place, each quoted test title or promise, and the commits. `scripts/page_parts.py` reads a page's headings, diagrams and tables. They change nothing.
 - `scripts/mermaid_parts.py` asks Mermaid itself for each diagram's parts, in one run of the [mermaid-image](../mermaid-image/SKILL.md) skill's offline Chrome for Testing for all the diagrams: boxes and arrows, C4 shapes and relations, or participants. So any diagram that Mermaid draws is read the same way it's drawn, with its comments, chained arrows and all. Without that Chrome, the check does the rest, and says that it didn't read the diagrams.
 - A path's first folder names its repository, and `--code backend=<checkout>` says where that repository is. So `backend/src/Main.ts` is looked up as `src/Main.ts` in the backend's checkout, and in no other. The page's commit table is held to the same checkout, row by row: each row names the checkout's commit, or one with the same files, such as the change's commit that a squash merged.
 - A table cell may hold a pipe written as `\|`, as Markdown allows.

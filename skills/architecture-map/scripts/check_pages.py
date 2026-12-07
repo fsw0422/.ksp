@@ -5,7 +5,7 @@
 It checks `pages/architecture.md` and `pages/deployment.md`: each has its sections, each diagram is followed by a
 "Read from" table with a row for each of its parts, as Mermaid itself reads them, each place such as
 `backend/src/Main.ts:41` is a line of a file in one of the checkouts, each rule's test has the title that the page
-gives, and the page names the commit that each checkout is at, or a commit with the same files. It changes nothing.
+gives, each promise's line holds the words that the page quotes, and the page names the commit that each checkout is at, or a commit with the same files. It changes nothing.
 """
 import argparse
 import subprocess
@@ -19,9 +19,14 @@ from page_parts import ARROW_SIGN, NOT_IN_CODE, QUOTED, REFERENCE, Diagram, Tabl
 
 SECTIONS = {
     'architecture': ['System context', 'Containers', 'Component views', 'Contract boundaries'],
-    'deployment': ['Production topology', 'Runtime placement', 'Network and trust boundaries', 'Environments'],
+    'deployment': ['Production topology', 'Runtime placement', 'Network and trust boundaries', 'Environments',
+                   'Release and rollback'],
 }
-PART, READ_FROM, PROVEN_BY = 'Part', 'Read from', 'Proven by'
+PART, READ_FROM, PROVEN_BY, WRITTEN_IN = 'Part', 'Read from', 'Proven by', 'Written in'
+QUOTING = {  # a column whose place must hold the words in quotes after it: what they're called, and an example
+    PROVEN_BY: ('test title', 'title', '`backend/test/a.spec.ts:12` "keeps the audio private"'),
+    WRITTEN_IN: ('words', 'words', '`backend/README.md:44` "never makes retained audio public"'),
+}
 REPOSITORY, COMMIT = 'Repository', 'Commit'
 
 
@@ -103,23 +108,26 @@ class Check:
                 self.say(table.line, f'"{row}" is no box and no arrow of the diagram.')
 
     def places(self, table):
-        """Each cell under "Read from" or "Proven by" names a line of the code, or says why it can't."""
-        for column, needs_place in ((READ_FROM, False), (PROVEN_BY, True)):
+        """Each cell under "Read from" names a line of the code, or says why it can't. Each cell under "Proven by" or
+        "Written in" names a line, and the words in quotes that the line holds."""
+        for column in (READ_FROM, *QUOTING):
+            quoting = QUOTING.get(column)
             for cell, first in zip(table.column(column) or [], (row[0] for row in table.rows)):
                 self.parts += 1
                 places = REFERENCE.findall(cell)
-                if not places and not needs_place and cell.startswith(NOT_IN_CODE) and cell[len(NOT_IN_CODE):].strip():
+                if not places and not quoting and cell.startswith(NOT_IN_CODE) and cell[len(NOT_IN_CODE):].strip():
                     self.outside.append(first)
                 elif not places:
                     self.say(table.line, f'"{first}" names no place in the code, such as `backend/src/Main.ts:41`'
-                             + ('.' if needs_place else f', and no reason after "{NOT_IN_CODE}".'))
-                elif needs_place and not QUOTED.findall(cell):
-                    self.say(table.line, f'"{first}" names no test title in quotes after its place, such as '
-                             '`backend/test/a.spec.ts:12` "keeps the audio private".')
+                             + ('.' if quoting else f', and no reason after "{NOT_IN_CODE}".'))
+                elif quoting and not QUOTED.findall(cell):
+                    self.say(table.line, f'"{first}" names no {quoting[0]} in quotes after its place, such as '
+                             f'{quoting[2]}.')
                 for path, line in places:
-                    self.place(table, first, path, int(line), QUOTED.findall(cell) if needs_place else [])
+                    self.place(table, first, path, int(line), QUOTED.findall(cell) if quoting else [],
+                               quoting[1] if quoting else '')
 
-    def place(self, table, first, path, line, titles):
+    def place(self, table, first, path, line, titles, called):
         self.files.add(path)
         if Path(path).parts[0] not in self.repositories:
             self.say(table.line, f'"{first}": {path} starts with no repository that the commit table names.')
@@ -137,7 +145,7 @@ class Check:
         if not 1 <= line <= len(lines):
             self.say(table.line, f'"{first}": {path} has no line {line}.')
         elif titles and not any(title in lines[line - 1] for title in titles):
-            self.say(table.line, f'"{first}": line {line} of {path} doesn\'t hold the title "{titles[0]}".')
+            self.say(table.line, f'"{first}": line {line} of {path} doesn\'t hold the {called} "{titles[0]}".')
 
 
 def arrow_names(start, end, both):

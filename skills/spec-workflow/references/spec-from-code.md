@@ -355,7 +355,7 @@ A flow's calls file might look like this (made up):
 
 ## Draw the architecture
 
-A run also shows how the product is built, and where it runs. The [architecture-map](../../architecture-map/SKILL.md) skill reads both from the code, at the commits that the run walked, and writes two pages into the map folder: Architecture, with the system context, the containers, and each container's components, and Deployment, with the production topology, where state lives, the trust boundaries, and the environments. The map shows each page in a tab beside the flows.
+A run also shows how the product is built, and where it runs. The [architecture-map](../../architecture-map/SKILL.md) skill reads both from the code, at the commits that the run walked, and writes two pages into the map folder: Architecture, with the system context, the containers, and each container's components, and Deployment, with the production topology, where state lives, the trust boundaries, the environments, and how a release goes out and is undone. The map shows each page in a tab beside the flows.
 
 1. **Draw them once the first story's calls are written,** and again at the end of the run, on its last commits.
 2. **Follow that skill:** every box and arrow names the line of code it was read from, and its script checks each one.
