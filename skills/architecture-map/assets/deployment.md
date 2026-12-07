@@ -98,7 +98,7 @@ How a release goes out, what checks it, and how it's undone.
 | Automatic rollback | None: a release that fails stays until a person undoes it | Not in the code: the service sets no circuit breaker |
 | Undo by hand | Run the release workflow on the earlier commit | `backend/README.md:41` |
 
-What a rollback never undoes, as the backend's README writes it beside the release steps:
+What a rollback never undoes, as the backend's README writes it:
 
 | Promise | Written in |
 | --- | --- |

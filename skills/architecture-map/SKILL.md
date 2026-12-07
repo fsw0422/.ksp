@@ -113,11 +113,11 @@ The optional sections are "Capability boundaries" on the Architecture page, for 
 The Deployment page's "Release and rollback" section has a table with `Step`, `What happens` and `Read from`. It has a row for each of these steps: how a release goes out, how the old version is replaced, what undoes a failing release by itself, and how a person undoes one. Each row names its line, like every other part.
 
 - **Where the code has nothing for a step, the row says so,** with `Not in the code:` and what's missing, such as "the service sets no circuit breaker". The check lists it, and you tell the user: a release that nothing undoes is worth knowing about before one fails.
-- **A promise about a release,** such as what a rollback never undoes, goes under the steps, in a table with `Promise` and `Written in`. It goes there only when the repository writes it beside its release steps, such as in its README. `Written in` names that line, and quotes words from it. The check opens the line and looks for the words.
+- **A promise about a release,** such as what a rollback never undoes, goes under the steps, in a table with `Promise` and `Written in`. It goes there only when the repository writes it down, such as in a "Rollback" part of its README. The README needs no release steps for it: the rows above read them from the code. `Written in` names that line, and quotes words from it. The check opens the line and looks for the words.
 
 > Example: the service's settings say `deployment_minimum_healthy_percent = 0`, so a release stops the old task before the new one starts. The "Replacing the tasks" row says the API is down for a moment on each release, and names that line. No setting turns on a circuit breaker, so the "Automatic rollback" row says `Not in the code: the service sets no circuit breaker`.
 
-**Why:** when a release goes wrong, the first question is how to undo it. A page that answers from the code, and says where nothing does, answers it before it's needed. A promise sits beside the release steps, where the person who releases reads it, and the page shows that it's there.
+**Why:** when a release goes wrong, the first question is how to undo it. A page that answers from the code, and says where nothing does, answers it before it's needed. A promise sits in the README, where the person who rolls back reads it, and the page shows that it's there.
 
 ## Rules only with a test
 
@@ -125,7 +125,7 @@ Both pages may end with "Rules that a test proves": a table with `Rule` and `Pro
 
 A rule that no test proves doesn't go on a page, except a promise about a release, which [Release and rollback](#show-how-a-release-is-undone) shows from its README line. List the others for the user, each with where it came from, such as an older page or a comment. They decide: a new test's title, the repository's README, or nowhere.
 
-> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it in the backend's README, beside how to release, and the Release and rollback section shows it from there.
+> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it in the backend's README, under "Rollback", and the Release and rollback section shows it from there.
 
 ## When the product has older pages
 
