@@ -1,12 +1,14 @@
 """Draw the calls under the map: a box for each part, in its lane, and a curve with an arrow head for each call.
 
 Each box and each curve tells the page which steps use it, as pairs of a flow's number and a screen's number, so
-the page can light up what the picked flow, or the chosen screen, passes through.
+the page can light up what the picked flow, or the chosen screen, passes through. A screen also tells what its
+calls carry, so the page can number those calls and list what each carries.
 """
 import html
 import json
 import re
 
+from calls_data import merged
 from calls_layout import place
 
 PART = 176, 40          # a part's box, which holds its name on two lines at most
@@ -20,6 +22,7 @@ HINT = " Pick a flow, or click a screen's name, to light up its calls below."
 CHOOSER = '<button class="choose" type="button" aria-pressed="false">'  # around the name of a screen with calls
 REGION = '''<section class="calls" id="calls" aria-label="Calls">
 <p class="lit"><span class="lit-label">Calls</span> <span id="lit" aria-live="polite">All flows</span></p>
+<ol class="carried" id="carried" aria-label="What the chosen screen's calls carry" hidden></ol>
 <div class="wiring" id="wiring" tabindex="0" aria-label="The calls. They scroll both ways.">
 <div class="graph" id="graph" style="width:{width}px;height:{height}px;{sizes}">
 <div class="lanes">{lanes}</div>
@@ -32,6 +35,7 @@ REGION = '''<section class="calls" id="calls" aria-label="Calls">
 {wires}
 </svg>
 {parts}
+<div class="marks" id="marks" aria-hidden="true"></div>
 </div>
 </div>
 </section>
@@ -43,17 +47,46 @@ class OnPage:
 
     def __init__(self, graph):
         self.chains = graph.chains
+        self.carried = on_wires(graph)
         self.toggle, self.hint, self.region = (TOGGLE, HINT, region(graph)) if graph.parts else ('', '', '')
 
     def screen(self, number):
-        """What a screen with calls tells the page: its number, and each flow's chains for it, for the large view."""
+        """What a screen with calls tells the page: its number, each flow's chains for it, for the large view, and
+        what its calls carry, when they carry something."""
         if number not in self.chains:
             return ''
-        return f' data-screen="{number}" data-chains="{html.escape(json.dumps(self.chains[number]))}"'
+        carried = f' data-carried="{as_data(self.carried[number])}"' if number in self.carried else ''
+        return f' data-screen="{number}" data-chains="{as_data(self.chains[number])}"{carried}'
 
     def chooser(self, number):
         """How a screen with calls is chosen: the start of a button around its name, which the keyboard reaches too."""
         return CHOOSER if number in self.chains else ''
+
+
+def on_wires(graph):
+    """What each screen's calls carry, by the screen's number: for each flow that walks it, by the flow's number,
+    and for every flow together, as `all`. So the page puts nothing together itself.
+
+    Each call is its wire's number among the graph's wires, with its caller's name and its callee's.
+    """
+    wires = {call: number for number, call in enumerate(graph.calls)}
+    return {screen: {**{flow: listed(wires, labels) for flow, labels in flows.items()},
+                     'all': listed(wires, [label for labels in flows.values() for label in labels])}
+            for screen, flows in graph.carried.items()}
+
+
+def listed(wires, labels):
+    return [on_wire(wires, label) for label in merged(labels)]
+
+
+def on_wire(wires, label):
+    caller, callee = label['call']
+    rest = {key: value for key, value in label.items() if key != 'call'}
+    return {'wire': wires[label['call']], 'from': caller.name, 'to': callee.name, **rest}
+
+
+def as_data(value):
+    return html.escape(json.dumps(value))
 
 
 def region(graph):

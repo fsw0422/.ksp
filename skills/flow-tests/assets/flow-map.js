@@ -109,6 +109,7 @@
       (named ? ', as ' + flow.options[flow.selectedIndex].dataset.title + ' walked it' : '');
     closer.querySelector('.description').textContent = screen.dataset.description || '';
     list(closer.querySelector('.chains'), chainsOf(screen));
+    describe(closer.querySelector('.carried'), carriedBy(screen));
     closer.querySelector('img').hidden = !image;
     if (image) closer.querySelector('img').src = image.src;
     closer.querySelector('.text').textContent = text ? text.textContent : '';
@@ -172,12 +173,58 @@
       if (on && some && piece.classList.contains('part')) lit.push(piece);
     });
     document.getElementById('lit').textContent = whatIsLit() + (some && !lit.length ? '. No calls are known for it.' : '');
+    showCarried();
     if (lit.length) bringIntoView(lit);
   }
   function whatIsLit() {
     var title = flow.value === '' ? '' : flow.options[flow.selectedIndex].dataset.title;
     if (!chosen) return title || 'All flows';
     return chosen.dataset.name + (title ? ', as ' + title + ' walks it' : ', in every flow that walks it');
+  }
+  // What the chosen screen's calls carry: a number at the middle of each call's wire, and the same number in the
+  // list under the line that says what is lit. A call shows what was seen, such as a request and its answer, or
+  // else the shape of its data, read from the code.
+  function showCarried() {
+    var marks = document.getElementById('marks');
+    var labels = chosen && !calls.hidden ? carriedBy(chosen) : [];
+    var wires = calls.querySelectorAll('.wires > path');
+    marks.textContent = '';
+    labels.forEach(function (label, index) {
+      var wire = wires[label.wire];
+      var middle = wire.getPointAtLength(wire.getTotalLength() / 2);
+      var mark = piece('span', 'mark', String(index + 1));
+      mark.style.left = middle.x + 'px';
+      mark.style.top = middle.y + 'px';
+      marks.appendChild(mark);
+    });
+    describe(document.getElementById('carried'), labels);
+  }
+  // The picked flow's, when it walks this screen, and otherwise every flow's together, as the map put them.
+  function carriedBy(screen) {
+    var every = screen.dataset.carried ? JSON.parse(screen.dataset.carried) : {};
+    var walks = flow.value !== '' && screen.dataset.flows.indexOf(' ' + flow.value + ' ') !== -1;
+    return (walks ? every[flow.value] : every.all) || [];
+  }
+  // One item for each call that carries something, in the order of the numbers: the call, whether its values
+  // were seen or are its shape, and each value on a line of its own.
+  function describe(items, labels) {
+    items.textContent = '';
+    labels.forEach(function (label) {
+      var item = document.createElement('li');
+      item.appendChild(piece('span', 'call', label.from + ' → ' + label.to));
+      item.appendChild(document.createTextNode(' '));
+      item.appendChild(piece('span', 'kind', label.kind === 'seen' ? 'seen' : 'shape, from the code'));
+      label.values.forEach(function (value) { item.appendChild(piece('code', '', value)); });
+      if (label.more) item.appendChild(piece('span', 'more', 'and ' + label.more + ' more'));
+      items.appendChild(item);
+    });
+    items.hidden = !labels.length;
+  }
+  function piece(tag, name, text) {
+    var element = document.createElement(tag);
+    if (name) element.className = name;
+    element.textContent = text;
+    return element;
   }
   // The lit parts scroll into view inside the calls' own board: the leftmost near its left edge, and the highest
   // just under the lanes' names. The page itself stays where it is.

@@ -2,8 +2,10 @@
 
 In a chain of calls, such as Player screen → loadAudio → GET /classes/{id}/audio, each part calls the next.
 A step's chains are everything that runs to bring its screen up. Across flows, two parts are the same part
-when their lane and their name are the same, so the graph shows once what several flows call.
+when their lane and their name are the same, so the graph shows once what several flows call. A call can also show
+what it carried in a step, as calls_data.py finds it.
 """
+from calls_data import carried, landing, stray_data
 from calls_files import FOLDER, read_files
 from descriptions import SPELLED
 from map_page import counted
@@ -30,6 +32,9 @@ class Graph:
         self.parts = {}     # each part, by its lane and its name
         self.calls = {}     # each call's uses, by its caller and its callee
         self.chains = {}    # each screen's chains, by the screen's number, and then by the flow's number
+        self.carried = {}   # what each screen's calls carry, by the screen's number, and then by the flow's number
+        self.recorded = 0   # the requests that the flows with calls recorded
+        self.landed = 0     # those of them that land on a call
         self.files = {}     # the files that the flows give for a part, each with the titles of those flows
         self.notes = []     # the lines for the report
 
@@ -48,6 +53,14 @@ class Graph:
             add(self.calls.setdefault(call, []), use)
         flow, screen = use
         self.chains.setdefault(screen, {}).setdefault(flow, []).append([part.name for part in chain])
+
+    def carry(self, use, calls, entry, step):
+        """Take in what a step's calls carry. `calls` are the step's calls, in the order its chains give them."""
+        labels = carried(calls, entry, step)
+        if labels:
+            flow, screen = use
+            self.carried.setdefault(screen, {}).setdefault(flow, []).extend(labels)
+        self.landed += sum(1 for request in step.get('requests', []) if landing(calls, request))
 
 
 def add(uses, use):
@@ -73,7 +86,7 @@ def read_calls(folder, names, flows, starts):
             notes += take_in(graph, told[name], f'{FOLDER}/{name}.json', flow, uses)
     for named, part in graph.parts.items():
         part.file = next(iter(graph.files.get(named, [])), None)  # the first file that a flow gives for it
-    graph.notes = [summary(graph, len(flows))] + left_out + notes + clashes(graph)
+    graph.notes = [summary(graph, len(flows))] + data_summary(graph) + left_out + notes + clashes(graph)
     return graph
 
 
@@ -86,31 +99,40 @@ def take_in(graph, told, file, flow, uses):
     for name, part in told.get('parts', {}).items():
         if part.get('file'):
             graph.files.setdefault((lanes[name], name), {}).setdefault(part['file'], []).append(flow['title'])
-    chains, strays = matched(told.get('steps', []), flow['steps'])
-    unknown = []
-    for place in sorted(chains):
-        for chain in chains[place]:
-            unknown += [name for name in dict.fromkeys(chain) if name not in lanes and name not in unknown]
-            graph.walk(uses[place], [graph.part(lanes.get(name, UNKNOWN), name) for name in chain])
+    entries, strays = matched(told.get('steps', []), flow['steps'])
+    graph.recorded += sum(len(step.get('requests', [])) for step in flow['steps'])
+    unknown, unmatched = [], []
+    for place in sorted(entries):
+        chains = [[graph.part(lanes.get(name, UNKNOWN), name) for name in chain]
+                  for chain in entries[place].get('calls', [])]
+        for chain in chains:
+            unknown += [name for name in dict.fromkeys(part.name for part in chain)
+                        if name not in lanes and name not in unknown]
+            graph.walk(uses[place], chain)
+        calls = list(dict.fromkeys(call for chain in chains for call in zip(chain, chain[1:])))
+        graph.carry(uses[place], calls, entries[place], flow['steps'][place])
+        unmatched += [(entries[place]['step'], item) for item in stray_data(calls, entries[place])]
     return ([f'{file}: "{name}" is no step of {flow["title"]}.' for name in strays]
-            + [f'{file}: "{name}" is called, but isn\'t among its parts.' for name in unknown])
+            + [f'{file}: "{name}" is called, but isn\'t among its parts.' for name in unknown]
+            + [f'{file}: "{step}" says what "{item["from"]}" sends to "{item["to"]}", '
+               'but none of its chains has that call.' for step, item in unmatched])
 
 
 def matched(entries, steps):
-    """Each step's chains, by the step's place in its flow, and the names of the entries that match no step.
+    """Each step's entry, by the step's place in its flow, and the names of the entries that match no step.
 
     An entry goes to the step of its name. Where a flow walks a name twice, the n-th entry goes to the n-th step.
     """
     places = {}
     for place, step in enumerate(steps):
         places.setdefault(step['name'], []).append(place)
-    chains, strays = {}, []
+    found, strays = {}, []
     for entry in entries:
         if places.get(entry['step']):
-            chains[places[entry['step']].pop(0)] = entry.get('calls', [])
+            found[places[entry['step']].pop(0)] = entry
         else:
             strays.append(entry['step'])
-    return chains, strays
+    return found, strays
 
 
 def summary(graph, flows):
@@ -120,6 +142,22 @@ def summary(graph, flows):
     lanes = len({part.lane for part in parts})
     return (f'Calls: {with_calls} of {counted(flows, "flow")} {"has" if with_calls == 1 else "have"} calls, '
             f'on {counted(len(parts), "part")} in {counted(lanes, "lane")}.')
+
+
+def data_summary(graph):
+    """How much the calls carry, such as `Data: 3 calls show what was seen, and 2 their shape. 5 of the 48
+    requests that the flows with calls recorded land on a call.` No line when nothing is carried or recorded.
+    """
+    labels = [label for flows in graph.carried.values() for each_flow in flows.values() for label in each_flow]
+    seen = len({label['call'] for label in labels if label['kind'] == 'seen'})
+    shaped = len({label['call'] for label in labels if label['kind'] == 'shape'})
+    if not (labels or graph.recorded):
+        return []
+    line = f'Data: {counted(seen, "call")} {"shows" if seen == 1 else "show"} what was seen, and {shaped} their shape.'
+    if graph.recorded:
+        line += (f' {graph.landed} of the {counted(graph.recorded, "request")} that the flows with calls recorded '
+                 f'{"lands" if graph.landed == 1 else "land"} on a call.')
+    return [line]
 
 
 def clashes(graph):

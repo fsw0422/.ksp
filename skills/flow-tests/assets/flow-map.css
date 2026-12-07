@@ -288,6 +288,39 @@ body {
 }
 .graph.picked .wires > path:not(.off) { stroke: var(--pick); stroke-width: 2; marker-end: url(#call-head-picked); }
 .graph.picked .part:not(.off) { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
+/* What the chosen screen's calls carry: a number at the middle of each such call, and a list with the same
+   numbers, under the line that says what is lit. The large view has the same list. */
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.mark { position: absolute; transform: translate(-50%, -50%); }
+.mark, .carried li::before {
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--pick);
+  color: var(--card);
+  font: 600 11px/18px var(--data);
+  text-align: center;
+}
+.carried { margin: 0; padding: 0; list-style: none; counter-reset: carried; font: 12px/1.5 var(--data); overflow-wrap: anywhere; }
+.carried li { position: relative; padding-left: 28px; counter-increment: carried; }
+.carried li + li { margin-top: 6px; }
+.carried li::before { content: counter(carried); position: absolute; left: 0; top: 0; }
+.carried .call { font-weight: 600; }
+.carried .kind { margin-left: 4px; color: var(--soft); }
+.carried code, .carried .more { display: block; font: inherit; }
+.carried .more { color: var(--soft); }
+.calls .carried {
+  flex: 0 0 auto;
+  max-height: 9.5em;
+  overflow: auto;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
 
 dialog {
   box-sizing: border-box;

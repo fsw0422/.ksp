@@ -307,7 +307,7 @@ When the last row is decided, group the "fix it later" rows that have one cause 
 
 A scope that only other systems call, such as a public API or a nightly job, has no screens and no pictures. Its walk is a call: a flow test in the e2e repository calls the real product from outside, in the environment that [Choose where to walk](#choose-where-to-walk) gives. Rebuild its specs, which [Backend](backend.md#an-api-that-other-systems-call) describes:
 
-1. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone.
+1. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone. Its helper also keeps each step's requests, as flow-tests' [The requests of a step](../../flow-tests/SKILL.md#the-requests-of-a-step) describes, so the calls show the real data.
 2. **Give each step its spec ID and its description,** once it's clear what the step does, and it doesn't look unintended.
 3. **Compare with the product's own tests** of those routes, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes.
 4. **Draw the map.** It shows each step as a box of text, and the calls under it start at the operation.
@@ -323,9 +323,10 @@ A step's calls are everything that runs to bring its screen up: from the screen,
 1. **Read them from the code,** call by call, at the run's commits. Don't guess one. Where the code doesn't show what is called next, end the chain there, and name it among the parts that nobody read.
 2. **Name each part as the code names it:** a screen, a function or a method, an operation of the contract, or a store or a third party outside the code. Give its file. An operation names a file only where the product keeps a contract of its own.
 3. **Leave out the plumbing:** a framework's own layers, getters, and logging. A part belongs on the calls when it does something for this step.
-4. **Write one calls file for each flow,** into the map folder, in the format that [flow-tests](../../flow-tests/SKILL.md#the-calls-of-a-flow) gives.
-5. **Draw the map again.** Under the screens, it shows every flow's calls as one graph, in lanes: the frontend, the contract, the backend, and what is outside. Picking a flow lights up its part of the graph. So does a click on one screen's name, or on the name of an API's step.
-6. **Check one flow against the running product,** where it has tracing, or logs that show a call: the parts that the trace names should be on that flow's calls.
+4. **Write one calls file for each flow,** into the map folder, in the format that [flow-tests](../../flow-tests/SKILL.md#the-calls-of-a-flow) gives. Name each operation after its method and its path, as the contract writes it, such as `PUT /classes/{id}/title`: a request that the run recorded then lands on the call into it, or for an API's step, on the call out of it.
+5. **Say what the calls carry,** in each step's `data`. Give a call its `shape`, the kind of data that the code passes along it, read at the run's commits, where that tells the reader something, such as `{id: number, title: text}`. Give it a `seen` value where a trace of the walk showed one, such as a call between two backend services in the product's tracing, masked. A request that the run recorded needs no `data` item: it shows by itself, as long as step 4 named its operation in the step's chain, and wins over a shape.
+6. **Draw the map again.** Under the screens, it shows every flow's calls as one graph, in lanes: the frontend, the contract, the backend, and what is outside. Picking a flow lights up its part of the graph. So does a click on one screen's name, or on the name of an API's step.
+7. **Check one flow against the running product,** where it has tracing, or logs that show a call: the parts that the trace names should be on that flow's calls. The map's `Data:` line says how many of the recorded requests land on a call: one that lands on none names an operation that the calls leave out.
 
 A flow's calls file might look like this (made up):
 
@@ -342,13 +343,15 @@ A flow's calls file might look like this (made up):
   },
   "steps": [
     {"step": "AUDIO-001: Player, loading",
-     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]]}
+     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]],
+     "data": [{"from": "Player screen", "to": "loadAudio", "shape": "the Class's id"}]}
   ]
 }
 ```
 
 - **Start each file's path with its repository's short name,** such as `frontend/` or `backend/`, and never with a worktree's folder. A file then has the same path in every worktree, so a changed file can be looked up.
 - **The calls are drawn, and never committed.** The map folder holds them, outside every repository, and a run reads them from the code again.
+- **A `seen` value comes only from where the run may walk,** as [Choose where to walk](#choose-where-to-walk) says, and never holds a secret, such as a token or a person's data from outside the sandbox.
 - **Say where the code differs from [the structure](backend.md#the-structure)** that a new backend gets, in the chat, with the calls that show it: a route that reads a table directly, or a rule that lives in an adapter. Change none of it. Moving code into that structure is a [technical change](technical-changes.md) of its own, and the walks from this run are what show that it kept the product's behavior.
 
 > Example: the user picks "Reopen a Class: the audio fails to load" on the map. Under it, seven parts light up, from the Player's screen to the audio store, and the rest of the graph fades. They click the name of the failed screen, and only the parts that this one step passes through stay lit.

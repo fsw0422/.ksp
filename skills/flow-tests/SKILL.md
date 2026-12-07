@@ -1,6 +1,6 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, the calls behind each flow, lit up for the flow or the screen that is picked, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, the calls behind each flow, lit up for the flow or the screen that is picked, with what each call carried as the run saw it or its shape from the code, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
 ---
 
 # Flow Tests
@@ -118,6 +118,7 @@ In a project built with Spec Workflow, every run of the flow tests takes them, b
 - **`outcome`** is `passed` or `failed`, and `null` while the test runs.
 - **`description`** is the step's rule in plain words, for a step whose name starts with a spec ID. Any other step leaves it out.
 - **`text`** stands in place of `picture`, for a step that has no screen, as [A step with text in place of a picture](#a-step-with-text-in-place-of-a-picture) describes.
+- **`requests`** are the requests that the step sent while it ran, each with its answer, as [The requests of a step](#the-requests-of-a-step) describes. A step that sent none leaves it out.
 - **`screen`** is the size that the inputs' places are in, such as a browser's viewport in CSS pixels, or a phone's own pixels. Frames may be smaller.
 - **`at`** is when the step's picture was taken, in seconds since the epoch. Steps, frames and inputs all use this one clock.
 
@@ -194,10 +195,31 @@ A flow with no screen has nothing to take a picture of, such as a call to a publ
 - **Take the text from what really happened,** such as the answer that the route gave, never from what the test expects. Write the step before its checks, so a failed check still shows what came back.
 - **The flow's folder needs only its `flow.json`.** Name the folder after the test, as with pictures.
 - **A text has no clip and isn't on a sheet.** `flow_sheets.py` leaves a text step out, and says so under the flow's line, such as `1 text step left out of the sheet`. A flow with no picture gets no sheet, and one line: `<title>: its steps show text, not pictures, so there is no sheet to draw`.
-- **A few lines write it,** in the tests' own language: a helper that keeps the steps, and writes the file after each step and when the test ends.
+- **A few lines write it,** in the tests' own language: a helper that keeps the steps, and writes the file after each step and when the test ends. It also keeps each step's [requests](#the-requests-of-a-step): the call it made, and the answer, masked, so the calls show the real data.
 - **Never put a secret into a text,** such as a real key or a token.
 
 > Example: three tests of the route `GET /schools/{id}/classes` each record the call, and then one answer. On the map, the call is one box, and an arrow leaves it for each answer: the school's Classes, an unknown school, and another school's key.
+
+### The requests of a step
+
+A step can keep the requests that it sent to the product while it ran, each with what came back. The calls under the map then show them on their arrows, as [What a call carries](#what-a-call-carries) describes.
+
+```json
+{"name": "CLASS-004: The new title shows", "picture": "03-class-004-the-new-title-shows.png", "at": 1795658404.87,
+ "requests": [{"method": "PUT", "url": "/api/v1/classes/42/title", "status": 200,
+               "sent": "{\"title\":\"Morning yoga\"}", "answer": "{\"id\":42,\"title\":\"Morning yoga\"}"}]}
+```
+
+- **A step's requests are those that ended after the step before it,** in the order they were sent: what ran to bring its screen up.
+- **Each keeps its method, its path, its status, and its bodies as text,** and a request that got no answer keeps why, such as `"failed": "net::ERR_ABORTED"`. No header, no query, and no host: a header holds cookies and tokens, and a query can hold them too.
+- **In the path, each piece that may be secret shows as `****`:** a long token, a piece with a digit after a secret name, such as the code in `/password-reset/<code>`, and a path parameter such as `;jsessionid=…`. A short code after a harmless word, such as `/invites/ab12`, can't be told from an ID: run a flow that walks such a link with its platform's setting that turns the requests off.
+- **Mask every value under a name that sounds secret,** such as `password`, `token`, `apiKey`, `session` or `cookie`, and a short one such as `pin` or `jwt` where it is a word of its own, as in `userPin`, as `****`: at any depth of a JSON body, and in each field of a form. Inside any text, mask a token, such as a JSON web token or `Bearer …`, and the value after a secret name, such as `password:"…"` in a query. Keep every number as it was sent, such as a 19-digit ID, and cut a body at 1,000 characters.
+- **Write no body of a request that started while a secret was typed.** Its method, its path and its status stay.
+- **Keep only the requests to the product's own site,** never those to another site, such as an analytics service.
+- **The map masks each body again,** keeps only those fields, and leaves out a request whose path doesn't start with `/`. So its own files never hold more of a request than its page shows.
+- **Who writes them:** the [web recorder](../web-browser-tests/SKILL.md#record-the-requests), from the browser's own traffic. A test that calls an API itself writes them for its text steps, in the helper that writes the text: the request it sent, and the answer it got. A TypeScript helper keeps each one with `keptRequest` from the web recorder's `flow-requests.ts`, which masks it the way the recorder does, such as `keptRequest({ method: 'GET', url: response.url(), status: response.status(), answer: await response.text() })`. A helper in another language masks by the rules above, before it writes. An Android run records none yet, so its calls show only what the calls file says.
+
+> Example: on a web run, the step "CLASS-004: The new title shows" keeps the `PUT` that saved the title, and leaves out the page's request to an analytics service. The step before it, where a password was typed, keeps `POST /api/v1/sessions` with its status, 201, and without its bodies.
 
 ## Draw the clips and sheets
 
@@ -353,7 +375,9 @@ For each flow, put one file into the map folder, as `calls/<the flow's folder na
   },
   "steps": [
     {"step": "AUDIO-001: Player, loading",
-     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]]},
+     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]],
+     "data": [{"from": "Player screen", "to": "loadAudio", "shape": "the Class's id"},
+              {"from": "FileAudioStore.read", "to": "Audio store", "shape": "the file's path, classes/<id>/audio.m4a"}]},
     {"step": "AUDIO-003: Player, failed", "calls": [["Player screen", "loadAudio"]]}
   ]
 }
@@ -363,13 +387,16 @@ For each flow, put one file into the map folder, as `calls/<the flow's folder na
 - **A chain** `[A, B, C]` means that A calls B, and B calls C. A step's `calls` are the chains that run to bring its screen up.
 - **An entry belongs to the flow's step of the same name.** Where a flow has a name twice, the second entry of that name belongs to the second step.
 - **Two parts are one part when their lane and their name agree,** also across flows. So flows that pass through the same code share its box.
+- **`data`, where a step has it, says what its calls carry,** each `from` a caller `to` its callee, with either `seen`, a real value that a trace of the call saw, or `shape`, the kind of data, read from the code, such as `{id: number, title: text}`. A `seen` value is masked, as a request's body is.
+- **An operation's part is named after its method and its path,** such as `GET /classes/{id}/audio`, so a recorded request can land on the call into it.
 
 What the map does with them:
 
 - **It draws every flow's calls as one graph, under the screens,** in the lower 40% of the page. The lanes run from left to right, in the order they first appear. Inside a lane, a part stands one column to the right of the part that calls it. A part's box shows its name, and its file when the pointer rests on it. The `Calls` button in the bar hides the graph, and shows it again.
 - **Picking a flow in the list lights up its part of the graph.** Everything else fades, as on the screens above, and the graph scrolls until the lit parts show.
 - **A click on a screen's name chooses that one screen,** and only that step's calls stay lit. A second click lets it go. The keyboard reaches a name too, and Enter or Space chooses it. The picture still opens the large view. Only a screen that has calls can be chosen, and while a flow is picked, only a screen on its path.
-- **The large view lists the step's calls,** one chain on a line, such as `Player screen → loadAudio → GET /classes/{id}/audio`.
+- **A chosen screen numbers each of its calls that carries something,** at the middle of the call's line, and lists what each one carries under the line that says what is lit: the call, `seen` or `shape, from the code`, and its values. [What a call carries](#what-a-call-carries) says where they come from.
+- **The large view lists the step's calls,** one chain on a line, such as `Player screen → loadAudio → GET /classes/{id}/audio`, and under them the same numbered list of what they carry.
 - **A line over the graph says what is lit:** "All flows", a flow's title, or a screen with its flow, such as "AUDIO-001: Player, loading, as Sign up walks it". When what is picked has no calls, it adds "No calls are known for it."
 - **The page holds the calls itself.** Publishing it needs no file from `calls/`.
 - **A map without calls has no graph,** and no button.
@@ -378,22 +405,38 @@ It reports what's wrong with a calls file, after its other lines, and draws the 
 
 ```text
 Calls: 5 of 14 flows have calls, on 42 parts in 4 lanes.
+Data: 6 calls show what was seen, and 9 their shape. 7 of the 31 requests that the flows with calls recorded land on a call.
 calls/old-name.json names no flow on the map.
 calls/help.json can't be read: its part "Help screen" must name its lane, such as {"in": "backend"}.
 calls/sign-up.json: "Home, signed in" is no step of Sign up.
 calls/sign-up.json: "loadAudio" is called, but isn't among its parts.
+calls/sign-up.json: "Home, signed in" says what "loadUser" sends to "GET /me", but none of its chains has that call.
 Two files for backend AudioService.load: backend/a.ts (Sign up) and backend/b.ts (Sign in).
 ```
 
 - **A calls file that names no flow** is left over from a test that was renamed or removed. Rename it, or delete it.
 - **A file that can't be read is left out whole,** such as one that isn't JSON, or whose part names no lane. The line says why.
 - **A part that is called but not listed** is still drawn, in a lane named `?`.
+- **A `data` item that names no call of its step** costs only that item.
 - **A step that the flow doesn't walk** costs only that entry. The rest of the file is drawn.
 - **The calls aren't test-run artifacts.** No test run writes them, and no test run deletes them: they stay in the map folder until someone reads the code again.
 
 > Example: 14 flows pass through 42 parts. With "Reopen a Class: the audio fails to load" picked, seven parts stay lit, from the Player's screen to the audio store. A click on the name of its failed screen leaves two.
 
 **Why one graph for all flows:** most of the code serves many flows. One graph shows that shared code once, and lighting up one flow shows what is its own.
+
+#### What a call carries
+
+For each step that passes through a call, the call shows one of two things:
+
+- **Seen:** what really went through it. A step's [recorded request](#the-requests-of-a-step) lands on the call into the operation that it matches: the part named after its method and its path, where `{id}` stands for any one piece of the path, and the request's path may start with more, such as `/api/v1`. A slash at the end doesn't count. Where no call of its step goes into that operation, such as for an API's step, whose calls start at the operation, it lands on the call out of it. When it matches more than one operation of its step, it lands only on the one that names the most of its path: `/api/teachers/3/classes/42` lands on `GET /teachers/{id}/classes/{id}`, not on `GET /classes/{id}`, and `/classes/mine` on `GET /classes/mine`, not on `GET /classes/{id}`. A `seen` value in the calls file lands on the call that it names, such as what a trace showed between two backend services.
+- **Shape:** what the code says the call carries, from the calls file's `shape`, where nothing was seen.
+
+Where one call has both, what was seen wins, and the shape doesn't show. Each value shows once, and a call shows at most three, with a count of the rest. With no flow picked, those are every flow's values on the chosen screen, put together, so a value that two flows share counts once. A request that lands on no call is only counted in the report: to draw it, name its operation as a part, in the step's chain.
+
+> Example: in the flow "Rename a Class", the step "CLASS-004: The new title shows" sent `PUT /api/v1/classes/42/title`, and its calls file has the chain `Title form → saveTitle → PUT /classes/{id}/title → ClassService.rename`. With that screen chosen, the call from the form gets 1, with its shape, "the new title, a text". The call from `saveTitle` gets 2, with `PUT /api/v1/classes/42/title {"title":"Morning yoga"} → 200 {"id":42,"title":"Morning yoga"}`. The call into the service has no data, so it gets no number.
+
+**Why on the calls, and not between the screens:** a screen shows what the user sees. What moves underneath, and where, is the calls' story. Real values where the run saw them, and shapes elsewhere, show both what the code means and what it really did.
 
 ### The pages of a map
 
@@ -455,6 +498,7 @@ flowchart TD
 - **Each step's name** says what its picture shows, starts with the rule's spec ID where it shows one, and holds no secret.
 - **Each step that names a spec ID** has its description, in plain words, and no ID has two.
 - **Each step with no screen** has its text, taken from what really happened, with no secret in it.
+- **Each step's requests** hold no header and no query, and each secret value in their bodies, and in a `seen` value, shows as `****`.
 - **Each calls file** names a flow on the map, and the map's report has no line about it.
 - **Each page** of the map folder is drawn, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
