@@ -12,7 +12,7 @@ $spec-workflow --from-code the Review feature           in Codex
 | --- | --- |
 | The stories: flow tests whose steps have spec IDs and descriptions, on the flow map | By walking the real product, one story at a time, with flow tests that the run writes from scratch in the e2e repository, in the best environment it can safely be walked in |
 | An API's specs: steps of text, with spec IDs and descriptions | By calling its routes on the real product, one path at a time |
-| The contract | From the routes and the message shapes |
+| The contract | Not in a run. The walks run the real frontend against the real backend. The first change to a story writes its part, with its fake |
 | The reasons, in commit messages | It can't. It reads what the history says, and says where the history is silent |
 | The mock | Not in a run. The first change to a story gives it its fake, as [The e2e repository](project-setup.md#the-e2e-repository) says |
 | No page about how the code is built | It draws the calls of each flow, under the map, and the architecture and the deployment, each in a tab of the map, all from the code |
@@ -56,10 +56,8 @@ flowchart TD
 
 - **Flow tests, in the [e2e repository](project-setup.md#the-e2e-repository),** for the named scope.
 - **The README of the e2e repository:** each environment, and production's sandbox.
-- **The contract, in the backend repository,** written from the routes and the message shapes.
-- **A test ID on a view** that a flow test can't find any other way.
 - **The branch's map folder, outside every repository:** its flow map, each flow's calls, and the architecture and deployment pages. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its calls never reach another branch's map before it lands.
-- **No test that the product already has.** Its tests stay as they are: no spec ID in a title, no new step, and no recorder.
+- **Nothing in the product's own repositories.** Its tests stay as they are: no spec ID in a title, no new step, and no recorder. Its code gets no test ID, and its backend gets no contract.
 - **No page in a repository** about a decision, or about how the code is built.
 - **No behavior.** What the product does stays as it is, including what looks like a bug.
 - **Nothing outside the scope.** A second scope needs its own request.
@@ -72,7 +70,7 @@ A story that the user accepted before stays as it is. Where the product differs 
 
 A product that was built another way has no mock: nothing stands where its backend is. So the run's flow tests walk the product itself, as it runs today, with its real backend behind it.
 
-- **The flow tests live in the [e2e repository](project-setup.md#the-e2e-repository),** always, set up with the user's OK. That holds for a product that has a test suite of its own too. A run writes no test, no helper, and no spec ID into a repository that it only came to read.
+- **The flow tests live in the [e2e repository](project-setup.md#the-e2e-repository),** always, set up with the user's OK. That holds for a product that has a test suite of its own too. Without that OK, the run writes no flow test anywhere, and only reads the code. A run writes nothing into a repository that it only came to read.
 - **Write them from scratch, and trust nothing that the product's own tests say.** Read the code, walk the product, and write what the walk shows. A flow test that is written beside an existing test, in its style, tends to agree with it.
 - **Use the product's own tools to walk, where they work from the e2e repository:** its test framework, its ways to make test data and to sign in, and its helpers that find or drive a screen. A tool only gets the walk to a screen: what the product does there shows in the walk's pictures, whatever the tool. A helper that checks something is a test: write that check yourself, from what the walk shows.
 - **Learn a tool from its own documents and code.** Where that needs an example, read a test of another feature, never one of this scope.
@@ -80,11 +78,12 @@ A product that was built another way has no mock: nothing stands where its backe
 - **Read the product's own tests of the scope last,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. They then show what the run missed, and the run shows where they are out of date.
 - **The e2e repository also starts the services,** when a walk runs on this machine and the product has no start script of its own.
 - **A web app is walked in a test browser, and a mobile app on an emulator,** as [Frontend](frontend.md#walk-every-path) describes.
+- **Find a view by what a user sees, or by a test ID that it already has.** Where it has neither, find it by its place on the screen, and name it to the user: a new test ID is a change to the product, for its owners to make.
 - **Load the platform's skill before you write or run a flow test that walks a screen:** [web-browser-tests](../../web-browser-tests/SKILL.md) for a web app, or [android-device-tests](../../android-device-tests/SKILL.md) for an Android app, each with [flow-tests](../../flow-tests/SKILL.md). It holds what this page doesn't repeat: keep the app's animations on, take each step's picture once the screen stands still, and record beside the test, so the map shows a clip of each step where something happens. This holds when the flow tests run on the product's own framework too: take the runner and the test data from the framework, and take the pictures and record the way the skill says. For a platform with no skill of its own, load flow-tests alone.
 - **Never write a fake backend to find out what the product does.** A fake answers only what its author knew, so a walk on it shows only the scenarios that the code's reader already found. The real backend also shows the ones nobody expected.
 - **When the product can't be walked anywhere safely, only read it.** Say so. Its rules are then read, not proven, and the run has no map.
 
-A story gets its fake with the first change to it, or earlier when the user asks: one story at a time. Its flow tests then move from the e2e repository to the frontend, with their spec IDs and descriptions, and walk the mock from then on.
+A story gets its fake with the first change to it, or earlier when the user asks: one story at a time. Its flow tests then move from the e2e repository to the frontend, with their spec IDs and descriptions, and walk the mock from then on. That change also writes the story's part of the contract, in the backend repository.
 
 > Example: a web app had a suite of browser tests in `e2e-tests/`, with one test of the feature already. The run wrote its 12 flow tests in the e2e repository, from the code and the walks, and used the suite's framework only to make a test account. Then it read that one test for the first time: a flow already showed what it checks, and the other 11 showed things that the suite doesn't check.
 
@@ -196,11 +195,10 @@ The table might look like this (made up):
 6. **Write its rules.** Give each step its spec ID and its [description](writing-specs.md#write-the-description-for-the-user): from the picture for what the screen shows, and from the code for what stands behind it. A rule that no screen shows gets a step of text, where a call from outside can show it, such as a call to the product's API. Otherwise list it as read.
 7. **Read the code once more, from the rules' side.** Check each description against the code that its evidence names, and correct a description that says more than the product does.
 8. **Compare with the product's own tests,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. Each thing that they check in this story ends as covered by a step, or as a row of the table.
-9. **Write the contract** from the story's routes and message shapes, in the backend repository.
-10. **Write the calls** of the story's flows, and draw the map again, as [Draw the calls](#draw-the-calls) describes. After the first story, and after the last, also [draw the architecture](#draw-the-architecture).
-11. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
-12. **Finish and ask.** Apply the decisions, run the flow tests again, and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
-13. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
+9. **Write the calls** of the story's flows, and draw the map again, as [Draw the calls](#draw-the-calls) describes. After the first story, and after the last, also [draw the architecture](#draw-the-architecture).
+10. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
+11. **Finish and ask.** Apply the decisions, run the flow tests again, and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
+12. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
 
 A map of the scope might look like this (made up):
 
@@ -308,13 +306,12 @@ When the last row is decided, group the "fix it later" rows that have one cause 
 
 ## A scope with no screens
 
-A scope that only other systems call, such as a public API or a nightly job, has no screens and no pictures. Its walk is a call: a flow test in the e2e repository calls the real product from outside, in the environment that [Choose where to walk](#choose-where-to-walk) gives. Rebuild what [Backend](backend.md#an-api-that-other-systems-call) asks for:
+A scope that only other systems call, such as a public API or a nightly job, has no screens and no pictures. Its walk is a call: a flow test in the e2e repository calls the real product from outside, in the environment that [Choose where to walk](#choose-where-to-walk) gives. Rebuild its specs, which [Backend](backend.md#an-api-that-other-systems-call) describes:
 
-1. **Write its contract** from its routes and message shapes.
-2. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone.
-3. **Give each step its spec ID and its description,** once it's clear what the step does, and it doesn't look unintended.
-4. **Compare with the product's own tests** of those routes, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes.
-5. **Draw the map.** It shows each step as a box of text, and the calls under it start at the operation.
+1. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone.
+2. **Give each step its spec ID and its description,** once it's clear what the step does, and it doesn't look unintended.
+3. **Compare with the product's own tests** of those routes, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes.
+4. **Draw the map.** It shows each step as a box of text, and the calls under it start at the operation.
 
 A rule that no answer shows is read. So is what no call from outside can bring up, such as a nightly job that no environment lets a test start. The findings and the questions go into the same table.
 
@@ -325,7 +322,7 @@ A run also shows how the code serves each flow: its calls.
 A step's calls are everything that runs to bring its screen up: from the screen, through the frontend, over the contract, into the backend, and out to a store or a third party. For an API's step, they start at the operation.
 
 1. **Read them from the code,** call by call, at the run's commits. Don't guess one. Where the code doesn't show what is called next, end the chain there, and name it among the parts that nobody read.
-2. **Name each part as the code names it:** a screen, a function or a method, an operation of the contract, or a store or a third party outside the code. Give its file.
+2. **Name each part as the code names it:** a screen, a function or a method, an operation of the contract, or a store or a third party outside the code. Give its file. An operation names a file only where the product keeps a contract of its own.
 3. **Leave out the plumbing:** a framework's own layers, getters, and logging. A part belongs on the calls when it does something for this step.
 4. **Write one calls file for each flow,** into the map folder, in the format that [flow-tests](../../flow-tests/SKILL.md#the-calls-of-a-flow) gives.
 5. **Draw the map again.** Under the screens, it shows every flow's calls as one graph, in lanes: the frontend, the contract, the backend, and what is outside. Picking a flow lights up its part of the graph. So does a click on one screen's name, or on the name of an API's step.

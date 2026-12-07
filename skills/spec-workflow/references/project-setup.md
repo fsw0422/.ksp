@@ -83,8 +83,8 @@ flowchart TD
 - **A try by hand is the user's own:** a web app at a local address, in their own browser, and a mobile app on their own device, connected by cable or over the network. No script and no agent taps through it.
 - **A walk is a flow test's:** in a test browser or on an emulator, never on a person's phone. It runs where [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox, in a test environment, or on this machine.
 - **Its flow tests walk only the real product,** and only for a story that has no mock yet. A story that is decided on a mock has its flow tests in the frontend repository, and no change waits for a walk of the real product.
-- **The first change to a story without a mock gives it one.** It starts by writing the fake for that story, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
-- **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API are none: they call the running product from outside, so they live here.
+- **The first change to a story without a mock gives it one.** It starts by writing the story's part of the contract and its fake, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
+- **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API aren't backend tests: they call the running product from outside, so they live here.
 - **Its own scripts have tests,** and those replace every real start with a stub, so testing them starts nothing.
 - **It stops only what it started.**
 - **Its secrets stay in its untracked `.env`,** and its README names each key without its value. An account for trying or walking is made for that purpose, and is never the user's own.

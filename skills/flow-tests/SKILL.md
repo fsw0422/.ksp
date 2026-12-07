@@ -177,7 +177,7 @@ These are the rules for a platform's recorder:
 
 ### A step with text in place of a picture
 
-A flow with no screen has nothing to take a picture of, such as a call to a public API. Its steps carry text instead: what the caller sends, and what comes back. Its tests live where the API is, in the backend repository, as Spec Workflow's [Backend](../spec-workflow/references/backend.md#an-api-that-other-systems-call) page describes.
+A flow with no screen has nothing to take a picture of, such as a call to a public API. Its steps carry text instead: what the caller sends, and what comes back. Its tests live where the API is, in the backend repository, as Spec Workflow's [Backend](../spec-workflow/references/backend.md#an-api-that-other-systems-call) page describes. A `--from-code` run's tests live in the e2e repository instead, and call the running product from outside, as [A scope with no screens](../spec-workflow/references/spec-from-code.md#a-scope-with-no-screens) describes.
 
 ```json
 {
