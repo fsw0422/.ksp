@@ -102,7 +102,12 @@ a box of text. Under the screens, it draws the calls that the code makes for
 each flow, and lights up those of the flow or the screen that is picked. It
 needs only Python 3. `map_pages.py` draws each Markdown page of the map folder
 into a tab beside the flows, with its Mermaid diagrams as pictures. It runs with
-`uv run --no-project --with markdown-it-py`.
+`uv run --no-project --with markdown-it-py`. Each branch has its own map, built
+on its parent's, and the page compares two maps of a family, "from" → "to": it
+lists the flows and pages added, edited or removed, shows their steps and
+diagrams before and after, and has a table of which branch walked which flow.
+Each landing keeps the parent's map as a snapshot to compare with, and draws
+the other branches' maps again.
 
 ### Architecture map
 

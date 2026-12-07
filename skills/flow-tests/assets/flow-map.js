@@ -114,7 +114,8 @@
     if (image) closer.querySelector('img').src = image.src;
     closer.querySelector('.text').textContent = text ? text.textContent : '';
     list(closer.querySelector('ul:not(.chains)'), screen.dataset.flows.trim().split(' ').map(function (number) {
-      return flow.options[Number(number) + 1].text;
+      var option = flow.options[Number(number) + 1];
+      return option.dataset.plain || option.text;  // without the sign a comparison puts in front
     }));
     closer.showModal();
   }

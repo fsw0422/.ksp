@@ -14,9 +14,14 @@ folder, say which parts of the code each step passes through, and the page draws
 `pages/<name>.md`, each get a tab beside the flows, once map_pages.py has drawn them.
 
 A change's map builds on its parent's map, with --parent: it shows the flows that the change walked, and the
-parent's walk of every other flow. --land puts a merged change's flows into its parent's map.
+parent's walk of every other flow. --land puts a merged change's flows into its parent's map, keeps a snapshot of
+the parent's map as it is then, and draws every other change's map on it again.
+
+The page compares two maps, or a map with one of its snapshots, with the files that each map keeps.
 """
 import argparse
+import contextlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -25,15 +30,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 
 from calls import Graph, read_calls  # noqa: E402
 from calls_page import OnPage  # noqa: E402
+from compare_data import embedded  # noqa: E402
 from descriptions import notes  # noqa: E402
 import family  # noqa: E402
 from landing import land, page_clash_line  # noqa: E402
-from map_folder import load, save, take_in  # noqa: E402
+import map_digests  # noqa: E402
+from map_folder import load, one_at_a_time, save, take_in  # noqa: E402
+import map_kin  # noqa: E402
 from map_page import counted, draw, layout_for  # noqa: E402
 from page_family import page_clashes  # noqa: E402
 from page_tabs import Tabs  # noqa: E402
 from run_pictures import read_run  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
+import snapshots  # noqa: E402
 from stale import read_changed, stale, without_calls  # noqa: E402
 from walked_code import walked_on  # noqa: E402
 
@@ -86,21 +95,54 @@ def build_on(folder, saved, change):
     if change.parent:
         family.set_parent(folder, saved, change.parent)
     family.refresh(folder, saved)
+    map_kin.forget_gone(folder, saved)
+    if parent := family.parent_of(folder, saved):
+        map_digests.write_missing(parent)
+        map_kin.adopt(parent, folder)
     if change.changed:
         saved['changed'] = read_changed(change.changed)
 
 
 def land_in_parent(folder, checkouts):
-    """Land a merged change's map in its parent's map, and draw the parent's page again."""
+    """Land a merged change's map in its parent's map, draw the parent's page again, keep a snapshot of it, and
+    draw every other change's map on it again, so each shows what landed."""
+    up_to_date(family.parent_of(folder, load(folder)))
     parent, up, changed = land(folder, checkouts)
     print(f'Landed in {parent}.')
     draw_map(parent, up, changed)
+    kept, new = snapshots.after(parent, folder, checkouts)
+    print(f"Kept the parent's map as it is now, in {kept}" if new
+          else f"The parent's map is the same as when it was last kept, in {kept}")
+    draw_family(parent, folder)
+
+
+def draw_family(folder, landed):
+    """Draw each map that builds on this one again, and the maps that build on those, except the one that landed."""
+    for child in map_kin.children(folder, load(folder)):
+        if child == landed:
+            continue
+        print(f'\nDrawn again, since the map it builds on changed: {child}')
+        try:
+            draw_again(child, None)
+        except SystemExit as stop:
+            print(stop.code)
+        except Exception as error:  # the landing is done: one map that can't be drawn mustn't stop the others
+            print(f"Couldn't draw it again ({type(error).__name__}: {error}). "
+                  f'Draw it by hand: flow_map.py {child}')
+        draw_family(child, landed)
+
+
+def up_to_date(parent):
+    """A map drawn by older scripts has no digests.json: draw it once, quietly, so its first snapshot compares."""
+    if parent and (parent / 'flows.json').is_file() and not (parent / 'digests.json').is_file():
+        with contextlib.redirect_stdout(io.StringIO()):
+            draw_again(parent, None)
 
 
 def draw_map(folder, saved, changed, code_notes=()):
     """Write the page and the list of its pictures, and report."""
     clashing, touched = family.clashes(folder, saved), stale(folder, saved)
-    marked = {name: {**flow, 'stale': True} if name in clashing + touched else flow
+    marked = {name: {**flow, 'name': name, **({'stale': True} if name in clashing + touched else {})}
               for name, flow in saved['flows'].items()}
     by_title = sorted(marked.items(), key=lambda named: (named[1]['title'].lower(), named[0]))
     names, flows = [name for name, _ in by_title], [flow for _, flow in by_title]
@@ -108,8 +150,9 @@ def draw_map(folder, saved, changed, code_notes=()):
     screens = list(each(starts))
     calls, calls_notes = calls_for(folder, names, flows, starts)
     tabs = Tabs(folder)
+    map_digests.write(folder, saved)
     page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), calls,
-                tabs)
+                tabs, embedded(folder, saved))
     (folder / 'index.html').write_text(page, encoding='utf-8')
     shown = sorted({picture for screen in screens for picture in screen.own.values()} | set(tabs.pictures))
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
@@ -196,18 +239,20 @@ def main():
                              "parent's checkouts")
     args = parser.parse_intermixed_args()
     folder = resolved(args.map)
-    if args.land:
-        if args.pictures or args.all or args.parent or args.changed or args.title:
-            parser.error('--land takes only the map folder and --code.')
-        if not args.code:
-            parser.error("--land needs --code for each checkout of the parent's code, as merged.")
-        land_in_parent(folder, args.code)
-    elif args.pictures:
-        update(resolved(args.pictures), folder, args.title, args.all, args)
-    elif args.all or args.code:
-        parser.error(f'{"--all" if args.all else "--code"} needs a run: give the pictures folder before the map folder.')
-    else:
-        draw_again(folder, args.title, args)
+    with one_at_a_time(folder):
+        if args.land:
+            if args.pictures or args.all or args.parent or args.changed or args.title:
+                parser.error('--land takes only the map folder and --code.')
+            if not args.code:
+                parser.error("--land needs --code for each checkout of the parent's code, as merged.")
+            land_in_parent(folder, args.code)
+        elif args.pictures:
+            update(resolved(args.pictures), folder, args.title, args.all, args)
+        elif args.all or args.code:
+            parser.error(f'{"--all" if args.all else "--code"} needs a run: '
+                         'give the pictures folder before the map folder.')
+        else:
+            draw_again(folder, args.title, args)
 
 
 def resolved(path):

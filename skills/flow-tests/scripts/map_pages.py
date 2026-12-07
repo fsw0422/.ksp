@@ -17,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
+from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
+from map_folder import one_at_a_time  # noqa: E402
 from map_page import counted, picture_size  # noqa: E402
 from page_files import FLOWS, FOLDER, NAME, digest, drawn, sources  # noqa: E402
 
@@ -50,6 +52,7 @@ class Page:
     def __init__(self, folder, name, draw_diagram):
         self.into, self.address, self.draw_diagram = drawn(folder, name), f'{FOLDER}/{name}', draw_diagram
         self.pictures, self.notes, self.diagrams = [], [], 0
+        self.sources = {}  # each drawn diagram's Mermaid text, by its picture's name
 
     def diagram(self, source):
         """The picture of a diagram, named after its text, so a diagram that didn't change isn't drawn again."""
@@ -66,6 +69,7 @@ class Page:
             self.notes.append(f"{self.address}.md: diagram {self.diagrams} can't be drawn: {first_line(error)}")
             return NOT_DRAWN.format(source=html.escape(source), why=html.escape(first_line(error)))
         self.pictures.append(f'{self.address}/{picture.name}')
+        self.sources[picture.name] = source
         return DIAGRAM.format(src=f'{self.address}/{picture.name}', number=self.diagrams,
                               width=width // SCALE, height=height // SCALE)
 
@@ -99,8 +103,11 @@ def title_of(tokens, name):
     return name
 
 
-def draw_page(folder, name, source, draw_diagram=mermaid):
-    """Draw one page into its folder, and return its title, how many diagrams it has, and its notes."""
+def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
+    """Draw one page into its folder, and return its title, how many diagrams it has, and its notes.
+
+    With `read_parts`, the boxes and arrows of its diagrams are kept too, for the map's comparison.
+    """
     page = Page(folder, name, draw_diagram)
     page.into.mkdir(parents=True, exist_ok=True)
     markdown = reader(page)
@@ -110,7 +117,10 @@ def draw_page(folder, name, source, draw_diagram=mermaid):
     tokens = markdown.parse(text)
     text = markdown.renderer.render(tokens, markdown.options, {})
     title = title_of(tokens, name)
-    kept = {picture.rsplit('/', 1)[1] for picture in page.pictures} | {'page.html', 'page.json'}
+    if read_parts and (reason := keep_parts(page.into, page.sources, read_parts)):
+        page.notes.append(f"{page.address}.md: the boxes and arrows of its diagrams can't be read: {reason}. "
+                          'A comparison of two maps shows their pictures only.')
+    kept = {picture.rsplit('/', 1)[1] for picture in page.pictures} | {'page.html', 'page.json', PARTS}
     for file in page.into.iterdir():
         if file.name not in kept:
             file.unlink()
@@ -120,7 +130,7 @@ def draw_page(folder, name, source, draw_diagram=mermaid):
     return title, page.diagrams, page.notes
 
 
-def draw_pages(folder, draw_diagram=mermaid):
+def draw_pages(folder, draw_diagram=mermaid, read_parts=None):
     """Draw every page, take away what was drawn of a page that is gone, and return the lines for the report."""
     pages = {name: source for name, source in sources(folder).items() if NAME.fullmatch(name) and name != FLOWS}
     for old in (folder / FOLDER).iterdir() if (folder / FOLDER).is_dir() else []:
@@ -128,7 +138,7 @@ def draw_pages(folder, draw_diagram=mermaid):
             shutil.rmtree(old)
     titles, diagrams, notes = [], 0, []
     for name, source in pages.items():
-        title, count, page_notes = draw_page(folder, name, source, draw_diagram)
+        title, count, page_notes = draw_page(folder, name, source, draw_diagram, read_parts)
         titles.append(title)
         diagrams += count
         notes += page_notes
@@ -148,13 +158,14 @@ def main():
     except ImportError:
         sys.exit('The pages are Markdown, which needs markdown-it-py. Run this script as:\n'
                  f'  uv run --no-project --with markdown-it-py python -I {Path(__file__).resolve()} {folder}')
-    for line in draw_pages(folder):
-        print(line)
-    if (folder / 'flows.json').is_file():
-        from flow_map import draw_again
-        draw_again(folder, None)
-    else:
-        print(f'{folder} has no map yet. Its next map shows the pages.')
+    with one_at_a_time(folder):
+        for line in draw_pages(folder, read_parts=read_with_mermaid):
+            print(line)
+        if (folder / 'flows.json').is_file():
+            from flow_map import draw_again
+            draw_again(folder, None)
+        else:
+            print(f'{folder} has no map yet. Its next map shows the pages.')
 
 
 if __name__ == '__main__':

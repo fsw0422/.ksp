@@ -262,7 +262,7 @@ What a clip shows:
 
 **To read a clip back frame by frame,** repeat each frame for as long as it lasts. When Pillow saves a GIF, it merges identical frames in a row into one longer frame: a clip of 10 frames came back as 3, lasting 300, 200 and 500 ms.
 
-The tests run on made-up frames: `uv run --no-project --with pillow python -m unittest discover -s <this skill's folder>/tests`. Without Pillow, the tests of the drawing are skipped, and the rest still run.
+The tests run on made-up frames: `uv run --no-project --with pillow python -m unittest discover -s <this skill's folder>/tests`. Without Pillow, the tests of the drawing are skipped, and the rest still run. Without Node, so are the tests of how the page compares two maps, which run its scripts.
 
 ## One map of all flows
 
@@ -323,7 +323,7 @@ When branches are worked on side by side, each in its own worktree, one shared m
 1. **Start it when the branch's worktree is made,** from the parent's map: `flow_map.py <map folder> --parent <the parent's map folder>`. It shows every flow of the parent's map. The map keeps its parent, so `--parent` is given once.
 2. **Draw each run into it,** with `--code` for each checkout that the run walked, such as `--code <workspace>/shop-frontend-001-initial-pause-limit`. The flows that the run walked are now the change's own. Every other flow shows the parent's walk, and each draw takes in what the parent's map got since.
 3. **Before the review, walk every flow** with `--all` and `--code`, on the commits under review.
-4. **After the squash, land it** in the parent's map: `flow_map.py <map folder> --land --code <the parent's checkout>`, once more `--code` for each other checkout. It puts the change's flows into the parent's map, takes out the flows it removed, and draws the parent's page again.
+4. **After the squash, land it** in the parent's map: `flow_map.py <map folder> --land --code <the parent's checkout>`, once more `--code` for each other checkout. It puts the change's flows into the parent's map, takes out the flows it removed, and draws the parent's page again. It also keeps the parent's map as it was, as [a snapshot](#compare-two-maps), and draws every other change's map on that parent again, so each shows the parent as it is now.
 5. **Move the map folder to the Trash when the branch is removed.** A change that's dropped leaves nothing behind in its parent's map.
 
 A change's map ends its report with what it shows of the change, and what to walk again. For example (made up):
@@ -465,10 +465,49 @@ Pages: Architecture, Deployment.
 - **Each diagram becomes a picture,** drawn by the [mermaid-image](../mermaid-image/SKILL.md) skill's script, so the map's page still loads nothing from the network. A diagram that didn't change isn't drawn again. One that can't be drawn shows its text, and the report says why.
 - **`flow_map.py` shows what is drawn.** It draws no page itself, so it still needs only Python 3. When a page changed since it was drawn, or isn't drawn yet, its report says so: run `map_pages.py` again.
 - **`pictures.json` lists the pages' pictures too,** so a published map has its diagrams.
+- **It reads the boxes and arrows of each diagram** into `pages/<name>/parts.json`, with the architecture-map skill's `mermaid_parts.py`, so [a comparison](#compare-two-maps) can list the boxes and arrows that a change added or removed. When they can't be read, the report says why, and a comparison shows the two pictures only.
 - **A change's map shows its parent's pages,** until the change writes a page of its own. A page that the change wrote, or changed, lands in the parent's map with the change. A page that the change removes stays removed, and leaves the parent's map when the change lands. When the parent's page changed after the change wrote or removed its own, such as after a sibling landed, each draw says so, and the landing stops until the change writes the page again on the synced branch.
 - **The pages aren't test-run artifacts,** as the calls aren't. No test run writes or deletes them.
 
 **Why tabs on the map:** the stories, the calls behind them, and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
+
+### Compare two maps
+
+A map of a family, such as a parent's map and its changes' maps, has a **Compare** bar: "from" → "to". It shows what changed between two maps, such as between the parent's map and a change's map, or between the parent's map now and as it was before a change landed. The bar shows only where there is another map to compare with.
+
+```text
+Compare  [001-initial · head ▾] → [001-initial-verify-reminder · head ▾]  [ ] Only what changed  [Branches]
+```
+
+- **The page is always "to".** Picking another "to" opens that map's page, with the same "from". The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
+- **A list beside the screens sorts each flow:** added, edited, removed, walked again, and the same. A button opens its steps, "before" beside "after", with the words that changed marked. A removed flow shows in the list only, with its old steps one click away.
+- **The screens show it too:** a flow that the change added or edited is marked on the map, and "Only what changed" fades the rest.
+- **A tab of a page that changed** gets a count, and the list names each page added, changed or removed. The page shows the words that changed, and each changed diagram as two pictures, "before" beside "after", with the boxes and arrows added or removed.
+- **Branches** opens a table of which branch walked which flow, and wrote which page. A flow that two branches walked is on top: the second to land walks it again on the first one's code.
+- **The page finds the family by itself,** through the maps' own files on the same server: each map's `flows.json` names its parent, and the parent's names its `children`. So serve the folder of all maps, as [Open the map for the user](#open-the-map-for-the-user) says.
+
+What makes a flow edited, and not only walked again:
+
+```mermaid
+flowchart TD
+    Flow[A flow on both maps] --> Words{Did its title, steps, descriptions, texts, calls or outcome change?}
+    Words -->|Yes| Edited[Edited]
+    Words -->|No| Pictures{Did its pictures change?}
+    Pictures -->|Yes| Again[Walked again: shows how much a picture differs at most, in a dashed box]
+    Pictures -->|No| Same[The same]
+```
+
+**Why the pictures alone don't make a flow edited:** two walks of a screen that didn't change can differ by more than 10% of their pixels, such as through a clock, a cursor, or an animation caught at another moment. The words say what the flow does, and the pictures show it.
+
+**What a call carried isn't compared:** neither a step's [requests](#the-requests-of-a-step), which differ from run to run, such as by an ID or a time, nor the `data` of a calls file. A flow where only those changed is the same, or walked again when its pictures changed too. Only a published page, which holds no calls files, can't tell what changed in one, and calls such a flow edited, with "calls" as the reason.
+
+What keeps a comparison true:
+
+- **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The newest 5 stay. A snapshot shares its pictures with the map as hard links, so it takes little room. The "from" selector lists each snapshot under its map.
+- **After a landing, every other change's map on that parent is drawn again,** and its own children too, so each takes in what the parent got. Until a change's map is drawn again, the page still compares it with its parent's map as it is now, and says that the map was drawn before its parent last changed. A map that can't be drawn again doesn't stop the others: the report says why, with its command, such as `Couldn't draw it again (FileNotFoundError: …). Draw it by hand: flow_map.py <map folder>`. Tell the user, and run the command once the cause is fixed, unless that map's folder was on its way to the Trash.
+- **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.
+- **`digests.json`** in each map holds a fingerprint of each picture, calls file, flow and drawn page, so the page compares two maps without loading every picture.
+- **A published change's map** holds its parent's flows and pages, without the parent's pictures. Served alone, it still compares itself with its parent: it marks what changed and the words, and shows only its own pictures.
 
 ### Open the map for the user
 

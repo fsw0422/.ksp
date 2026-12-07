@@ -10,14 +10,16 @@ from test_calls import LANE, CallsTest, calls, lanes_on, parts_on
 from test_flow_map import SCRIPT, draw, walk
 
 ASSETS = SCRIPT.parent.parent / 'assets'
+STYLES = 'flow-map.css', 'map-compare.css'
+SCRIPTS = tuple(sorted(path.name for path in ASSETS.glob('*.js')))
 KEPT_PAGE = Path(__file__).resolve().parent / 'pages' / 'without-calls.html'
 PHONE = 1080, 2400
 WIRE = re.compile(r'<path data-uses="([^"]*)" d="([^"]*)"/>')
 
 
 def markup(page):
-    """The page without the style sheet and the script that it holds, which are the same on every map."""
-    for asset in ('flow-map.css', 'flow-map.js'):
+    """The page without the style sheets and the scripts that it holds, which are the same on every map."""
+    for asset in STYLES + SCRIPTS:
         text = (ASSETS / asset).read_text(encoding='utf-8')
         assert page.count(text) == 1, asset
         page = page.replace(text, '')
@@ -42,7 +44,7 @@ class TheCallsRegion(CallsTest):
                       '<div class="graph" id="graph" style="width:928px;height:98px;'
                       '--part-width:176px;--part-height:40px;--lanes-height:30px">\n', page)
         self.assertIn('<div class="marks" id="marks" aria-hidden="true"></div>\n</div>\n</div>\n</section>\n'
-                      '<dialog id="closer"', page)
+                      '</div>\n</div>\n<dialog id="closer"', page)
         self.assertIn('<button id="zoom-full" type="button">100%</button>\n</div>\n'
                       '<button id="calls-toggle" type="button" aria-pressed="true" aria-controls="calls">Calls</button>'
                       '\n</div>\n</header>', page)
@@ -258,7 +260,7 @@ class AMapWithoutCalls(CallsTest):
                              '<section', 'class="part"', 'call-head', 'light up its calls'):
             self.assertNotIn(calls_markup, page)
         self.assertEqual(page.count('tabindex'), 1)  # the board's own, so the keyboard can scroll it
-        self.assertEqual(page.count('role='), 1)     # the group of zoom buttons
+        self.assertEqual(page.count('role='), 2)     # the group of zoom buttons, and the comparison's, still hidden
 
 
 if __name__ == '__main__':

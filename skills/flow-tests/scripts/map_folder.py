@@ -1,5 +1,7 @@
 """The map folder: every flow the map has seen, in flows.json, each with a copy of its pictures."""
+import contextlib
 import json
+import os
 import shutil
 
 SCREENS = 'screens'
@@ -11,7 +13,38 @@ def load(folder):
 
 
 def save(folder, saved):
-    (folder / 'flows.json').write_text(json.dumps(saved, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    """Write flows.json in one step, so another map's draw never reads half of it."""
+    part = folder / f'flows.json.{os.getpid()}.part'
+    try:
+        part.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        os.replace(part, folder / 'flows.json')
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+
+
+@contextlib.contextmanager
+def one_at_a_time(folder):
+    """Let one script at a time write the maps beside this one: a landing rewrites other changes' maps too.
+
+    The maps sit in flow-map/<branch>/<platform>/, and the lock in flow-map/. A map anywhere else draws unlocked.
+    """
+    maps = folder.resolve().parent.parent
+    try:
+        import fcntl
+        if maps.name != 'flow-map':
+            raise OSError
+        lock = open(maps / '.flow-map.lock', 'w')
+    except (ImportError, OSError):  # Windows has no such lock, and the folder may not be writable
+        yield
+        return
+    with lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print('Waiting for another draw of these maps to finish.', flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def take_in(folder, saved, run, every):

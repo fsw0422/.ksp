@@ -8,6 +8,7 @@ import shutil
 from family import calls_file, clashes, copy_calls, copy_pictures, mark, parent_of, refresh
 from map_folder import load, pictures_of, save
 from page_family import land_pages, page_clashes
+from snapshots import before_first
 from walked_code import code_of
 
 
@@ -20,6 +21,7 @@ def land(folder, checkouts):
     refresh(folder, saved)
     save(folder, saved)
     refuse(folder, saved, checkouts)
+    before_first(parent, folder)
     up = load(parent)
     before = {name: mark(parent, name, up['flows']) for name in saved['own']}
     changed = {'new': [], 'again': [], 'gone': []}

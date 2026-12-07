@@ -126,7 +126,8 @@ class JoiningFlows(FlowMapTest):
         own = json.loads(html.unescape(welcome.split('data-own="')[1].split('"')[0]))
         self.assertEqual(own, {'0': 'screens/test-sign-in/01-welcome.gif', '1': 'screens/test-sign-up/01-welcome.gif'})
         self.assertNotIn('data-own', home)  # Only Sign in walks it, so its one picture is already shown.
-        self.assertIn('<option value="1" data-title="Sign up">', self.page())  # The large view names the flow it plays.
+        # The large view names the flow it plays, and the comparison finds the flow by its folder's name.
+        self.assertIn('<option value="1" data-title="Sign up" data-flow="test-sign-up">', self.page())
         # A list that a reload brings back picked would name one flow over another's clip: the page applies a pick only when it changes.
         self.assertIn('<select id="flow" autocomplete="off">', self.page())
         self.assertEqual(self.shown(), ['screens/test-sign-in/01-welcome.gif', 'screens/test-sign-in/02-home.png',

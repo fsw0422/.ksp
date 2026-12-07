@@ -9,6 +9,10 @@ from urllib.parse import quote
 from screen_tree import each
 
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
+STYLES = 'flow-map.css', 'map-compare.css'
+# The page's script: the map's own, then the comparison's, whose files share one object and need this order.
+SCRIPTS = ('flow-map.js', 'compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-pages.js',
+           'compare-branches.js', 'compare-view.js', 'compare-steps.js', 'compare.js')
 BOX = 320, 378              # the most room a picture takes: a phone screen fills its height, a browser window its width
 PHONE = 1080, 2400          # the shape to draw when no picture gives its own, such as a made-up picture
 WIDE = 1280, 720            # the shape of a map without a picture, on which every step shows a text
@@ -32,6 +36,7 @@ PAGE = '''<meta charset="utf-8">
 <header class="bar">
 <h1>{title}</h1>
 {tabs}<p class="count">{count}</p>
+<div class="compare" id="compare" role="group" aria-label="Compare two maps" hidden></div>
 <div class="tools">
 <div class="pick">
 <label for="flow">Show</label>
@@ -48,6 +53,9 @@ PAGE = '''<meta charset="utf-8">
 </div>
 {toggle}</div>
 </header>
+<div class="split">
+<aside class="changes" id="changes" aria-label="What changed" hidden></aside>
+<div class="stage">
 <main class="board" id="board" tabindex="0" aria-label="The map. It scrolls both ways.">
 <p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger.{more}</p>
 <div class="map" id="map" data-width="{width}" data-height="{height}" style="width:{width}px;height:{height}px">
@@ -61,7 +69,9 @@ PAGE = '''<meta charset="utf-8">
 {screens}
 </div>
 </main>
-{region}{pages}<dialog id="closer" aria-labelledby="closer-name">
+{region}</div>
+</div>
+{pages}<dialog id="closer" aria-labelledby="closer-name">
 <div class="sheet">
 <h2 id="closer-name"></h2>
 <p class="description"></p>
@@ -74,7 +84,7 @@ PAGE = '''<meta charset="utf-8">
 <button type="button">Close</button>
 </div>
 </dialog>
-<script>
+{compare}<script>
 {script}</script>
 '''
 TEXT_HINT = ' A step without a screen shows its text. Click it to read all of it.'
@@ -136,17 +146,18 @@ def layout_for(folder, screens):
     return Layout(PHONE if pictures else WIDE, described)
 
 
-def draw(title, flows, starts, rows, layout, calls, tabs):
+def draw(title, flows, starts, rows, layout, calls, tabs, compare=''):
     """The page. `calls` is the calls' share of it, from calls_page.py, and `tabs` the pages' share, from
-    page_tabs.py: every piece of a share is empty on a map without it."""
+    page_tabs.py: every piece of a share is empty on a map without it. `compare` is what the page holds of its
+    parent's map, from compare_data.py, for a page that can load no other file."""
     screens = list(each(starts))
     width = (max(screen.depth for screen in screens) + 1) * layout.column - (layout.column - layout.width)
     height = round(rows * layout.row) - 20
     return PAGE.format(
         title=html.escape(title), count=html.escape(count_line(flows, screens)),
         shape=layout.shape(),
-        style=(ASSETS / 'flow-map.css').read_text(encoding='utf-8'),
-        script=(ASSETS / 'flow-map.js').read_text(encoding='utf-8'),
+        style=''.join((ASSETS / name).read_text(encoding='utf-8') for name in STYLES),
+        script=''.join((ASSETS / name).read_text(encoding='utf-8') for name in SCRIPTS), compare=compare,
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
         toggle=calls.toggle, region=calls.region, tabs=tabs.nav, pages=tabs.panels,
         more=(TEXT_HINT if any(not screen.picture for screen in screens) else '') + calls.hint,
@@ -170,7 +181,8 @@ def label(flow):
 
 
 def option(number, flow):
-    return f'<option value="{number}" data-title="{html.escape(flow["title"])}">{label(flow)}</option>'
+    named = f' data-flow="{html.escape(flow["name"])}"' if flow.get('name') else ''
+    return f'<option value="{number}" data-title="{html.escape(flow["title"])}"{named}>{label(flow)}</option>'
 
 
 def figure(screen, flows, layout, its_calls='', chooser=''):

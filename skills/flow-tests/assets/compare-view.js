@@ -1,0 +1,212 @@
+/* What the comparison shows on the page: the from → to selectors in the bar, the list of what changed beside the
+   map, a mark on each screen that is new, edited or looks different, and the pages' changes under their tabs. */
+(function (C) {
+  'use strict';
+  var el = C.el;
+  var map = document.getElementById('map');
+  var list = document.getElementById('flow');
+  C.SIGNS = { added: '+', edited: '~', removed: '−', again: '↻', same: '' };
+  var GROUPS = [['added', 'Added'], ['edited', 'Edited'], ['removed', 'Removed'], ['again', 'Walked again']];
+  var originals = {};  // each page's text as it was drawn, to bring back when nothing is compared
+
+  // ---- The bar ---------------------------------------------------------------------------------------------------
+
+  C.drawBar = function (family, from, on) {
+    var group = document.getElementById('compare');
+    group.hidden = false;
+    group.innerHTML = '<label for="compare-from">Compare</label><select id="compare-from" autocomplete="off"></select>' +
+      '<span aria-hidden="true">→</span><select id="compare-to" aria-label="with" autocomplete="off"></select>' +
+      '<label class="only"><input type="checkbox" id="compare-only"> Only what changed</label>' +
+      '<button type="button" id="compare-branches">Branches</button>' +
+      '<span id="compare-progress" class="progress" role="status"></span>';
+    var fromList = document.getElementById('compare-from'), toList = document.getElementById('compare-to');
+    fromList.appendChild(new Option('nothing', ''));
+    [fromList, toList].forEach(function (choices) {
+      family.heads.forEach(function (head) {
+        var branch = document.createElement('optgroup');
+        branch.label = '  '.repeat(head.depth) + head.map.label;
+        branch.appendChild(new Option(head.map.label + ' · head', head.map.id));
+        head.snapshots.forEach(function (snapshot) { branch.appendChild(new Option(snapshotLabel(snapshot), snapshot.id)); });
+        choices.appendChild(branch);
+      });
+    });
+    Array.prototype.forEach.call(fromList.options, function (option) { option.disabled = option.value === family.here; });
+    fromList.value = from;
+    toList.value = family.here;
+    toList.disabled = family.embedded;
+    document.getElementById('compare-branches').hidden = family.embedded;
+    fromList.addEventListener('change', function () { on.from(fromList.value); });
+    toList.addEventListener('change', function () { on.to(toList.value); });
+    document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
+    document.getElementById('compare-branches').addEventListener('click', on.branches);
+  };
+  function snapshotLabel(snapshot) {
+    var commits = Object.keys(snapshot.commits).map(function (repository) {
+      return repository + ' ' + snapshot.commits[repository];
+    }).join(', ');
+    return [snapshot.label, snapshot.name, commits, snapshot.at.slice(0, 10)].filter(Boolean).join(' · ');
+  }
+  C.progress = function (text) { document.getElementById('compare-progress').textContent = text; };
+
+  // ---- The list of what changed, beside the map ------------------------------------------------------------------
+
+  C.hidePanel = function () { document.getElementById('changes').hidden = true; };
+
+  C.drawPanel = function (shown, on) {
+    var panel = document.getElementById('changes');
+    panel.textContent = '';
+    panel.hidden = false;
+    var between = el('p', 'between');
+    between.append(el('b', '', shown.from.label), ' ' + shown.from.when, el('span', 'arrow', ' → '),
+                   el('b', '', shown.to.label), ' ' + shown.to.when);
+    panel.appendChild(between);
+    shown.notes.forEach(function (note) { panel.appendChild(el('p', 'note', note)); });
+    if (!shown.flows.some(function (flow) { return flow.status !== 'same'; })) {
+      panel.appendChild(el('p', 'note', 'Every flow is the same on both maps.'));
+    }
+    GROUPS.forEach(function (group) {
+      var flows = shown.flows.filter(function (flow) { return flow.status === group[0]; });
+      if (!flows.length) return;
+      if (group[0] === 'again') flows.sort(function (a, b) { return (b.share || 0) - (a.share || 0); });
+      var section = el('section', group[0]);
+      var head = el('h2', '', group[1] + ' ');
+      head.appendChild(el('span', 'number', String(flows.length)));
+      section.appendChild(head);
+      if (group[0] === 'again') {
+        section.appendChild(el('p', 'explain', 'The same steps and words, with new pictures. The number says how much ' +
+          'of a picture differs at most.'));
+      }
+      section.appendChild(rows(shown, flows, on));
+      panel.appendChild(section);
+    });
+    var same = shown.flows.filter(function (flow) { return flow.status === 'same'; });
+    if (same.length) {
+      var rest = el('details', 'same');
+      rest.appendChild(el('summary', '', 'Same ' + same.length));
+      rest.appendChild(rows(shown, same, on));
+      panel.appendChild(rest);
+    }
+    if (shown.pages.length) panel.appendChild(pagesSection(shown.pages, on));
+  };
+  function rows(shown, flows, on) {
+    var items = el('ul');
+    flows.forEach(function (flow) { items.appendChild(row(shown, flow, on)); });
+    return items;
+  }
+  function row(shown, flow, on) {
+    var item = el('li', flow.status + (flow.share >= C.LOOKS ? ' looks' : ''));
+    var go = C.button('go', '', function () { on.pick(flow); });
+    go.appendChild(el('span', 'sign', C.SIGNS[flow.status]));
+    var said = C.titled(el('span', 'said'), flow.title);
+    var what = flow.what.join(' · ');
+    if (flow.status === 'added' || flow.status === 'removed') what = C.counted(flow.steps.length, 'step');
+    if (flow.status === 'again') what = flow.share === null ? 'new pictures' : 'pictures differ by up to ' + C.percent(flow.share);
+    if (what) said.appendChild(el('span', 'what', what));
+    if (shown.clashes.indexOf(flow.name) !== -1) {
+      said.appendChild(el('span', 'again-here', shown.parentLabel + ' changed it since this branch walked it: walk it again here.'));
+    }
+    var others = shown.others[flow.name] || [];
+    if (others.length) said.appendChild(el('span', 'also', 'also walked on ' + others.join(', ')));
+    go.appendChild(said);
+    item.appendChild(go);
+    if (flow.status !== 'same') {
+      item.appendChild(C.button('steps', flow.was && flow.now ? 'Before | after' : 'Steps', function () { on.steps(flow); }));
+    }
+    return item;
+  }
+  function pagesSection(pages, on) {
+    var section = el('section', 'pages');
+    section.appendChild(el('h2', '', 'Pages'));
+    var items = el('ul');
+    pages.forEach(function (page) {
+      var item = el('li', page.status === 'same' ? 'same' : page.status === 'changed' ? 'edited' : page.status);
+      var go = C.button('go', '', function () { on.page(page); });
+      go.appendChild(el('span', 'sign', C.SIGNS[{ changed: 'edited', same: 'same' }[page.status] || page.status]));
+      go.appendChild(C.titled(el('span', 'said'), page.title)).appendChild(el('span', 'what', page.says || page.status));
+      go.disabled = !tabOf(page.name);
+      item.appendChild(go);
+      items.appendChild(item);
+    });
+    section.appendChild(items);
+    return section;
+  }
+
+  // ---- The map: a mark on each screen that is new, edited, or looks different ------------------------------------
+
+  // The number that the page gives a flow, from its place in the list, or null when the page doesn't show it.
+  C.numberOf = function (name) {
+    var found = Array.prototype.filter.call(list.options, function (option) { return option.dataset.flow === name; })[0];
+    return found ? found.value : null;
+  };
+  C.clearBoard = function () {
+    map.querySelectorAll('.delta').forEach(function (mark) { mark.remove(); });
+    map.querySelectorAll('.screen, .arrows path[data-flows]').forEach(function (piece) {
+      piece.classList.remove('d-added', 'd-edited', 'd-looks', 'quiet');
+    });
+    Array.prototype.forEach.call(list.options, function (option) {
+      if (option.dataset.plain) option.text = option.dataset.plain;
+    });
+  };
+  C.markBoard = function (flows) {
+    C.clearBoard();
+    var screens = Array.prototype.slice.call(map.querySelectorAll('.screen'));
+    var changed = {}, said = new Map();
+    flows.forEach(function (flow) {
+      var number = flow.now ? C.numberOf(flow.name) : null;
+      if (number === null) return;
+      var option = list.querySelector('option[value="' + number + '"]');
+      option.dataset.plain = option.dataset.plain || option.text;
+      if (C.SIGNS[flow.status]) option.text = C.SIGNS[flow.status] + ' ' + option.dataset.plain;
+      if (flow.status === 'added' || flow.status === 'edited') changed[number] = true;
+      var path = screens.filter(function (screen) { return screen.dataset.flows.indexOf(' ' + number + ' ') !== -1; })
+        .sort(function (a, b) { return parseFloat(a.style.left) - parseFloat(b.style.left); });
+      var steps = flow.steps.filter(function (step) { return step.now; });
+      if (path.length !== steps.length) return;  // a page drawn before this flow's steps changed shows other screens
+      steps.forEach(function (step, at) {
+        var status = flow.status === 'added' ? 'added' : step.status;
+        if (status === 'same' && step.differs && step.differs.share >= C.LOOKS) status = 'looks';
+        said.set(path[at], (said.get(path[at]) || []).concat(status));
+      });
+    });
+    said.forEach(function (statuses, screen) {
+      var every = statuses.every(function (status) { return status === 'added'; });
+      var status = every ? 'added' : statuses.indexOf('edited') !== -1 ? 'edited'
+        : statuses.indexOf('looks') !== -1 ? 'looks' : '';
+      if (!status) return;
+      screen.classList.add('d-' + status);
+      screen.appendChild(el('span', 'delta ' + status, { added: 'new', edited: 'edited', looks: 'looks different' }[status]));
+    });
+    map.querySelectorAll('.screen, .arrows path[data-flows]').forEach(function (piece) {
+      var on = piece.dataset.flows.trim().split(' ').some(function (number) { return changed[number]; });
+      piece.classList.toggle('quiet', !on);
+    });
+  };
+
+  // ---- The pages, under their tabs --------------------------------------------------------------------------------
+
+  function tabOf(name) { return document.querySelector('.tabs [role="tab"][data-tab="' + CSS.escape(name) + '"]'); }
+  C.openTab = function (name) { var tab = tabOf(name); if (tab) tab.click(); };
+
+  C.showPage = function (page, diff, fromLabel) {
+    var tab = tabOf(page.name);
+    if (!tab) return;
+    var article = document.getElementById('page-' + page.name);
+    if (!(page.name in originals)) originals[page.name] = article.innerHTML;
+    var line = el('p', 'compare-line');
+    line.append('Compared with ', el('b', '', fromLabel), ': ' + ({ same: 'nothing changed on this page',
+      'a new page': 'a new page, which it doesn\'t have', removed: 'this page was removed' }[diff.says] || diff.says) + '.');
+    article.textContent = '';
+    article.appendChild(line);
+    article.appendChild(diff.content);
+    article.classList.add('compared');
+    if (diff.changes) tab.appendChild(el('span', 'delta', String(diff.changes)));
+  };
+  C.clearPages = function () {
+    Object.keys(originals).forEach(function (name) {
+      var article = document.getElementById('page-' + name);
+      article.innerHTML = originals[name];
+      article.classList.remove('compared');
+    });
+    document.querySelectorAll('.tabs .delta').forEach(function (mark) { mark.remove(); });
+  };
+})(window.FlowCompare = window.FlowCompare || {});
