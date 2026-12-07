@@ -98,7 +98,7 @@ How it works:
 - **The inputs come from the page itself:** its trusted `pointerdown`, `pointerup`, `keydown` and `input` events, in the top frame. Every click and key passes through the page, also those of a framework's helpers. A click inside an iframe gets no dot. `fill()` sends no key events, only an `input` event, which still counts as typing.
 - **A frame shows a click about 0.03 seconds after the page's `pointerdown`,** as measured on Chromium build 1248, headless. The recorder adds that to each input's time.
 - **The screencast runs beside Playwright's own video,** and goes on across a navigation to another site.
-- **Once the test ends, the recorder writes nothing more.** A frame, an input, or a stream error that arrives while it stops is dropped, so `end` is the last line of `frames.jsonl`.
+- **The recorder writes nothing after its `end` line.** A frame, an input, or a stream error that arrives later is dropped, so `end` is the last line of `frames.jsonl`.
 - **`FLOW_CLIPS=off` turns the recording off.** The step pictures stay.
 
 After the run, draw the clips and sheets, then the map, and [open it for the user](../flow-tests/SKILL.md#open-the-map-for-the-user), as flow-tests says.

@@ -63,6 +63,7 @@ export class FlowRecorder {
   }
 
   pause(why: string): void {
+    if (this.stopped) return;
     this.flush();
     this.paused = true;
     this.down = undefined;
@@ -75,8 +76,8 @@ export class FlowRecorder {
   }
 
   async stop(): Promise<void> {
-    this.stopped = true;
     await this.cdp.send('Page.stopScreencast').catch(() => undefined);
+    this.stopped = true;
     this.flush();
     if (this.down) this.line('inputs', { at: this.down.at, kind: 'tap', place: this.down.place });
     this.line('frames', { at: now(), end: true });
