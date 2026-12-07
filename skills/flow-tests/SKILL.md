@@ -24,7 +24,7 @@ The platform only collects. This skill draws. So a web run and an Android run lo
 
 ## Set up the flow tests
 
-Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests into the e2e repository, or beside the tests it already has, and they walk the real product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
+Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests into the e2e repository, also when the product has tests of its own, and they walk the real product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
 
 Before you set anything up, settle the project's facts with the user, and write each one down. The platform skill lists its own facts, such as the AVD or the viewport. Every platform has these:
 

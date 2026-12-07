@@ -84,13 +84,13 @@ flowchart TD
 - **A walk is a flow test's:** in a test browser or on an emulator, never on a person's phone. It runs where [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox, in a test environment, or on this machine.
 - **Its flow tests walk only the real product,** and only for a story that has no mock yet. A story that is decided on a mock has its flow tests in the frontend repository, and no change waits for a walk of the real product.
 - **The first change to a story without a mock gives it one.** It starts by writing the fake for that story, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
-- **It holds no backend test.** Those stay in the backend repository.
+- **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API are none: they call the running product from outside, so they live here.
 - **Its own scripts have tests,** and those replace every real start with a stub, so testing them starts nothing.
 - **It stops only what it started.**
 - **Its secrets stay in its untracked `.env`,** and its README names each key without its value. An account for trying or walking is made for that purpose, and is never the user's own.
 - **It changes like any other repository:** in a worktree of the change that needs it, such as one that adds a service to start.
 
-Set it up with the user's OK, when the product has both a frontend and a backend, or at the first `--from-code` run of a product that has no e2e suite of its own.
+Set it up with the user's OK, when the product has both a frontend and a backend, or at the first `--from-code` run of a product. That holds for a product that has an e2e suite of its own too: the run's flow tests are written from scratch here, as [The product plays the mock](spec-from-code.md#the-product-plays-the-mock) says.
 
 > Example: once the call feature is built, `./run.sh setup 001-initial-call-feature` starts the local stand-ins and the backend from `backend-001-initial-call-feature`, and puts the app from `frontend-001-initial-call-feature` on the user's phone. The user makes a call, and says what they found.
 

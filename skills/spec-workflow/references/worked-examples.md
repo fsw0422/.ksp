@@ -164,6 +164,10 @@ An API that other systems call has no screen, so its spec is text in the backend
 
 **Example: no production yet.** A product before its launch has only a staging environment. The run walks there, makes the data it needs on the way, and designs no sandbox.
 
+**Example: a product with a suite of its own.** A web app's repository holds 40 browser tests, 3 of them about Pause. The run writes its 9 Pause flow tests in the e2e repository, from the code and the walks, and takes only the test account from the suite's framework. It reads the 3 tests afterwards. Two are covered by a step. The third checks that a paused Class stays paused after a restart, which the run didn't show, so the run walks that as a tenth flow. None of the 3 tests changes.
+
+**Example: a test that is out of date.** The suite's "refuses a fourth Pause" has been skipped for a year, and the walk showed 5 pauses. The run copies nothing from it. The row joins the finding that the Player still says "3 pauses left", and the user decides which one is right.
+
 **Example: reading a flow's calls.** The user picks "Reopen a Class: the audio loads". Under the map, the calls light up from the Player's screen, through `loadAudio` and `GET /classes/{id}/audio`, to `AudioService.load` and the audio store. A click on the name of the loading screen leaves only that step's parts lit.
 
 **Example: a call nobody could read.** The Player hands the audio to a native module, and the agent can't follow the call into it. The chain ends at the module's name, and the story's list of parts that nobody read names it.
