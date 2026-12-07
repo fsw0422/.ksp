@@ -66,8 +66,8 @@ A workspace with a map for each platform, such as `android/` and `web/`, gets th
 | Production topology | Infrastructure code, such as Terraform, and the release workflow | What production starts, and what may reach what |
 | Runtime placement | The stores' adapters, and what the app keeps on the device | Which state lives where |
 | Network and trust boundaries | The infrastructure code's network rules, roles, and secrets | Who may reach what, and where secrets come from |
-| Environments | The e2e repository's README, and the settings for each environment | Each environment, what it's for, and how it's started |
-| Release and rollback | The release workflow or script, the service's deployment settings, and the release steps in each README | How a release goes out, what checks it, and how it's undone |
+| Environments | The e2e repository's file for each environment, its start script, and the settings for each environment | Each environment, what it's for, and how it's started |
+| Release and rollback | The release workflow or script, and the service's deployment settings | How a release goes out, what checks it, and how it's undone |
 
 - **Name a setting by its key, never by its value.** A page gets drawn and may be published, so it holds no secret, no token, and no address of a private system.
 - **Read what would run, even when it never ran.** Infrastructure code that was never applied still says what production is meant to be. Say so in the section's first line.
@@ -85,7 +85,7 @@ A workspace with a map for each platform, such as `android/` and `web/`, gets th
 - **Start each path with its repository's short name,** such as `frontend/` or `backend/`, and never with a worktree's folder, as the [calls files](../flow-tests/SKILL.md#the-calls-of-a-flow) do.
 - **What the code can't show is left out.** The one exception is a part that a diagram needs to make sense and that lives outside the code, such as the person who uses the app. Its row says `Not in the code:` and why. The check lists these, and you name them to the user.
 - **A table that isn't under a diagram names its places too,** in a `Read from` column, such as the rows of Runtime placement.
-- **Name the commits at the top,** in a table with `Repository` and `Commit`: one row for each repository that a place starts with, such as `e2e` for `e2e/README.md`.
+- **Name the commits at the top,** in a table with `Repository` and `Commit`: one row for each repository that a place starts with, such as `e2e` for `e2e/run.sh`.
 
 > Example: the Containers diagram has the arrow "Mobile app → Class audio", for a direct upload. Its row names `backend/src/adapters/secondary/files/FileAudioStore.ts:19`, the line that signs the upload link. Without such a line, the arrow isn't drawn.
 
@@ -113,27 +113,27 @@ The optional sections are "Capability boundaries" on the Architecture page, for 
 The Deployment page's "Release and rollback" section has a table with `Step`, `What happens` and `Read from`. It has a row for each of these steps: how a release goes out, how the old version is replaced, what undoes a failing release by itself, and how a person undoes one. Each row names its line, like every other part.
 
 - **Where the code has nothing for a step, the row says so,** with `Not in the code:` and what's missing, such as "the service sets no circuit breaker". The check lists it, and you tell the user: a release that nothing undoes is worth knowing about before one fails.
-- **A promise about a release,** such as what a rollback never undoes, goes under the steps, in a table with `Promise` and `Written in`. It goes there only when the repository writes it down, such as in a "Rollback" part of its README. The README needs no release steps for it: the rows above read them from the code. `Written in` names that line, and quotes words from it. The check opens the line and looks for the words.
+- **A promise about a release,** such as what a rollback never undoes, goes under the steps, in a table with `Promise` and `Written in`. It goes there only when the repository writes it down. A repository that Spec Workflow created writes it in a comment beside the code that it is about: the release step, such as the one that undoes a release, or, where the release has no step for it, the setting that the promise protects, such as the audio bucket's access rule. Its README holds no promise and no release step. A repository that it didn't create is quoted where it writes the promise, such as a "Rollback" part of its README. Either way, the rows above read the steps from the code. `Written in` names that line, and quotes words from it. The check opens the line and looks for the words.
 
 > Example: the service's settings say `deployment_minimum_healthy_percent = 0`, so a release stops the old task before the new one starts. The "Replacing the tasks" row says the API is down for a moment on each release, and names that line. No setting turns on a circuit breaker, so the "Automatic rollback" row says `Not in the code: the service sets no circuit breaker`.
 
-**Why:** when a release goes wrong, the first question is how to undo it. A page that answers from the code, and says where nothing does, answers it before it's needed. A promise sits in the README, where the person who rolls back reads it, and the page shows that it's there.
+**Why:** when a release goes wrong, the first question is how to undo it. A page that answers from the code, and says where nothing does, answers it before it's needed. A promise sits beside the step that it is about, where the person who changes or runs a release reads it, and the page shows that it's there.
 
 ## Rules only with a test
 
 Both pages may end with "Rules that a test proves": a table with `Rule` and `Proven by`. A rule is a promise, such as "an upload link stops working after 15 minutes". The code's shape can't show a promise, so a rule goes on a page only with the test that proves it: the test's file and line, and its title in quotes. The check opens that line and looks for the title.
 
-A rule that no test proves doesn't go on a page, except a promise about a release, which [Release and rollback](#show-how-a-release-is-undone) shows from its README line. List the others for the user, each with where it came from, such as an older page or a comment. They decide: a new test's title, the repository's README, or nowhere.
+A rule that no test proves doesn't go on a page, except a promise about a release, which [Release and rollback](#show-how-a-release-is-undone) shows from the line that writes it. List the others for the user, each with where it came from, such as an older page or a comment. They decide: a new test's title, a comment beside the code that it is about, or nowhere. Never the README of a repository that Spec Workflow created: it says only what the product is.
 
-> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it in the backend's README, under "Rollback", and the Release and rollback section shows it from there.
+> Example: an older page says "Rollback never makes retained audio public." No test can prove what a rollback never does. The user puts it into the release workflow, as a comment above the step that undoes a release, and the Release and rollback section shows it from there.
 
 ## When the product has older pages
 
-An older workspace may have hand-written pages, such as `architecture/overview.md` in a spec repository. Use them to know what to look for, never as the source:
+A product may have hand-written pages about its structure, such as `docs/architecture.md`. Use them to know what to look for, never as the source:
 
 1. Write the new pages from the code alone.
 2. Compare. Each difference is a finding for the user: a box that the older page has and the code doesn't, an arrow that the code has and the page doesn't, or a sentence that the code can't show.
-3. Change neither the older pages nor the code. Removing an older page is the user's call, as Spec Workflow's [A workspace set up the old way](../spec-workflow/references/project-setup.md#a-workspace-set-up-the-old-way) says.
+3. Change neither the older pages nor the code. Removing an older page is the user's call.
 
 > Example: the older page shows an "Email delivery service". The backend's only mail adapter writes to the log. That's a finding: either the page was a plan, or the adapter was never finished.
 

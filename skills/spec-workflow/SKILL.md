@@ -62,11 +62,11 @@ Details live in reference files: [Frontend](references/frontend.md) and [Backend
 
 ## Before working in a repository
 
-Read the repository's README before working there, and again when you switch worktrees. Follow any agent instruction file the repository already has, such as `AGENTS.md` or `CLAUDE.md`, but don't add one.
+Read the repository's README before working there, and again when you switch worktrees. In a repository that this workflow created, the README is a few lines, so also read where its facts live: `.env.example` for its settings, and the manifest's scripts or `run.sh` for the commands that start it and check it. Follow any agent instruction file the repository already has, such as `AGENTS.md` or `CLAUDE.md`, but don't add one.
 
-**Why:** a repository's own rules belong in its normal documents, where people find them too. For example, a backend's README may require a production-only build check after any dependency change. Rules for every project already live in the user's global instructions and in this skill, so a guide file in each repository would only repeat them, and then drift from them.
+**Why:** a repository that this workflow didn't create keeps its own rules in its normal documents, where people find them too. For example, a product's README may require a production-only build check after any dependency change. A repository that this workflow creates has a README of a few lines, and keeps each rule as a check that fails, as [One owner for every fact](references/writing-specs.md#one-owner-for-every-fact) says. Rules for every project already live in the user's global instructions and in this skill, so a guide file in each repository would only repeat them, and then drift from them.
 
-Starting a new project, or working in a workspace that doesn't have the layout yet? Read [Project setup](references/project-setup.md) first. It sets up the repositories, and the workspace files this workflow uses. A workspace that still has a spec repository doesn't have the layout yet either: [A workspace set up the old way](references/project-setup.md#a-workspace-set-up-the-old-way) says where each of its pages goes, and that the repository is removed last.
+Starting a new project, or working in a workspace that doesn't have the layout yet? Read [Project setup](references/project-setup.md) first. It sets up the repositories, and the workspace files this workflow uses.
 
 ## Options on the request
 
@@ -505,9 +505,9 @@ flowchart TD
 
 **Why:** a conflict found now costs a small edit while this change is still open. Found later, it lands on whoever rebases the other branch, often a paused branch whose context is gone.
 
-Adjust only when the result reads and works as well as before, such as a new README section or list entry that can sit elsewhere. Don't make this change worse to spare another branch. Conflicts that a branch also has with the parent alone aren't caused by this change: record them for that branch's rebase, and leave this change as it is.
+Adjust only when the result reads and works as well as before, such as a new setting in `.env.example`, or a list entry, that can sit elsewhere. Don't make this change worse to spare another branch. Conflicts that a branch also has with the parent alone aren't caused by this change: record them for that branch's rebase, and leave this change as it is.
 
-> Example: this change adds a "Production build check" section to the backend README, right before "Local setup". The paused `initial-production-config` adds a "Production release" section in the same spot, so the test merge reports a conflict in `README.md`. Moving the new section to the end of the README keeps it as easy to find, and the next test merge is clean.
+> Example: this change adds the setting `AUDIO_BUCKET` to the backend's `.env.example`, right before `DATABASE_URL`. The paused `initial-production-config` adds `RELEASE_CHANNEL` in the same spot, so the test merge reports a conflict in `.env.example`. Moving the new setting to the end of the file keeps it as easy to find, and the next test merge is clean.
 
 More examples: [Test merges before review](references/worked-examples.md#test-merges-before-review).
 

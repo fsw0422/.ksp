@@ -254,7 +254,7 @@ The bug review runs once on the whole change, after the cleanup pass and before 
 
 **Example: a plausible issue.** The bug review says `retryUpload()` might send the same chunk twice when the first reply arrives after the 10-second limit, and marks it plausible. The agent doesn't touch the code. Once the user understands the retry chunk, its first suggestion explains the upload and its timeout, tells how a slow server leads to a double upload, and shows the proposed diff: send the chunk ID, so the server ignores a duplicate. The user says "yes". After the chunk's last suggestion, the agent makes the edit and re-reviews `retryUpload.ts` once. Had the user said "leave it", the record would note that they kept the current code.
 
-**Example: a docs-only change.** `initial-repo-guides` only removes guide files and adds README sections. There's no code to check, so the agent records "Bug review: skipped, docs only". The checks in [Before merging](writing-specs.md#before-merging) still run.
+**Example: a docs-only change.** `initial-readme-wording` only rewords each repository's README. There's no code to check, so the agent records "Bug review: skipped, docs only". The checks in [Before merging](writing-specs.md#before-merging) still run.
 
 **Example: a finding outside the change.** The bug review also flags old code in `AudioStore` that this change didn't touch. The agent doesn't fix it here. It records the finding under findings outside scope and tells the user, who can make it a change of its own.
 
@@ -262,18 +262,18 @@ The bug review runs once on the whole change, after the cleanup pass and before 
 
 A test merge shows, before the review, what this merge will do to the branches that are still open. Each example starts after the cleanup pass, with the change committed.
 
-**Example: a section that can move.** This change adds a "Production build check" section to the backend README, right before "Local setup". The paused `initial-production-config` adds a "Production release" section in the same spot. The test merge exits with 1 and names the file:
+**Example: a line that can move.** This change adds the setting `AUDIO_BUCKET` to the backend's `.env.example`, right before `DATABASE_URL`. The paused `initial-production-config` adds `RELEASE_CHANNEL` in the same spot. The test merge exits with 1 and names the file:
 
 ```text
 $ git merge-tree --write-tree --name-only <change-head> initial-production-config
 e47a903c70102d49021eb00fbc54d8e6568c68fa
-README.md
+.env.example
 
-Auto-merging README.md
-CONFLICT (content): Merge conflict in README.md
+Auto-merging .env.example
+CONFLICT (content): Merge conflict in .env.example
 ```
 
-Where the new section sits doesn't matter much, so the agent moves it to the end of the README and tests again. Now Git prints only the tree ID and exits with 0. The review reports "test merge with 6 open branches: clean", and the paused branch will rebase later without a conflict.
+Where the new setting sits doesn't matter much, so the agent moves it to the end of the file and tests again. Now Git prints only the tree ID and exits with 0. The review reports "test merge with 6 open branches: clean", and the paused branch will rebase later without a conflict.
 
 **Example: both edits are needed.** This change, `initial-storage-fix`, adds a size check at the start of `saveChunk()`. The sibling `initial-retained-audio` rewrites the same first lines to keep a copy for replay. Moving either edit would make the code worse, and the two don't contradict each other. So the agent keeps this change as it is, and records in the sibling's entry: `Needs rebase: onto <sha>, after initial-storage-fix merged; expect a conflict in saveChunk.ts`. The review says so too. When the sibling rebases, the agent combines both edits by hand and reruns its tests.
 

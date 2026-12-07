@@ -55,7 +55,7 @@ flowchart TD
 ## What a run may change
 
 - **Flow tests, in the [e2e repository](project-setup.md#the-e2e-repository),** for the named scope.
-- **The README of the e2e repository:** each environment, and production's sandbox.
+- **Each environment's file in the e2e repository,** with production's sandbox, and the names of its keys in `.env.example`. Its README stays a few lines.
 - **The branch's map folder, outside every repository:** its flow map, each flow's calls, and the architecture and deployment pages. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its calls never reach another branch's map before it lands.
 - **Nothing in the product's own repositories.** Its tests stay as they are: no spec ID in a title, no new step, and no recorder. Its code gets no test ID, and its backend gets no contract.
 - **No page in a repository** about a decision, or about how the code is built.
@@ -74,7 +74,7 @@ A product that was built another way has no mock: nothing stands where its backe
 - **Write them from scratch, and trust nothing that the product's own tests say.** Read the code, walk the product, and write what the walk shows. A flow test that is written beside an existing test, in its style, tends to agree with it.
 - **Use the product's own tools to walk, where they work from the e2e repository:** its test framework, its ways to make test data and to sign in, and its helpers that find or drive a screen. A tool only gets the walk to a screen: what the product does there shows in the walk's pictures, whatever the tool. A helper that checks something is a test: write that check yourself, from what the walk shows. A helper that passes several screens of the scope in one call hides the screens between: drive those step by step, so each one gets its picture. Outside the scope, such as the sign-in on the way, a helper may pass as many screens as it likes.
 - **Learn a tool from its own documents and code.** Where that needs an example, read a test of another feature, never one of this scope.
-- **Where a tool runs only inside the product's repository, do without it.** Run the flow tests with the platform's own runner, take from the product only what makes the test data, such as a call to its API, and say which tools the run couldn't use. **Pin each tool that you take,** to the commit that the environment runs, or to an exact version, and write it down beside the environment.
+- **Where a tool runs only inside the product's repository, do without it.** Run the flow tests with the platform's own runner, take from the product only what makes the test data, such as a call to its API, and say which tools the run couldn't use. **Pin each tool that you take,** to the commit that the environment runs, or to an exact version, and write it down in the environment's file.
 - **Read the product's own tests of the scope last,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. They then show what the run missed, and the run shows where they are out of date.
 - **The e2e repository also starts the services,** when a walk runs on this machine and the product has no start script of its own.
 - **A web app is walked in a test browser, and a mobile app on an emulator,** as [Frontend](frontend.md#walk-every-path) describes.
@@ -121,8 +121,8 @@ flowchart TD
 - **It's best effort.** Give each step the truest picture it can safely have. What no environment can bring up is read from the code, with the reason.
 - **The user names each environment, and gives the way in:** its address, and its test accounts. Never guess an address, and never use a real person's account.
 - **In production, the user signs the test account in,** by hand, in the test browser or on the emulator. The flow tests keep that session, and never sign in or out by themselves. Its password goes nowhere: not in `.env`, and not in a test. A path through the sign-in itself is walked with a pause, where the user types the password, or in a test environment.
-- **Write each environment down before its first walk,** in the README of the e2e repository, with its secrets in its untracked `.env`. Write down:
-  - its address, and the commit of each service that runs there
+- **Write each environment down before its first walk,** in a file of its own in the e2e repository, such as `environments/staging.yaml`, which [the walk's command reads](project-setup.md#set-it-up-for-every-environment), with its secrets in its untracked `.env`. Write down:
+  - its address, and how to read the commit of each service that runs there, such as a version route
   - its test accounts, by name
   - how to steer its stand-ins: a scenario, a magic value such as a card number that is always declined, or a flag
   - its controls for time and limits, such as a clock that can be set
@@ -146,7 +146,7 @@ Before the first walk in production, find out what a walk could touch there, and
 3. **Ask the user for what only they can set up,** such as a dummy card at the bank, a test tenant, or an inbox of their own. Never make an account, a card, or data in production on your own.
 4. **When the user already has a sandbox, take it,** and check it against the list: each part is either covered, or marked.
 5. **Mark each part that no fix covers.** No walk touches it in production. Ask the user whether to walk it in a test environment instead, and from there on this machine. A part that the user leaves is read from the code.
-6. **Wait until the user accepts the sandbox,** and write it down beside the environments: what it holds, and what is marked.
+6. **Wait until the user accepts the sandbox,** and write it down in production's file, beside its other facts: what it holds, and what is marked.
 
 The table might look like this (made up):
 
@@ -367,7 +367,7 @@ A run also shows how the product is built, and where it runs. The [architecture-
 - **The pages are drawn, and never committed,** as the calls are. A later run reads the code again.
 - **A rule goes on a page only with the test that proves it.** A rule that no test proves is listed for the user, who decides where it lives.
 
-> Example: the run on the Class screens draws the Containers diagram with an arrow from the app straight to the audio bucket. Its row names the line that signs the upload link. The older Specs page showed every upload going through the API, so that's a finding.
+> Example: the run on the Class screens draws the Containers diagram with an arrow from the app straight to the audio bucket. Its row names the line that signs the upload link. An older page of the product showed every upload going through the API, so that's a finding.
 
 **Why from the code, when asked:** a page that someone wrote about how the code is built is out of date after the next change, and nothing fails when it is. Calls and pages that are read from the code at one commit are right for that commit, and a later run reads them again.
 
@@ -442,7 +442,7 @@ Finish only when the scope is walked, written down, and accepted, or say clearly
 - **Each flow's calls** were read from the code, call by call, and the map draws them. No page about how the code is built was written.
 - **A later run** walked only the flows that pass through changed files, compared each of the product's own tests that changed, and said what it left alone.
 - **Each reason** is quoted from the history with its commit, or named as unknown.
-- **Each environment** was named by the user, and written down before its first walk, with the commits that run there.
+- **Each environment** was named by the user, and written down before its first walk. The run's notes name the commits that ran there.
 - **No walk in production** left the sandbox that the user accepted. Each part that it doesn't cover is marked, with the user's answer.
 - **No walk** used a real person's account.
 - **Each screen and each branch** on the list was walked, with where, or read, with why.

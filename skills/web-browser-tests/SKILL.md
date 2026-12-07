@@ -5,7 +5,7 @@ description: "Set up, write, run and fix flow tests that drive a web app in a te
 
 # Web Browser Tests
 
-Run a web app's flow tests in a test browser: the app's own pages, driven the way a user would, with [Playwright](https://playwright.dev) and its test runner, `@playwright/test`. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. Where a `--from-code` run walks the real product, they live in the e2e repository. This skill is general know-how. A project's own facts, such as how the mock starts, live in the README of the repository that holds the tests, and its secrets in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
+Run a web app's flow tests in a test browser: the app's own pages, driven the way a user would, with [Playwright](https://playwright.dev) and its test runner, `@playwright/test`. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. Where a `--from-code` run walks the real product, they live in the e2e repository. This skill is general know-how. A project's own facts, such as how the mock starts, live in the repository that holds the tests: in the runner's config, the tests' helpers, and `.env.example`, with its secrets in its untracked `.env`. Read those first, and the README of a repository that Spec Workflow didn't create, which may hold such facts. A new project has none of them yet: [Set up the tests](#set-up-the-tests) says what to settle.
 
 What every platform shares is in [flow-tests](../flow-tests/SKILL.md): how to write a flow test, the pictures a run leaves, and the scripts that draw the clips, the sheets and the flow map. This skill adds what is the web's own.
 
@@ -40,10 +40,10 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#set-up-the-flow-tests)
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
 | The address the mock runs at, such as a local dev server | The project | `playwright.config.ts` |
-| The base URL of an environment, only where the tests walk a running product | The user. Production only inside a sandbox that they accepted, as Spec Workflow's [Choose where to walk](../spec-workflow/references/spec-from-code.md#choose-where-to-walk) describes | README, and the one in use in `.env` |
+| The base URL of an environment, only where the tests walk a running product | The user. Production only inside a sandbox that they accepted, as Spec Workflow's [Choose where to walk](../spec-workflow/references/spec-from-code.md#choose-where-to-walk) describes | The environment's file in the e2e repository. The walk's command picks the one in use, by the environment's name |
 | The browsers | Chromium for the pictures. Firefox or WebKit only when the project needs them | `playwright.config.ts` |
 | The viewport | The size most of the product's users have, such as 1280 × 720 | `playwright.config.ts` |
-| How a test picks a scenario | The project, such as a start link, or a setting when the app starts | README |
+| How a test picks a scenario | The project, such as a start link, or a setting when the app starts | One helper of the tests, such as `startIn('the audio fails once')` |
 
 - **Pin `@playwright/test` to one exact version** in `package.json`. Each version runs its own browser build: 1.64.1 runs Chromium build 1248. A new version needs a new download.
 - **Check for the browser build, and install none.** `npx playwright install --dry-run chromium` prints each build's install location. When those folders are missing, or a run says "Executable doesn't exist at …", stop and give the user `npx playwright install chromium`. It downloads the build into a cache that the whole machine shares, `~/Library/Caches/ms-playwright` on a Mac: Chromium and its headless shell take about 570 MB.
@@ -169,7 +169,7 @@ The fixture also keeps the requests that each step sends, in the step's `flow.js
 
 The first two hold only where the tests walk a running product. A mock runs on this machine.
 
-- **Take the base URL from `.env`,** such as `BASE_URL`, so one test suite runs against a local server or staging.
+- **Take the base URL from the environment's file,** by the name that the walk's command was given, so one test suite runs against a local server or staging.
 - **A host that needs a VPN fails without it,** with `net::ERR_NAME_NOT_RESOLVED` or a timeout on the first `goto`. Ask the user to connect, instead of retrying.
 - **Block service workers** with `serviceWorkers: 'block'` when the flow doesn't test them. A service worker can serve the app's old files.
 

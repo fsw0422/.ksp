@@ -84,7 +84,7 @@ sequenceDiagram
 
 | Environment | Purpose | How it's started | Read from |
 | --- | --- | --- | --- |
-| Local | Development, and the flow tests | `./run.sh setup local` | `e2e/README.md:14` |
+| Local | Development, and the flow tests | `./run.sh setup <change>`, and `./run.sh test local` for a walk | `e2e/environments/local.yaml:1`, `e2e/run.sh:14` |
 | Production | Real users | The release workflow | `backend/.github/workflows/release.yml:1` |
 
 ## Release and rollback
@@ -96,13 +96,13 @@ How a release goes out, what checks it, and how it's undone.
 | Release | The release workflow builds an image tagged with the commit, and gives it to the API service | `backend/.github/workflows/release.yml:24` |
 | Replacing the tasks | A new task must pass its health check before an old one stops, so the API stays up | `backend/infra/modules/ecs/main.tf:30` |
 | Automatic rollback | None: a release that fails stays until a person undoes it | Not in the code: the service sets no circuit breaker |
-| Undo by hand | Run the release workflow on the earlier commit | `backend/README.md:41` |
+| Undo by hand | Run the release workflow on the earlier commit | `backend/.github/workflows/release.yml:5` |
 
-What a rollback never undoes, as the backend's README writes it:
+What a rollback never undoes, as a comment in the release workflow writes it:
 
 | Promise | Written in |
 | --- | --- |
-| A rollback never makes retained audio public | `backend/README.md:44` "never makes retained audio public" |
+| A rollback never makes retained audio public | `backend/.github/workflows/release.yml:3` "never makes retained audio public" |
 
 ## Rules that a test proves
 

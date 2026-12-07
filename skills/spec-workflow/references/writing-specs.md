@@ -155,11 +155,18 @@ Every fact has one owner. Everything else links to the owner, or names its ID, i
 | The reason for a choice, such as the technology | The message of the commit that made it |
 | A domain term | Its name in the code, such as the entity `Class` in the backend's core |
 | How the code is put together | The code itself. `--from-code` draws its calls when someone asks |
-| What the product is, and for whom | Each repository's README, in a few lines, with no rules |
+| What the product is, and for whom | Each repository's README, in a few lines. It holds nothing else |
+| A setting's name | `.env.example`, with a safe value or none, and never a secret |
+| How a part starts, such as the mock or the backend | The command that starts it, under a usual name, such as `./run.sh` or the manifest's `start` script, and the runner's config |
+| An environment that a walk may use: its address, its test accounts by name, and the rest that [Choose where to walk](spec-from-code.md#choose-where-to-walk) lists | Its own file in the e2e repository, which the walk's command reads |
+| A rule about the work in a repository, such as a build check after a dependency change | A check that fails: a test, a script, or a step of the build |
+| A promise about a release that no test can prove, such as what a rollback never undoes | A comment beside the code that it is about: the release step, or, where the release has no step for it, the setting that the promise protects |
 
 No repository keeps pages about decisions, about how the code is built, or about research. A number from the world outside the app, such as a provider's price, goes into the decision record that argues from it, with its date and its source.
 
-**Why:** two copies of one rule drift apart, and then every reader has to guess which one is current. A page about how the code is built is a second copy of the code.
+**A README that this workflow writes stays a few lines:** what the product is, and for whom. It names no command, no setting, no environment, and no rule. When someone asks for that picture, `--from-code` draws it from the files above, on the map's Deployment tab: each environment, how it's started, and how a release goes out and is undone. A repository that this workflow didn't create keeps its README as it is.
+
+**Why:** two copies of one rule drift apart, and then every reader has to guess which one is current. A page about how the code is built is a second copy of the code. A README is the first page that a person opens, so a fact in it gets trusted, and it goes stale without anything failing. A fact in a file that the code reads fails when it's wrong.
 
 > Example: the Player's Try again is `AUDIO-003`, in a flow test's step. The backend test that proves a failed load can be tried again is titled `AUDIO-003: …`. Neither repository has a page that says it a third time.
 
@@ -298,6 +305,7 @@ Check that:
 - the fake answers only what the contract allows, and each route answers in the contract's shape, as [Backend](backend.md#the-contract) describes
 - spec IDs are unique, and a replaced rule's ID is retired, not reused
 - each choice that crosses features or is hard to reverse has its [decision record](#write-a-decision-record) in the squash message that the user approves
+- a README that this workflow wrote still says only what the product is, and for whom: what the change adds about a command, a setting, an environment, or a rule went to its [owner](#one-owner-for-every-fact)
 - relative links resolve, and no absolute paths to someone's computer were added
 - Mermaid blocks render, which the [mermaid-image](../../mermaid-image/SKILL.md) script checks, and contracts parse
 - each repository's own checks pass, such as its CI jobs

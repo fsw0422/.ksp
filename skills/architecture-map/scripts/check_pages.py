@@ -25,7 +25,7 @@ SECTIONS = {
 PART, READ_FROM, PROVEN_BY, WRITTEN_IN = 'Part', 'Read from', 'Proven by', 'Written in'
 QUOTING = {  # a column whose place must hold the words in quotes after it: what they're called, and an example
     PROVEN_BY: ('test title', 'title', '`backend/test/a.spec.ts:12` "keeps the audio private"'),
-    WRITTEN_IN: ('words', 'words', '`backend/README.md:44` "never makes retained audio public"'),
+    WRITTEN_IN: ('words', 'words', '`backend/.github/workflows/release.yml:3` "never makes retained audio public"'),
 }
 REPOSITORY, COMMIT = 'Repository', 'Commit'
 

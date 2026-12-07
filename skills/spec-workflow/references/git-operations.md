@@ -112,10 +112,10 @@ Git does the merge in memory. It writes only Git objects and changes no branch, 
 
   ```text
   e47a903c70102d49021eb00fbc54d8e6568c68fa
-  README.md
+  .env.example
 
-  Auto-merging README.md
-  CONFLICT (content): Merge conflict in README.md
+  Auto-merging .env.example
+  CONFLICT (content): Merge conflict in .env.example
   ```
 
 - **Any other exit code:** the command failed, for example on a misspelled branch. Fix it and run it again.

@@ -30,13 +30,17 @@ Before you set anything up, settle the project's facts with the user, and write 
 
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
-| What drives the app | The platform skill, with the user's OK | README |
-| How the mock starts, and how a test picks a scenario | The project | README |
-| A test account, only where the tests walk a running product | The user names one, or how the project makes one, such as through its own API or seed script. Never their own account | README, with the secrets in the untracked `.env` |
-| Each environment, only where the tests walk a running product | The user names it. Production only inside a sandbox that they accepted, as Spec Workflow's [Choose where to walk](../spec-workflow/references/spec-from-code.md#choose-where-to-walk) describes | README, with the secrets in the untracked `.env` |
+| What drives the app | The platform skill, with the user's OK | The repository's manifest, such as `package.json`, and the runner's config |
+| How the mock starts, and how a test picks a scenario | The project | The runner's config, and one helper of the tests |
+| A test account, only where the tests walk a running product | The user names one, or how the project makes one, such as through its own API or seed script. Never their own account | The environment's file, by name, with the secrets in the untracked `.env` |
+| Each environment, only where the tests walk a running product | The user names it. Production only inside a sandbox that they accepted, as Spec Workflow's [Choose where to walk](../spec-workflow/references/spec-from-code.md#choose-where-to-walk) describes | A file of its own in the e2e repository, which the walk's command reads, as Spec Workflow's [Set it up for every environment](../spec-workflow/references/project-setup.md#set-it-up-for-every-environment) describes, with the secrets in the untracked `.env` |
 | The secrets, such as an emulator's PIN | The user | Untracked `.env` |
 
-The README names each `.env` key without its value, so the next setup knows what to ask for.
+`.env.example` names each `.env` key without its value, so the next setup knows what to ask for.
+
+In a repository that Spec Workflow creates, none of these facts goes into the README: it says what the product is, and for whom, in a few lines, as [One owner for every fact](../spec-workflow/references/writing-specs.md#one-owner-for-every-fact) says. A repository that it didn't create keeps its README as it is.
+
+**Why:** a fact that the tests read can't go stale without a test failing. A copy of it in the README can.
 
 - **Check the machine's tools, and install none of them.** When a tool is missing, such as Node, uv, or the Android SDK, stop and name it, with the command that would install it. Each person installs those their own way.
 - **Install the repository's own packages,** from its lockfile, such as with `npm ci`. That's part of running the project.

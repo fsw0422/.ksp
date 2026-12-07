@@ -5,7 +5,7 @@ description: "Set up, run and fix flow tests that drive an Android app on an emu
 
 # Android Device Tests
 
-Run an Android app's flow tests on an emulator: the app's own screens, driven through adb the way a user would. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. Where a `--from-code` run walks the real product, they live in the e2e repository. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in the README of the repository that holds the tests, and its secrets, such as the PIN, in its untracked `.env`. Read the README first. A new project has neither yet: [Set up the tests](#set-up-the-tests) says what to settle.
+Run an Android app's flow tests on an emulator: the app's own screens, driven through adb the way a user would. In a project built with Spec Workflow, the app runs as its mock, on made-up data, and the tests live in the frontend repository. Where a `--from-code` run walks the real product, they live in the e2e repository. This skill is general know-how. A project's own facts, such as which AVD and which ports, live in the repository that holds the tests: in the runner's settings and `.env.example`, with its secrets, such as the PIN, in its untracked `.env`. Read those first, and the README of a repository that Spec Workflow didn't create, which may hold such facts. A new project has none of them yet: [Set up the tests](#set-up-the-tests) says what to settle.
 
 What every platform shares is in [flow-tests](../flow-tests/SKILL.md): how to write a flow test, the pictures a run leaves, and the scripts that draw the clips, the sheets and the flow map. This skill adds what is Android's own.
 
@@ -38,8 +38,8 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#set-up-the-flow-tests)
 
 | Fact | Who decides | Where it goes |
 | --- | --- | --- |
-| The AVD | The user, or they OK a new one with a Google Play image, such as a Pixel 8 with Android 16 | README |
-| The ports | The defaults, console `5554` and gRPC `8554`, unless they're taken | README |
+| The AVD | The user, or they OK a new one with a Google Play image, such as a Pixel 8 with Android 16 | The runner's settings, in the tests' code |
+| The ports | The defaults, console `5554` and gRPC `8554`, unless they're taken | The runner's settings, in the tests' code |
 | The test Google account, only when the flows use Google's apps | The user names one, or makes one. Never their own | Untracked `.env` |
 | The screen lock PIN, only when the flows need a screen lock, such as for a passkey | The user, or they OK one you pick | Untracked `.env` |
 

@@ -42,7 +42,7 @@ There is no spec repository. Each repository holds the part of the spec that its
 | `<project>-backend` | The core, its adapters, the contract, and the specs of an API that other systems call, as its route tests | [Backend](backend.md) |
 | `<project>-e2e` | Scripts that start the real product on this machine, with every service, and the flow tests that walk the real product for a `--from-code` run | [The e2e repository](#the-e2e-repository) |
 
-Nothing else about the product is kept in a file of its own. [One owner for every fact](writing-specs.md#one-owner-for-every-fact) says where each kind of fact lives.
+Nothing else about the product is kept in a file of its own. [One owner for every fact](writing-specs.md#one-owner-for-every-fact) says where each kind of fact lives. The README of each repository that this workflow creates says what the product is, and for whom, in a few lines, and holds nothing else.
 
 **Why no spec repository:** a spec in a repository of its own has to be kept in step with the code by hand, in every change. A story that is a flow test, and a contract that both sides are checked against, can't fall out of step without a test failing.
 
@@ -63,7 +63,7 @@ Each repository is created with `git init -b main` and no remote. Set `core.comm
 | Job | What it holds | Who uses it |
 | --- | --- | --- |
 | Start the real product on this machine | Scripts that start every service, with the local infrastructure, and those scripts' own tests | The user, to try a change by hand, and a walk on this machine |
-| Walk the real product | Flow tests, and what each environment needs: its facts in the README, and its secrets in the untracked `.env` | A [`--from-code`](spec-from-code.md) run |
+| Walk the real product | Flow tests, and what each environment needs: its facts in a file of its own, and its secrets in the untracked `.env` | A [`--from-code`](spec-from-code.md) run |
 
 ```mermaid
 flowchart TD
@@ -75,11 +75,12 @@ flowchart TD
     Device -->|Yes| Install[Start every service, put the app on the device, and say it's ready]
     Device -->|No| Ask[Ask the user to connect it]
     Env -->|This machine| Local[Start every service, then walk in a test browser or on an emulator]
-    Env -->|Production's sandbox, or a test environment| Remote[Start nothing, and walk at the address in the README]
+    Env -->|Production's sandbox, or a test environment| Remote[Start nothing, and walk at the address in the environment's file]
 ```
 
 - **It starts every service that the product needs,** in the right order: the local stand-ins, each backend service, and the frontend. One command does it.
 - **It takes the change's name,** and starts that change's worktree of each repository, or the parent's where the change has none, such as `./run.sh setup 001-initial-call-feature`.
+- **Run with no argument, or a wrong one, it says how it's used:** what it takes, such as `setup <change>` and `test <environment>`, and each environment that has a file. Its own tests check that text, so it can't fall behind the command.
 - **A try by hand is the user's own:** a web app at a local address, in their own browser, and a mobile app on their own device, connected by cable or over the network. No script and no agent taps through it.
 - **A walk is a flow test's:** in a test browser or on an emulator, never on a person's phone. It runs where [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox, in a test environment, or on this machine.
 - **Its flow tests walk only the real product,** and only for a story that has no mock yet. A story that is decided on a mock has its flow tests in the frontend repository, and no change waits for a walk of the real product.
@@ -87,7 +88,7 @@ flowchart TD
 - **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API aren't backend tests: they call the running product from outside, so they live here.
 - **Its own scripts have tests,** and those replace every real start with a stub, so testing them starts nothing.
 - **It stops only what it started.**
-- **Its secrets stay in its untracked `.env`,** and its README names each key without its value. An account for trying or walking is made for that purpose, and is never the user's own.
+- **Its secrets stay in its untracked `.env`,** and its `.env.example` names each key without its value. An account for trying or walking is made for that purpose, and is never the user's own.
 - **It changes like any other repository:** in a worktree of the change that needs it, such as one that adds a service to start.
 
 Set it up with the user's OK, when the product has both a frontend and a backend, or at the first `--from-code` run of a product. That holds for a product that has an e2e suite of its own too: the run's flow tests are written from scratch here, as [The product plays the mock](spec-from-code.md#the-product-plays-the-mock) says.
@@ -105,7 +106,7 @@ Set it up with the user's OK, when the product has both a frontend and a backend
 A new e2e repository can walk in all three environments from its first day, even when only this machine is in use yet. Production and a test environment are then one entry away, and need no rebuild.
 
 - **One command walks, and takes the environment's name,** such as `./run.sh test local`, `./run.sh test staging`, or `./run.sh test production`. Only `local` starts anything. The others walk at the address that their entry gives.
-- **Each environment is one entry:** its facts in the README, as [Choose where to walk](spec-from-code.md#choose-where-to-walk) lists them, and its keys in the untracked `.env`, such as `STAGING_BASE_URL`. An environment without an entry can't be walked.
+- **Each environment is one entry: a file of its own,** such as `environments/staging.yaml`, which the command reads. It holds the environment's facts, as [Choose where to walk](spec-from-code.md#choose-where-to-walk) lists them. Its address is one of them, and lives nowhere else: only its secrets stay in the untracked `.env`, such as `STAGING_BUYER_PASSWORD`. An environment without an entry can't be walked. The README names no environment.
 - **Each flow test names the environments that it may run in,** and the command runs only those. A path that production's sandbox doesn't cover never names production, so no run can walk it there by mistake.
 - **The command refuses production** until its entry holds the sandbox that the user accepted.
 - **A helper that makes test data refuses to run in production.** There, a flow test uses only what the sandbox holds. In a test environment and on this machine, it makes what it needs on the way.
@@ -115,31 +116,3 @@ A new e2e repository can walk in all three environments from its first day, even
 > Example: a shop's e2e repository is set up before the launch, with one entry, `local`. Its checkout tests name `local` only. After the launch, the user accepts a sandbox, production gets its entry, and the cart and address tests add `production` to their names. The declined-card test adds `staging`, and never `production`.
 
 **Why from the first day:** an e2e repository that can only start things here has to be rebuilt once a product goes live, and by then every flow test assumes that it may make data and reach every service directly.
-
-## A workspace set up the old way
-
-An older workspace can have a spec repository, such as `<project>-specs`, and an e2e repository that holds the product's tests, such as `<project>-e2e`. In the end, the spec repository is gone: everything in it has moved, or was dropped on purpose. The e2e repository stays. Don't delete, move, or rewrite either repository on your own. Say what you found, and propose the move as changes of their own:
-
-| What the old workspace has | Where it goes |
-| --- | --- |
-| A feature document's rules about what a user sees, and its journey map | Steps of flow tests, each with its ID and description. In the e2e repository while the product has no mock for that story, and in the frontend repository once it has one |
-| Its rules that no screen shows | Titles of backend tests |
-| Contracts | The backend repository's contract |
-| A decision record that still holds | The message of the commit that moves its feature, as a [decision record](writing-specs.md#write-a-decision-record) with the date of the old one |
-| A decision record that no longer holds | Nowhere. The old repository's history still has it |
-| Pages about the architecture and the deployment | Nowhere as files. `--from-code` draws both from the code, as tabs of the flow map, with the [architecture-map](../../architecture-map/SKILL.md) skill. A sentence that the code can't show is a rule: it goes to the test that proves it, or the user decides where it lives. A promise about a release, such as what a rollback never undoes, goes in the README, where the Deployment tab shows it beside the release steps that it reads from the code |
-| Other architecture pages, such as a domain model or a data card | Nowhere. The code says how it's built, and `--from-code` draws its calls |
-| Research | Nowhere, apart from a number that a moved decision argues from |
-| The e2e repository's flow tests | They stay, and walk the real product. A story moves to the frontend repository once the product has a fake for it, and walks the mock from then on |
-| The e2e repository's start scripts, and their own tests | They stay, as [The e2e repository](#the-e2e-repository) describes |
-| An e2e repository that can walk only on this machine | It learns the other environments, as [Set it up for every environment](#set-it-up-for-every-environment) describes: an entry for each one, and flow tests that name where they may run. That's a change of its own |
-
-> Example: an old workspace's page for Sign in has the rule `AUTH-004`, and the e2e repository already walks Sign in on the real product. `AUTH-004` becomes the description of that walk's step, in the e2e repository, and the page can go. The step moves to the frontend later, with the first change to Sign in, which writes its fake.
-
-- **Keep each rule's ID when it moves,** so the tests that name it still point at it.
-- **Move one story at a time,** each as a change with its own review.
-- **Show what would be dropped before it's dropped.** List each page that goes nowhere, with one line on what it says, and let the user take out what they still want.
-- **Remove the spec repository last,** when nothing in it is still needed, and only with the user's OK for that exact step. Say what removing it deletes: its worktrees, its branches, and its history on this machine. Archiving it instead keeps the history.
-- **Until the user agrees,** work in that workspace as its repositories' READMEs say.
-
-**Why not on your own:** a spec repository can hold decisions that exist nowhere else. Moving one breaks every link to it, and deciding where a fact lives is the user's call.

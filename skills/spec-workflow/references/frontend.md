@@ -39,7 +39,7 @@ Do this once, when the product has no frontend yet.
    - one plain screen that starts
    - the one interface that its screens ask for data, with [the fake](#answer-from-a-fake) behind it
    - the flow tests' runner and helpers, as the platform's skill and [flow-tests](../../flow-tests/SKILL.md#set-up-the-flow-tests) say: what starts the mock, picks a scenario, and takes the step pictures
-   - a README with the facts those skills list, and a `.gitignore` that covers `.env` and the runs' pictures
+   - a README of a few lines that says what the product is, and for whom, as [One owner for every fact](writing-specs.md#one-owner-for-every-fact) says, a `.env.example` where the tests need a setting, and a `.gitignore` that covers `.env` and the runs' pictures. The facts that those skills list go into the runner's config and the tests' helper, never into the README
 6. **Commit it** on `main` with a plain subject, such as `Set up the frontend`, and the technology's decision record in its message.
 
 > Example: the user wants a language-class app for phones. Ask "Android, iPhone, or both?" first. For both, offer one shared codebase for both phones against two native apps: the first is half the work and waits for some new phone features, the second fits each phone best and is built twice. Say which you'd pick for a first release.
@@ -62,7 +62,7 @@ The mock is the app itself, running on made-up data. It shows the journey, and n
 ### Answer from a fake
 
 - **Give the screens one interface** for everything the backend will do, such as "load a Class" and "pause it". The fake answers behind it now, and the real client will answer behind it later. No screen knows which one it has.
-- **A scenario is a named set of answers** that brings up one path, such as "the audio fails once". A flow test starts the mock in the scenario its path needs. How a scenario is picked is the project's choice, written in the README: a setting when the app starts, or a start link.
+- **A scenario is a named set of answers** that brings up one path, such as "the audio fails once". A flow test starts the mock in the scenario its path needs. How a scenario is picked is the project's choice: a setting when the app starts, or a start link. One helper of the tests does it, such as `startIn('the audio fails once')`, so the tests show how, and no page has to say it.
 - **Keep the fake dumb.** A scenario gives each answer. It doesn't work one out. A fake that counts Pauses is a second backend, and it will disagree with the first.
 - **For a step that shows waiting, the fake holds its answer** until the test lets it go. Never use a fixed wait.
 - **Make the data up,** and make it look real: a learner called Ada, a Class from last Tuesday. Never copy a real person's data.

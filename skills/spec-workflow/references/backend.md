@@ -27,7 +27,7 @@ Do this once, when the product has no backend yet.
    - [the structure](#the-structure) below
    - [local infrastructure](#local-runs-first) that one command starts
    - one route that answers through every layer, such as a health check
-   - a README that says how to start it, a `.env.example`, and a `.gitignore` that covers `.env`
+   - a README of a few lines that says what the product is, and for whom, as [One owner for every fact](writing-specs.md#one-owner-for-every-fact) says, a `.env.example`, and a `.gitignore` that covers `.env`
 5. **Commit it** on `main` with a plain subject, such as `Set up the backend`, and the technology's decision records in its message.
 
 Don't set up a cloud account, a deployment, or a release pipeline now. Those come when the user asks for them.
@@ -100,7 +100,7 @@ The backend must start on this machine, with nothing in the cloud, before its fi
 - **Write the infrastructure as code under `infra/`,** and apply it to the stand-in first. The same definitions make the cloud's later.
 - **A third party gets a stand-in adapter for local runs,** picked by a setting, such as an email adapter that writes each email to the log.
 - **`.env.example` names every setting,** with safe values for a local run and no secret. Real values live in the untracked `.env`.
-- **One command starts it,** and the README names it.
+- **One command starts it,** under a usual name that nobody has to look up, such as `./run.sh` or the manifest's `start` script. The README doesn't name it. A command that takes arguments says how it's used when it's run without them.
 - **Check the machine's tools, and install none of them.** When one is missing, such as Docker, stop and name it, with the command that would install it.
 
 **Why:** a backend that starts locally can be tried, tested, and shown at once, and costs nothing. One that needs the cloud makes every later step wait for an account, a network, and a bill.

@@ -12,6 +12,8 @@ SKILL = Path(__file__).resolve().parent.parent
 SCRIPT = SKILL / 'scripts' / 'check_pages.py'
 PLACE = re.compile(r'`([^`\s:]+):(\d+)`(?: "([^"]+)")?')
 COMMIT = re.compile(r'^\| (\w+) \| `([0-9a-f]{7})` \|$', re.MULTILINE)
+PROMISE_PLACE = '`backend/.github/workflows/release.yml:3`'  # the comment that holds the example's release promise
+PROMISE = f'{PROMISE_PLACE} "never makes retained audio public"'
 
 
 def has_chrome():
@@ -106,7 +108,7 @@ class CheckTest(unittest.TestCase):
 
         code, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 84: "Local": e2e/README.md starts with no repository '
+        self.assertIn('pages/deployment.md, line 84: "Local": e2e/run.sh starts with no repository '
                       'that the commit table names.', lines)
         self.assertEqual(code, 1)
 
@@ -229,7 +231,7 @@ class CheckTest(unittest.TestCase):
     def test_a_place_in_a_repository_that_no_code_names_is_told(self):
         _, lines = self.check(leave_out=('e2e',))
 
-        self.assertIn('pages/deployment.md, line 85: "Local": e2e/README.md starts with e2e, which no --code names.',
+        self.assertIn('pages/deployment.md, line 85: "Local": e2e/run.sh starts with e2e, which no --code names.',
                       lines)
 
     def test_a_checkout_must_be_named_by_its_repository(self):
@@ -261,27 +263,38 @@ class CheckTest(unittest.TestCase):
 
         _, lines = self.check()
 
-        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public": line 44 of '
-                      'backend/README.md doesn\'t hold the words "never deletes retained audio".', lines)
+        self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public": line 3 of '
+                      'backend/.github/workflows/release.yml doesn\'t hold the words "never deletes retained audio".',
+                      lines)
 
     def test_a_release_promise_needs_the_words_in_quotes(self):
-        self.write_pages(deployment={'`backend/README.md:44` "never makes retained audio public"':
-                                     '`backend/README.md:44`'})
+        self.write_pages(deployment={PROMISE: PROMISE_PLACE})
 
         _, lines = self.check()
 
         self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no words '
-                      'in quotes after its place, such as `backend/README.md:44` "never makes retained audio public".',
-                      lines)
+                      f'in quotes after its place, such as {PROMISE}.', lines)
 
     def test_a_release_promise_takes_no_reason_in_its_place(self):
-        self.write_pages(deployment={'`backend/README.md:44` "never makes retained audio public"':
-                                     'Not in the code: everyone knows it'})
+        self.write_pages(deployment={PROMISE: 'Not in the code: everyone knows it'})
 
         _, lines = self.check()
 
         self.assertIn('pages/deployment.md, line 103: "A rollback never makes retained audio public" names no place '
                       'in the code, such as `backend/src/Main.ts:41`.', lines)
+
+    def test_a_release_promise_may_be_quoted_from_a_readme(self):
+        backend = self.checkouts['backend']
+        (backend / 'README.md').write_text('# Product\n\nA rollback never makes retained audio public.\n')
+        git(backend, 'add', '-A')
+        git(backend, 'commit', '-q', '-m', 'A README with a promise')
+        self.heads['backend'] = git(backend, 'rev-parse', '--short=7', 'HEAD')
+        self.write_pages(deployment={PROMISE: '`backend/README.md:3` "never makes retained audio public"'})
+
+        code, lines = self.check()
+
+        self.assertEqual([line for line in lines if line.startswith('pages/')], [])
+        self.assertEqual(code, 0)
 
     def test_a_deployment_page_without_its_release_section_is_told(self):
         self.write_pages(deployment={'## Release and rollback': '## Releases'})
