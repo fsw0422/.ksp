@@ -1,6 +1,6 @@
 # AUDIO-001, AUDIO-002: Reopening a Class
 
-What crosses the network when a learner reopens a Class, and its audio loads. Under the diagram, a table says where each participant and each message was read.
+What crosses the network when a learner reopens a Class, and its audio loads. Click a message's number to see what it sends and where it was read, or a participant's box to see where it was read.
 
 | Repository | Commit |
 | --- | --- |
