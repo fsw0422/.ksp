@@ -7,6 +7,9 @@ A page is Markdown: headings, text, lists, tables, and Mermaid diagrams in ```me
 its tab's title. Each diagram is drawn as a picture, by the mermaid-image skill's script, so the map's page still
 loads nothing from the network. HTML inside a page is shown as text.
 
+A sequence diagram with a table of its steps under it shows as its SVG, without the table: a click on a number or a
+box opens that row, as sequence_steps.py describes.
+
 A place in the code, such as `client/src/api/Main.ts:41`, shows as `Main.ts:41`. With --code, the map keeps the
 checkout of each repository, and each place opens there in VS Code or IntelliJ IDEA, as page_code.py describes.
 """
@@ -29,22 +32,28 @@ from map_page import counted, picture_size  # noqa: E402
 from page_code import record  # noqa: E402
 from page_files import FLOWS, FOLDER, NAME, digest, drawn, sources  # noqa: E402
 from page_places import commits_of, shown  # noqa: E402
+from sequence_steps import fold, inlined, steps  # noqa: E402
 
 MERMAID = Path(__file__).resolve().parents[2] / 'mermaid-image' / 'scripts' / 'render.py'
 IMAGE = re.compile(r'!\[[^\]]*\]\(')  # Markdown's image form, which a page shows as a link
 SCALE = 2  # mermaid-image saves two picture pixels for each pixel on the page
 DIAGRAM = ('<figure class="diagram"><img src="{src}" alt="Diagram {number}" width="{width}" height="{height}">'
            '</figure>\n')
+SEQUENCE = ('<figure class="diagram sequence" data-picture="{src}" aria-label="Diagram {number}">{svg}</figure>\n'
+            '<p class="steps-hint">Click a number to see what its message sends and where it was read, or a box to '
+            'see where it was read.</p>\n')
 NOT_DRAWN = ('<figure class="diagram"><pre><code>{source}</code></pre>'
              "<figcaption>This diagram can't be drawn: {why}</figcaption></figure>\n")
 
 
 def mermaid(source, picture):
-    """Draw one diagram as a PNG, with the mermaid-image skill. A ValueError says why it can't be drawn."""
+    """Draw one diagram as a PNG, and as the SVG beside it, with the mermaid-image skill. A ValueError says why it
+    can't be drawn."""
     text = picture.with_suffix('.mmd')
     text.write_text(source, encoding='utf-8')
     try:
-        done = subprocess.run([sys.executable, '-I', str(MERMAID), str(text), str(picture)],
+        done = subprocess.run([sys.executable, '-I', str(MERMAID), str(text), str(picture),
+                               str(picture.with_suffix('.svg'))],
                               capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError(str(error)) from error
@@ -61,13 +70,18 @@ class Page:
         self.into, self.address, self.draw_diagram = drawn(folder, name), f'{FOLDER}/{name}', draw_diagram
         self.pictures, self.notes, self.diagrams = [], [], 0
         self.sources = {}  # each drawn diagram's Mermaid text, by its picture's name
+        self.vectors = []  # the SVGs that the page shows
 
-    def diagram(self, source):
-        """The picture of a diagram, named after its text, so a diagram that didn't change isn't drawn again."""
+    def diagram(self, source, rows=None, inline=None):
+        """The picture of a diagram, named after its text, so a diagram that didn't change isn't drawn again.
+
+        With `rows`, the steps of a sequence diagram, it shows the diagram's SVG with its steps, rendered by `inline`.
+        """
         self.diagrams += 1
         picture = self.into / f'{hashlib.sha256(source.encode()).hexdigest()[:16]}.png'
+        vector = picture.with_suffix('.svg')
         try:
-            if not picture.is_file():
+            if not picture.is_file() or (rows and not vector.is_file()):
                 self.draw_diagram(source, picture)
             width, height = picture_size(picture) or (0, 0)
             if not (width and height):
@@ -78,8 +92,25 @@ class Page:
             return NOT_DRAWN.format(source=html.escape(source), why=html.escape(first_line(error)))
         self.pictures.append(f'{self.address}/{picture.name}')
         self.sources[picture.name] = source
-        return DIAGRAM.format(src=f'{self.address}/{picture.name}', number=self.diagrams,
-                              width=width // SCALE, height=height // SCALE)
+        shown = DIAGRAM.format(src=f'{self.address}/{picture.name}', number=self.diagrams,
+                               width=width // SCALE, height=height // SCALE)
+        return self.with_steps(source, rows, inline, picture, shown) if rows else shown
+
+    def with_steps(self, source, rows, inline, picture, shown):
+        """A sequence diagram as its SVG, with the steps that a click on it opens. Without its SVG, it shows as its
+        picture, with its steps listed under it."""
+        listed, loose = steps(rows, source, inline)
+        if loose:
+            self.notes.append(f"{self.address}.md: diagram {self.diagrams} shows no {', '.join(loose)}, so "
+                              f"{'that row shows' if len(loose) == 1 else 'those rows show'} under it. Name each row "
+                              'as a box or a message number of the diagram.')
+        vector = picture.with_suffix('.svg')
+        svg = vector.read_text(encoding='utf-8') if vector.is_file() else ''
+        if '<svg' not in svg:
+            return shown + listed.replace(' hidden>', '>')
+        self.vectors.append(vector.name)
+        return SEQUENCE.format(src=f'{self.address}/{picture.name}', number=self.diagrams,
+                               svg=inlined(svg, f'p-{self.address.rsplit("/", 1)[1]}-{self.diagrams}')) + listed
 
 
 def first_line(error):
@@ -94,7 +125,8 @@ def reader(page):
 
     def fence(_renderer, tokens, at, options, env):
         if tokens[at].info.strip() == 'mermaid':
-            return page.diagram(tokens[at].content)
+            return page.diagram(tokens[at].content, (tokens[at].meta or {}).get('steps'),
+                                lambda children: markdown.renderer.renderInline(children, options, env))
         return plain_block(tokens, at, options, env)
     markdown.add_render_rule('fence', fence)
     plain_code = markdown.renderer.rules['code_inline']
@@ -127,13 +159,14 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
     text = source.read_text(encoding='utf-8')
     if IMAGE.search(text):
         page.notes.append(f'{page.address}.md: an image is shown as a link. A page draws only Mermaid diagrams.')
-    tokens = markdown.parse(text)
+    tokens = fold(markdown.parse(text))
     text = markdown.renderer.render(tokens, markdown.options, {})
     title = title_of(tokens, name)
     if read_parts and (reason := keep_parts(page.into, page.sources, read_parts)):
         page.notes.append(f"{page.address}.md: the boxes and arrows of its diagrams can't be read: {reason}. "
                           'A comparison of two maps shows their pictures only.')
-    kept = {picture.rsplit('/', 1)[1] for picture in page.pictures} | {'page.html', 'page.json', PARTS}
+    kept = {picture.rsplit('/', 1)[1] for picture in page.pictures} | set(page.vectors) | {
+        'page.html', 'page.json', PARTS}
     for file in page.into.iterdir():
         if file.name not in kept:
             file.unlink()

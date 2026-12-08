@@ -1,11 +1,13 @@
 """Render a Mermaid diagram to a PNG image, offline.
 
-Usage: python3 -I render.py diagram.mmd diagram.png
+Usage: python3 -I render.py diagram.mmd diagram.png [diagram.svg]
 
 The bundled Mermaid copy in ../assets draws the diagram in a windowless,
 throwaway copy of the browser MCP's Chrome for Testing. It uses an empty profile
 and blocks network access, so it never touches the shared browser, and the
 diagram never leaves this machine. Set MERMAID_IMAGE_BROWSER to use another Chromium.
+With a third path, it also saves the SVG that Mermaid drew, which a page can show and
+make clickable.
 """
 import html
 import math
@@ -118,15 +120,21 @@ def is_blank(png, work):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     source = Path(sys.argv[1]).read_text()
     png = Path(sys.argv[2]).resolve()
-    png.unlink(missing_ok=True)
+    vector = Path(sys.argv[3]).resolve() if len(sys.argv) == 4 else None
+    for path in (png, vector):
+        if path:
+            path.unlink(missing_ok=True)
     browser = find_browser()
     with tempfile.TemporaryDirectory() as work:
-        size = save_png(browser, work, draw_svg(browser, work, source), png)
-    print(f'{png}: {size} CSS pixels, saved at {SCALE}x')
+        svg = draw_svg(browser, work, source)
+        size = save_png(browser, work, svg, png)
+    if vector:
+        vector.write_text(svg, encoding='utf-8')
+    print(f'{png}: {size} CSS pixels, saved at {SCALE}x' + (f', and {vector}' if vector else ''))
 
 
 if __name__ == '__main__':

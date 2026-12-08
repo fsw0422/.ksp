@@ -385,6 +385,26 @@ A page whose first heading starts with spec IDs, as a step's name does, such as 
   Sequence pages: 4, for 6 of the map's 7 spec IDs. Without one: AUDIO-003.
   ```
 
+#### A click on a step shows what it sends
+
+Under each sequence diagram, the page has a table of its steps, `| Part | Data | Read from |`, with a row for each participant and each numbered message. The map doesn't show that table. It shows the diagram as the SVG that Mermaid drew, and each row opens from the diagram:
+
+- **A click on a message's number, or on its text,** opens a card beside it with the message, its `Data`, and its `Read from`, one place of the code on each line. Words after a place stay on its line, such as `Api.ts:20 send it`.
+- **A click on a participant's box** opens where it was read from.
+- **Another click on it, a click elsewhere, or Esc closes the card.** In the dialog, the next Esc closes the dialog.
+- **A row that names nothing the diagram shows,** such as message 7 of a diagram of 6, stays under the diagram as a list, and the report names it:
+
+  ```text
+  pages/audio-001-reopening-a-class.md: diagram 1 shows no 7, so that row shows under it. Name each row as a box or a message number of the diagram.
+  ```
+
+- **The map's page still loads nothing.** The SVG is part of the page, with IDs of its own, so two diagrams never share an arrowhead. A comparison of two maps still shows each diagram's picture, and lines up the steps one by one, as it does a table's rows.
+- **A diagram without its SVG,** such as one drawn before, is drawn again. If it still has none, it shows as its picture, with its steps listed under it.
+
+Any other table, such as the commits at the top, or one under a flowchart, shows as a table.
+
+**Why a click and not a table:** the table repeats every number of the diagram, far below it, so the reader looks back and forth. A card beside the number shows the message's data and code where the reader already looks.
+
 **Why from the spec ID:** a reader asks how one rule works, on the screen that shows it. One rule has one path through the network, so its diagram stays small enough to read. A diagram of every flow at once doesn't.
 
 ### Compare two maps

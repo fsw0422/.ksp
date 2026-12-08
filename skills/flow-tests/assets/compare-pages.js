@@ -76,6 +76,13 @@
           found.push({ kind: 'li', list: node.tagName, node: item, key: 'li|' + plain(item) });
         });
       } else if (node.matches('figure.diagram')) {
+        var svg = node.querySelector('svg');
+        if (svg && node.dataset.picture) {  // a sequence diagram with steps shows its SVG, and compares its picture
+          var drawn = document.createElement('img');
+          drawn.setAttribute('src', node.dataset.picture);
+          drawn.setAttribute('alt', node.getAttribute('aria-label') || 'Diagram');
+          svg.replaceWith(drawn);
+        }
         var image = node.querySelector('img');
         var file = image ? image.getAttribute('src') : '';
         if (image) placePicture(page.holder, image, file);

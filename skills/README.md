@@ -101,7 +101,8 @@ and description, and a step with no screen, such as a call to an API, shows as
 a box of text. It needs only Python 3. `map_pages.py` draws each Markdown page
 of the map folder into a tab beside the flows, with its Mermaid diagrams as
 pictures. A page whose title starts with spec IDs is a sequence page: it gets
-no tab, and opens from each screen that names one of its IDs. Each place in
+no tab, and opens from each screen that names one of its IDs, where a click on
+a step's number opens what it sends and where it was read. Each place in
 the code that a page names shows as its file's name and line, with links that
 open it in VS Code and IDEA. It runs with
 `uv run --no-project --with markdown-it-py`. Each branch

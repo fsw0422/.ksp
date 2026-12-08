@@ -31,6 +31,8 @@ flowchart TD
 
 The script prints the image's path and size, such as `/…/restore.png: 392x534 CSS pixels, saved at 2x`. A diagram takes about a second.
 
+A third path, such as `restore.svg`, also saves the SVG that Mermaid drew. flow-tests puts it into a page, where its parts can be clicked.
+
 ## Draw for a phone screen
 
 - Draw flows top-down, with `flowchart TD`. Use left-to-right only for 4 boxes or fewer, because a wide image turns into a thin strip on a phone.

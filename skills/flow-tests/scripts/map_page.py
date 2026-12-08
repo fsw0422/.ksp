@@ -11,7 +11,7 @@ from screen_tree import each
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
 STYLES = 'flow-map.css', 'map-compare.css'
 # The page's script: the map's own, then the comparison's, whose files share one object and need this order.
-SCRIPTS = ('flow-map.js', 'compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-pages.js',
+SCRIPTS = ('flow-map.js', 'sequence-steps.js', 'compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-pages.js',
            'compare-branches.js', 'compare-view.js', 'compare-steps.js', 'compare.js')
 BOX = 320, 378              # the most room a picture takes: a phone screen fills its height, a browser window its width
 PHONE = 1080, 2400          # the shape to draw when no picture gives its own, such as a made-up picture

@@ -274,6 +274,30 @@ dialog::backdrop { background: var(--veil); }
 .page table { border-collapse: collapse; background: var(--card); font-size: 13px; }
 .page th, .page td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .page th { color: var(--soft); font-weight: 600; white-space: nowrap; }
+/* A sequence diagram's steps: a click on a number, a message or a box opens a card with its step, beside it. */
+.page { position: relative; }
+.page .diagram svg { display: block; max-width: none; }
+.page .sequence .step { cursor: pointer; }
+.page .sequence .step-target { fill: transparent; }
+.page .sequence .step:hover .step-target, .page .sequence .step.on .step-target { fill: rgb(31 79 209 / 0.28); }
+.page .sequence .step.on text.sequenceNumber { font-weight: 700; }
+.page .sequence text.messageText.step:hover, .page .sequence text.messageText.step.on { fill: #1f4fd1 !important; }
+.page .sequence g.step:hover rect.actor, .page .sequence g.step.on rect.actor { stroke: #1f4fd1; stroke-width: 2px; }
+.page .steps-hint { color: var(--soft); font-size: 12px; }
+.page .steps { list-style: none; padding: 0; }
+.page .steps li, .page .step-card { padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.page .steps p, .page .step-card p { margin: 0 0 6px; }
+.page .step-card {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  width: min(640px, calc(100% - 16px));
+  max-width: none;
+  margin: 0;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.page .step-card > button { float: right; margin-left: 8px; }
+.page .read div + div { margin-top: 2px; }
 
 /* A rule's sequence, in a dialog: its page as under a tab, without the tab's own frame. */
 #sequence { max-width: 94vw; }
