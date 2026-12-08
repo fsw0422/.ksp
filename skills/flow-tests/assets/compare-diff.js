@@ -18,12 +18,34 @@
   };
   C.counted = function (number, word) { return number + ' ' + word + (number === 1 ? '' : 's'); };
 
-  // A title with its rules' IDs on a line of their own, as the map shows a step's name.
-  C.titled = function (target, title) {
+  // A title with its rules' IDs on a line of their own, as the map shows a step's name. With `opens`, an ID that has a
+  // sequence page is the button that `opens(id)` gives, as on the map.
+  C.titled = function (target, title, opens) {
     var rules = RULES.exec(title);
-    if (rules) target.appendChild(C.el('span', 'rule', rules[1]));
+    if (rules) {
+      var ids = C.el('span', 'rule');
+      rules[1].split(/, ?/).forEach(function (id, at) {
+        if (at) ids.append(', ');
+        ids.append((opens && opens(id)) || id);
+      });
+      target.appendChild(ids);
+    }
     target.appendChild(C.el('span', 'title', rules ? rules[2] : title));
     return target;
+  };
+
+  // The sequence page of each spec ID, from the first of the maps' views that has one: {id: page}. A sequence page is
+  // a page whose title starts with spec IDs.
+  C.rulePages = function (views) {
+    var found = {};
+    views.forEach(function (view) {
+      Object.keys((view && view.pages) || {}).sort().forEach(function (name) {
+        var rules = RULES.exec(view.pages[name].title || '');
+        if (!rules) return;
+        rules[1].split(/, ?/).forEach(function (id) { if (!found[id]) found[id] = view.pages[name]; });
+      });
+    });
+    return found;
   };
 
   // The longest run that two lists share, as steps: {was, now} for what stays, {was} for what went, and {now} for

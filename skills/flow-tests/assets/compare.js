@@ -105,7 +105,7 @@
     return Promise.all(pages.map(C.pageDiff)).then(function (diffs) {
       pages.forEach(function (page, at) { page.diff = diffs[at]; page.says = diffs[at].says; });
       return { from: from, to: to, flows: flows, pages: pages, others: others, clashes: clashes,
-               parentLabel: parentLabel, notes: notes };
+               parentLabel: parentLabel, notes: notes, rules: C.rulePages([toView, fromView]) };
     });
   }
   function labelOf(id) {
@@ -117,12 +117,12 @@
     C.drawPanel(result, {
       pick: function (flow) {
         var number = C.numberOf(flow.name);
-        if (number === null) { C.showSteps(flow, result.from, result.to); return; }
+        if (number === null) { C.showSteps(flow, result.from, result.to, result.rules); return; }
         C.openTab('');
         list.value = list.value === number ? '' : number;
         list.dispatchEvent(new Event('change'));
       },
-      steps: function (flow) { C.showSteps(flow, result.from, result.to); },
+      steps: function (flow) { C.showSteps(flow, result.from, result.to, result.rules); },
       page: function (page) { C.openTab(page.name); }
     });
     C.markBoard(result.flows);

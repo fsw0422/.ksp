@@ -46,6 +46,10 @@ class CompareRules(unittest.TestCase):
     def test_a_flow_that_the_change_and_its_parent_both_walked_since_clashes(self):
         self.assertEqual(self.found['parentMovedOn']['clashes'], ['again'])
 
+    def test_a_spec_id_opens_the_sequence_page_of_the_first_map_that_has_one(self):
+        self.assertEqual(self.found['rulePages'], {'AUDIO-001': 'a-open', 'AUDIO-002': 'a-open',
+                                                   'AUDIO-003': 'b-pause'})
+
 
 if __name__ == '__main__':
     unittest.main()

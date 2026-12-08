@@ -189,6 +189,51 @@
   function openerOf(name) { return document.querySelector('[data-sequence="' + CSS.escape(name) + '"]'); }
   C.openTab = function (name) { var opener = tabOf(name) || openerOf(name); if (opener) opener.click(); };
 
+  // A spec ID in the comparison, such as on a step's card, opens its sequence page: this map's, or else the other
+  // map's, which comes into the dialog with a line that says whose page it is. `rules` gives each ID's page, as
+  // C.rulePages finds it. An ID without a page stays plain text.
+  C.ruleOpener = function (rules) {
+    return function (id) {
+      var page = rules[id];
+      if (!ownPage(id) && !page) return null;
+      var button = C.button('', id, function (event) {
+        event.stopPropagation();
+        C.openRule(id, page);
+      });
+      button.title = 'Show its sequence' + (page ? ': ' + page.title : '');
+      return button;
+    };
+  };
+  function ownPage(id) {
+    return Array.prototype.find.call(document.querySelectorAll('#sequence .page[data-rules]'), function (page) {
+      return page.dataset.rules.split(' ').indexOf(id) !== -1;
+    });
+  }
+  C.openRule = function (id, page) {
+    var own = ownPage(id);
+    if (own) window.FlowMap.showSequence(own.id.slice('page-'.length));
+    else C.pageText(page).then(function (text) { showElsewhere(id, page, text); });
+  };
+  function showElsewhere(id, page, text) {
+    var sheet = window.FlowMap.sequenceDialog().querySelector('.sequence-sheet');
+    var article = document.getElementById('page-elsewhere') || sheet.appendChild(el('article', 'page'));
+    article.id = 'page-elsewhere';
+    article.innerHTML = text || '';
+    // Its pictures are the other map's.
+    article.querySelectorAll('img[src]').forEach(function (image) {
+      image.src = C.at(page.holder, image.getAttribute('src'));
+    });
+    article.querySelectorAll('[data-picture]').forEach(function (figure) {
+      figure.dataset.picture = C.at(page.holder, figure.dataset.picture);
+    });
+    var line = el('p', 'compare-line');
+    line.append('From ', el('b', '', page.holder.label || 'the other map'), text
+      ? ': this map has no sequence page for ' + id + '.' : ": its page for " + id + " couldn't be read.");
+    article.insertBefore(line, article.firstChild);
+    window.FlowSteps.ready(article);
+    window.FlowMap.showSequence('elsewhere');
+  }
+
   C.showPage = function (page, diff, fromLabel) {
     var tab = tabOf(page.name), article = document.getElementById('page-' + page.name);
     if (!article) return;

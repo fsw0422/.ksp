@@ -81,6 +81,9 @@
           var drawn = document.createElement('img');
           drawn.setAttribute('src', node.dataset.picture);
           drawn.setAttribute('alt', node.getAttribute('aria-label') || 'Diagram');
+          ['width', 'height'].forEach(function (side) {  // the picture is drawn at twice the SVG's size
+            if (svg.getAttribute(side)) drawn.setAttribute(side, svg.getAttribute(side));
+          });
           svg.replaceWith(drawn);
         }
         var image = node.querySelector('img');

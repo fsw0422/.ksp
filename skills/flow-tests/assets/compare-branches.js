@@ -44,7 +44,7 @@
 
   // The table, in a dialog. `link` gives each branch's address, with the comparison that fits it.
   C.showBranches = function (heads, views, link) {
-    var rows = C.walkedBy(heads, views);
+    var rows = C.walkedBy(heads, views), opens = C.ruleOpener(C.rulePages(views));
     var sheet = document.getElementById('branches-view') || document.body.appendChild(el('dialog', 'branches-view'));
     sheet.id = 'branches-view';
     sheet.textContent = '';
@@ -67,7 +67,7 @@
       var line = el('tr', (row.touched.length > 1 ? 'shared' : row.touched.length ? '' : 'untouched') + (row.page ? ' page-row' : ''));
       var named = el('div', 'named');
       if (row.page) named.appendChild(el('span', 'rule', 'PAGE'));
-      C.titled(named, row.title);
+      C.titled(named, row.title, opens);
       if (row.touched.length > 1) named.appendChild(el('span', 'tag', row.touched.length + ' branches'));
       line.appendChild(el('td')).appendChild(named);
       row.cells.forEach(function (cell) {

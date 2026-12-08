@@ -61,6 +61,17 @@ const cases = {
     return { status: found.status, what: found.what, steps: found.steps.map((one) => one.status) };
   },
 
+  // Each spec ID's sequence page comes from the first map that has one. A page whose title has no IDs is no
+  // sequence page.
+  async rulePages() {
+    const here = { pages: { 'a-open': { name: 'a-open', title: 'AUDIO-001, AUDIO-002: Opening' },
+                            architecture: { name: 'architecture', title: 'Architecture' } } };
+    const there = { pages: { 'b-open': { name: 'b-open', title: 'AUDIO-002: Opening again' },
+                             'b-pause': { name: 'b-pause', title: 'AUDIO-003: Pausing' } } };
+    const found = C.rulePages([here, there, null]);
+    return Object.fromEntries(Object.entries(found).map(([id, page]) => [id, page.name]));
+  },
+
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".
   async parentMovedOn() {
     const to = (await parentAndChange('moved', { same: 's2', again: 'a9' }))[1];

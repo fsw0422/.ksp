@@ -15,7 +15,7 @@ DIALOG = '''<dialog id="sequence" aria-label="The sequence of a rule">
 {pages}</div>
 </dialog>
 '''
-SHEET = '<article class="page" id="page-{name}" hidden>\n{text}</article>\n'
+SHEET = '<article class="page" id="page-{name}" data-rules="{rules}" hidden>\n{text}</article>\n'  # rules: its IDs
 OPENER = '<button type="button" data-sequence="{name}" title="Show its sequence: {title}">{rule}</button>'
 
 
@@ -35,7 +35,8 @@ class Sequences:
                 else:
                     self.of[rule] = name
         self.dialog = DIALOG.format(pages=''.join(
-            SHEET.format(name=name, text=page['html']) for name, page in pages.items())) if pages else ''
+            SHEET.format(name=name, rules=html.escape(' '.join(page['rules'])), text=page['html'])
+            for name, page in pages.items())) if pages else ''
 
     def opener(self, rule):
         """A spec ID as a screen shows it: a button that opens its sequence page, or only the ID without one."""

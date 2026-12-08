@@ -25,7 +25,16 @@
   }
 
   // Each number and box that has a step gets its part. A number also gets a round target, bigger than its digits.
-  document.querySelectorAll('.page figure.sequence').forEach(function (figure) {
+  // A page that comes later, such as another map's in a comparison, gets them once it is in place.
+  function ready(root) {
+    root.querySelectorAll('.page figure.sequence').forEach(readyFigure);
+  }
+  window.FlowSteps = { ready: ready };
+  ready(document);
+
+  function readyFigure(figure) {
+    if (figure.dataset.ready) return;
+    figure.dataset.ready = 'yes';
     var has = function (part) { return Boolean(stepOf(figure, part)); };
     var numbers = figure.querySelectorAll('text.sequenceNumber');
     numbers.forEach(function (number) {
@@ -54,7 +63,7 @@
       var part = plain(label), box = label.parentNode;
       if (has(part) && box.tagName.toLowerCase() === 'g') mark(box, part);
     });
-  });
+  }
 
   function shut() {
     if (!card) return;
@@ -102,13 +111,13 @@
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && card && !card.closest('dialog')) shut();
   });
-  var dialog = document.getElementById('sequence');
-  if (dialog) {
-    dialog.addEventListener('cancel', function (event) {
-      if (!card) return;
-      event.preventDefault();
-      shut();
-    });
-    dialog.addEventListener('close', shut);
-  }
+  // The dialog's own events, caught on the way down, so a dialog made later, by a comparison, gets them too.
+  document.addEventListener('cancel', function (event) {
+    if (!card || !card.closest('dialog') || card.closest('dialog') !== event.target) return;
+    event.preventDefault();
+    shut();
+  }, true);
+  document.addEventListener('close', function (event) {
+    if (card && card.closest('dialog') === event.target) shut();
+  }, true);
 })();

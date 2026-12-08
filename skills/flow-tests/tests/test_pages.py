@@ -252,7 +252,8 @@ class SequencePages(FlowMapTest):
         page = self.page()
         self.assertNotIn('role="tablist"', page)
         self.assertIn('<dialog id="sequence" aria-label="The sequence of a rule">', page)
-        self.assertIn(f'<article class="page" id="page-reopen-a-class" hidden>\n<h1>{title}</h1>\n</article>', page)
+        self.assertIn(f'<article class="page" id="page-reopen-a-class" data-rules="AUDIO-001 AUDIO-002" hidden>\n'
+                      f'<h1>{title}</h1>\n</article>', page)
         self.assertIn(f'<span class="rule">{self.OPENER.format("reopen-a-class", title, "AUDIO-001")}</span>'
                       '<span class="name">Player, loading</span>', page)
         self.assertIn(f'<span class="rule">{self.OPENER.format("reopen-a-class", title, "AUDIO-002")}, AUDIO-003</span>'

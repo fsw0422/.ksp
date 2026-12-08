@@ -87,18 +87,30 @@
     else if (picture) showLarger(picture);
   });
 
-  // A rule's sequence: the page of the calls that cross the network for it, alone in its dialog.
-  var sequence = document.getElementById('sequence');
-  function showSequence(name) {
-    sequence.querySelectorAll('.page').forEach(function (page) { page.hidden = page.id !== 'page-' + name; });
-    sequence.showModal();
-    sequence.scrollTop = 0;
-  }
-  if (sequence) {
+  // A rule's sequence: the page of the calls that cross the network for it, alone in its dialog. A map without
+  // sequence pages gets the dialog once a comparison opens another map's page in it.
+  var sequence = null;
+  function sequenceDialog() {
+    if (sequence) return sequence;
+    sequence = document.getElementById('sequence');
+    if (!sequence) {
+      sequence = document.body.appendChild(document.createElement('dialog'));
+      sequence.id = 'sequence';
+      sequence.setAttribute('aria-label', 'The sequence of a rule');
+      sequence.innerHTML = '<div class="sequence-sheet"><button type="button">Close</button></div>';
+    }
     sequence.addEventListener('click', function (event) {
       if (!event.target.closest('.sequence-sheet') || event.target.closest('.sequence-sheet > button')) sequence.close();
     });
+    return sequence;
   }
+  function showSequence(name) {
+    var dialog = sequenceDialog();
+    dialog.querySelectorAll('.page').forEach(function (page) { page.hidden = page.id !== 'page-' + name; });
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  window.FlowMap = { sequenceDialog: sequenceDialog, showSequence: showSequence };
 
   // The large view: the picture, or the whole text, with the screen's whole description, and the flows that walk
   // through it.

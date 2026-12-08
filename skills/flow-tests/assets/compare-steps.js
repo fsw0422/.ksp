@@ -5,7 +5,9 @@
   var el = C.el;
   var TAGS = { added: 'new step', removed: 'removed step', edited: 'edited' };
 
-  C.showSteps = function (flow, from, to) {
+  // `rules` gives each spec ID's sequence page, so a step's IDs open it, as on the map.
+  C.showSteps = function (flow, from, to, rules) {
+    var opens = C.ruleOpener(rules || {});
     var sheet = document.getElementById('steps-view') || document.body.appendChild(el('dialog', 'steps-view'));
     sheet.id = 'steps-view';
     sheet.textContent = '';
@@ -16,7 +18,7 @@
     inside.appendChild(head);
     inside.appendChild(el('p', 'meta', side('Before', flow.was, from) + '  ' + side('After', flow.now, to)));
     var cards = el('ol', 'cards');
-    flow.steps.forEach(function (step) { cards.appendChild(card(flow, step)); });
+    flow.steps.forEach(function (step) { cards.appendChild(card(flow, step, opens)); });
     inside.appendChild(cards);
     inside.appendChild(C.button('', 'Close', function () { sheet.close(); }));
     sheet.appendChild(inside);
@@ -28,10 +30,10 @@
     return flow ? word + ': ' + where + ', walked ' + flow.walked + '.' : 'Not on ' + where + '.';
   }
 
-  function card(flow, step) {
+  function card(flow, step, opens) {
     var status = flow.status === 'added' ? 'added' : flow.status === 'removed' ? 'removed' : step.status;
     var item = el('li', 'card ' + status);
-    var head = C.titled(el('header'), (step.now || step.was).name);
+    var head = C.titled(el('header'), (step.now || step.was).name, opens);
     if (TAGS[status]) head.appendChild(el('span', 'tag', TAGS[status]));
     item.appendChild(head);
     var pair = el('div', 'pair');

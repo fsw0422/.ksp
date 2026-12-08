@@ -144,9 +144,21 @@ dialog.steps-view, dialog.branches-view { max-width: min(96vw, 1500px); }
 .card.removed .tag { background: var(--removed-soft); color: var(--removed); }
 .card.edited .tag { background: var(--edited-soft); color: var(--edited); }
 .pair { display: flex; gap: 8px; }
-.pair figure { margin: 0; flex: 0 0 172px; }
+.pair figure { margin: 0; flex: 0 0 172px; min-width: 0; }  /* a long word, such as a path, can't widen it */
 .pair figcaption { margin-bottom: 3px; font: 600 11px/1.2 var(--data); letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
 .shot { position: relative; border: 1px solid var(--line); border-radius: var(--shot-corners); overflow: hidden; background: var(--card); }
+/* A step without a screen, such as a call to an API, shows its whole text, as the map writes it, and scrolls when long. */
+.shot code {
+  display: block;
+  box-sizing: border-box;
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px 10px;
+  font: 11px/1.45 var(--data);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .steps-view .shot img { display: block; width: 100%; height: auto; max-height: none; border: 0; border-radius: 0; }
 .shot .differs { position: absolute; box-sizing: border-box; border: 2px dashed var(--edited); border-radius: 4px; pointer-events: none; }
 .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.4; }
