@@ -1,5 +1,5 @@
-"""Tests of the rules that the map's page compares two maps by: how a flow is sorted, which calls it reads, and
-when a map is out of date. compare_rules.js runs the page's own scripts in Node, so these are skipped without Node."""
+"""Tests of the rules that the map's page compares two maps by: how a flow is sorted, and when a map is out of
+date. compare_rules.js runs the page's own scripts in Node, so these are skipped without Node."""
 import json
 import shutil
 import subprocess
@@ -45,19 +45,6 @@ class CompareRules(unittest.TestCase):
 
     def test_a_flow_that_the_change_and_its_parent_both_walked_since_clashes(self):
         self.assertEqual(self.found['parentMovedOn']['clashes'], ['again'])
-
-    def test_calls_that_a_change_read_again_are_compared_from_its_own_file(self):
-        found = self.found['ownCalls']
-
-        self.assertTrue(found['callsFrom'])
-        self.assertEqual((found['status'], found['what']), ('edited', ['calls of 1 step']))
-        self.assertEqual((found['came'], found['went']), (['Login screen → signInWithCode'], ['Login screen → signIn']))
-
-    def test_no_calls_file_is_asked_for_when_neither_map_lists_one(self):
-        self.assertEqual(self.found['noCallsFiles'], {'status': 'same', 'callsFetched': 0})
-
-    def test_a_published_page_says_that_the_calls_differ_without_reading_them(self):
-        self.assertEqual(self.found['published'], {'status': 'edited', 'what': ['calls'], 'callsFetched': 0})
 
 
 if __name__ == '__main__':

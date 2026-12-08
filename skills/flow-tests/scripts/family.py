@@ -45,12 +45,10 @@ def refresh(folder, saved):
     for name in sorted(set(saved['flows']) - set(own) - set(above)):
         saved['flows'].pop(name)
         shutil.rmtree(pictures_of(folder, name), ignore_errors=True)
-        drop_brought_calls(folder, saved, name)
     for name, flow in above.items():
         if name not in own and name not in gone:
             saved['flows'][name] = flow
             copy_pictures(parent, folder, name)
-            bring_calls(parent, folder, saved, name)
     bring_pages(parent, folder, saved)
 
 
@@ -68,7 +66,6 @@ def remember(folder, saved, run, every, code):
         gone.pop(name, None)
     for name in sorted((set(own) | set(above)) - set(run)) if every else []:
         own.pop(name, None)
-        drop_brought_calls(folder, saved, name)
         if name in above:
             gone[name] = mark(parent, name, above)
 
@@ -85,15 +82,13 @@ def clashes(folder, saved):
 
 
 def mark(folder, name, flows):
-    """A fingerprint of how a flow looks in a map: its steps, its pictures and its calls. None if it isn't there."""
+    """A fingerprint of how a flow looks in a map: its steps and its pictures. None if it isn't there."""
     if name not in flows:
         return None
     seen = hashlib.sha256(json.dumps(flows[name], sort_keys=True).encode())
     pictures = pictures_of(folder, name)
     for file in sorted(pictures.iterdir()) if pictures.is_dir() else []:
         seen.update(file.name.encode() + file.read_bytes())
-    calls = calls_file(folder, name)
-    seen.update(calls.read_bytes() if calls.is_file() else b'')
     return seen.hexdigest()
 
 
@@ -101,41 +96,3 @@ def copy_pictures(source, target, name):
     shutil.rmtree(pictures_of(target, name), ignore_errors=True)
     if pictures_of(source, name).is_dir():
         shutil.copytree(pictures_of(source, name), pictures_of(target, name))
-
-
-def copy_calls(source, target, name):
-    """Give the target the source's calls file for the flow, or none if the source has none."""
-    theirs, mine = calls_file(source, name), calls_file(target, name)
-    if theirs.is_file():
-        mine.parent.mkdir(exist_ok=True)
-        shutil.copy2(theirs, mine)
-    else:
-        mine.unlink(missing_ok=True)
-
-
-def bring_calls(parent, folder, saved, name):
-    """Take the parent's calls for a flow, unless this change read the code again for it and wrote its own."""
-    brought, mine = saved.setdefault('calls_brought', {}), calls_file(folder, name)
-    if mine.is_file() and digest(mine) != brought.get(name):
-        return
-    copy_calls(parent, folder, name)
-    if mine.is_file():
-        brought[name] = digest(mine)
-    else:
-        brought.pop(name, None)
-
-
-def drop_brought_calls(folder, saved, name):
-    """Delete a calls file that came from the parent. One that this change wrote stays, as any calls file does."""
-    mine = calls_file(folder, name)
-    if mine.is_file() and digest(mine) == saved.get('calls_brought', {}).get(name):
-        mine.unlink()
-    saved.get('calls_brought', {}).pop(name, None)
-
-
-def calls_file(folder, name):
-    return folder / 'calls' / f'{name}.json'
-
-
-def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()

@@ -98,14 +98,13 @@ and inputs, and draws the still and moving flow sheets. It runs with
 `uv run --no-project --with pillow`, so it needs uv and brings its own Pillow.
 `flow_map.py` joins all flows on one page, where each screen shows its spec ID
 and description, and a step with no screen, such as a call to an API, shows as
-a box of text. Under the screens, it draws the calls that the code makes for
-each flow, and lights up those of the flow or the screen that is picked. It
-needs only Python 3. `map_pages.py` draws each Markdown page of the map folder
-into a tab beside the flows, with its Mermaid diagrams as pictures. It runs with
-`uv run --no-project --with markdown-it-py`. Each branch has its own map, built
-on its parent's, and the page compares two maps of a family, "from" → "to": it
-lists the flows and pages added, edited or removed, shows their steps and
-diagrams before and after, and has a table of which branch walked which flow.
+a box of text. It needs only Python 3. `map_pages.py` draws each Markdown page
+of the map folder into a tab beside the flows, with its Mermaid diagrams as
+pictures. It runs with `uv run --no-project --with markdown-it-py`. Each branch
+has its own map, built on its parent's, and the page compares two maps of a
+family, "from" → "to": it lists the flows and pages added, edited or removed,
+shows their steps and diagrams before and after, and has a table of which
+branch walked which flow.
 Each landing keeps the parent's map as a snapshot to compare with, and draws
 the other branches' maps again.
 

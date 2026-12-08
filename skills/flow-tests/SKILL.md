@@ -1,6 +1,6 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, the calls behind each flow, lit up for the flow or the screen that is picked, with what each call carried as the run saw it or its shape from the code, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
 ---
 
 # Flow Tests
@@ -122,7 +122,6 @@ In a project built with Spec Workflow, every run of the flow tests takes them, b
 - **`outcome`** is `passed` or `failed`, and `null` while the test runs.
 - **`description`** is the step's rule in plain words, for a step whose name starts with a spec ID. Any other step leaves it out.
 - **`text`** stands in place of `picture`, for a step that has no screen, as [A step with text in place of a picture](#a-step-with-text-in-place-of-a-picture) describes.
-- **`requests`** are the requests that the step sent while it ran, each with its answer, as [The requests of a step](#the-requests-of-a-step) describes. A step that sent none leaves it out.
 - **`screen`** is the size that the inputs' places are in, such as a browser's viewport in CSS pixels, or a phone's own pixels. Frames may be smaller.
 - **`at`** is when the step's picture was taken, in seconds since the epoch. Steps, frames and inputs all use this one clock.
 
@@ -199,31 +198,10 @@ A flow with no screen has nothing to take a picture of, such as a call to a publ
 - **Take the text from what really happened,** such as the answer that the route gave, never from what the test expects. Write the step before its checks, so a failed check still shows what came back.
 - **The flow's folder needs only its `flow.json`.** Name the folder after the test, as with pictures.
 - **A text has no clip and isn't on a sheet.** `flow_sheets.py` leaves a text step out, and says so under the flow's line, such as `1 text step left out of the sheet`. A flow with no picture gets no sheet, and one line: `<title>: its steps show text, not pictures, so there is no sheet to draw`.
-- **A few lines write it,** in the tests' own language: a helper that keeps the steps, and writes the file after each step and when the test ends. It also keeps each step's [requests](#the-requests-of-a-step): the call it made, and the answer, masked, so the calls show the real data.
-- **Never put a secret into a text,** such as a real key or a token.
+- **A few lines write it,** in the tests' own language: a helper that keeps the steps, and writes the file after each step and when the test ends.
+- **Never put a secret into a text,** such as a real key or a token. Write no header, since a header holds cookies and tokens. Where what was sent, or what came back, can hold a secret, the helper masks it before it writes: every value under a name that sounds secret, such as `password`, `token`, `apiKey`, `session` or `cookie`, shows as `****`, at any depth of a JSON body, and so does a token inside a text, such as a JSON web token or `Bearer …`.
 
 > Example: three tests of the route `GET /schools/{id}/classes` each record the call, and then one answer. On the map, the call is one box, and an arrow leaves it for each answer: the school's Classes, an unknown school, and another school's key.
-
-### The requests of a step
-
-A step can keep the requests that it sent to the product while it ran, each with what came back. The calls under the map then show them on their arrows, as [What a call carries](#what-a-call-carries) describes.
-
-```json
-{"name": "CLASS-004: The new title shows", "picture": "03-class-004-the-new-title-shows.png", "at": 1795658404.87,
- "requests": [{"method": "PUT", "url": "/api/v1/classes/42/title", "status": 200,
-               "sent": "{\"title\":\"Morning yoga\"}", "answer": "{\"id\":42,\"title\":\"Morning yoga\"}"}]}
-```
-
-- **A step's requests are those that ended after the step before it,** in the order they were sent: what ran to bring its screen up.
-- **Each keeps its method, its path, its status, and its bodies as text,** and a request that got no answer keeps why, such as `"failed": "net::ERR_ABORTED"`. No header, no query, and no host: a header holds cookies and tokens, and a query can hold them too.
-- **In the path, each piece that may be secret shows as `****`:** a long token, a piece with a digit after a secret name, such as the code in `/password-reset/<code>`, and a path parameter such as `;jsessionid=…`. A short code after a harmless word, such as `/invites/ab12`, can't be told from an ID: run a flow that walks such a link with its platform's setting that turns the requests off.
-- **Mask every value under a name that sounds secret,** such as `password`, `token`, `apiKey`, `session` or `cookie`, and a short one such as `pin` or `jwt` where it is a word of its own, as in `userPin`, as `****`: at any depth of a JSON body, and in each field of a form. Inside any text, mask a token, such as a JSON web token or `Bearer …`, and the value after a secret name, such as `password:"…"` in a query. Keep every number as it was sent, such as a 19-digit ID, and cut a body at 1,000 characters.
-- **Write no body of a request that started while a secret was typed.** Its method, its path and its status stay.
-- **Keep only the requests to the product's own site,** never those to another site, such as an analytics service.
-- **The map masks each body again,** keeps only those fields, and leaves out a request whose path doesn't start with `/`. So its own files never hold more of a request than its page shows.
-- **Who writes them:** the [web recorder](../web-browser-tests/SKILL.md#record-the-requests), from the browser's own traffic, and on Android, a [recording proxy](../android-device-tests/SKILL.md#record-the-requests) between the app and the backend. A test that calls an API itself writes them for its text steps, in the helper that writes the text: the request it sent, and the answer it got. A TypeScript helper keeps each one with `keptRequest` from the web recorder's `flow-requests.ts`, which masks it the way the recorder does, such as `keptRequest({ method: 'GET', url: response.url(), status: response.status(), answer: await response.text() })`. A helper in another language masks by the rules above, before it writes.
-
-> Example: on a web run, the step "CLASS-004: The new title shows" keeps the `PUT` that saved the title, and leaves out the page's request to an analytics service. The step before it, where a password was typed, keeps `POST /api/v1/sessions` with its status, 201, and without its bodies.
 
 ## Draw the clips and sheets
 
@@ -273,7 +251,7 @@ A sheet shows one flow. The **flow map** shows every flow on one page: flows tha
 Draw it as the last step of a run with pictures, after the sheets, with this skill's script, then [open it for the user](#open-the-map-for-the-user). A run that only repeats one test to find a failure needs no map.
 
 ```sh
-python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all] [--code <checkout>]... [--changed <file>]
+python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all] [--code <checkout>]...
 ```
 
 For example, a run of two flows, into a map that already held a third (made up):
@@ -288,7 +266,7 @@ The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/001-initi
 
 - **It only draws.** It reads the run's pictures and writes into the map folder. It changes no test, no sheet, and nothing in a repository.
 - **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/<branch>/android/`. Where branches are worked on side by side, give each one its own map, as [A change's map](#a-changes-map) says. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page, and the map keeps that name until another `--title` changes it.
-- **With only the map folder, it draws the page again** from the flows it has kept, such as after a flow's [calls](#the-calls-of-a-flow) changed: `python3 -I <this skill's folder>/scripts/flow_map.py <map folder>`. It takes in no run, and changes no flow. `--title` still renames the page. `--all` needs a run, so it's refused there.
+- **With only the map folder, it draws the page again** from the flows it has kept, such as after its parent's map changed: `python3 -I <this skill's folder>/scripts/flow_map.py <map folder>`. It takes in no run, and changes no flow. `--title` still renames the page. `--all` needs a run, so it's refused there.
 - **Keep one map for each platform,** when the workspace has more than one, such as `<workspace>/flow-map/<branch>/android/` and `<workspace>/flow-map/<branch>/web/`. A map draws every picture in the shape of its first one, and flows share a screen while their step names agree from the start, so an Android "Welcome" and a web "Welcome" would be drawn as one screen.
 - **After a run of every flow test, add `--all`.** A flow that the run didn't walk then leaves the map, such as one whose test was renamed or removed. In a change's map, it leaves only that map, until the change lands.
 - **It reads one folder for each flow** in the pictures folder: the step pictures, numbered in order, such as `02-the-email-screen.png`, and for a step with a clip, the clip of the same name that ends in `.gif`. Without a `flow.json`, a step is named after its file, so `03-ident-004-home-signed-in.png` becomes "IDENT-004: home signed in". With one, the map takes the exact names, and marks each flow as ✓ or ✗ by its outcome, and the screen where a failed flow stopped.
@@ -331,7 +309,6 @@ A change's map ends its report with what it shows of the change, and what to wal
 ```text
 This change walked 3 flows and removed 0. From the parent's map, /Users/kev/projects/shop/flow-map/001-initial/android: 23 flows.
 Changed on the parent's map since this change walked them: Pause. Sync the branch, then walk them again here.
-Shown as the parent walked them, though this change edited files they pass through: Player. Walk them here.
 ```
 
 Each flow on a change's map shows one walk, and is marked "(may be out of date)" in the page's list when it may be wrong:
@@ -339,108 +316,22 @@ Each flow on a change's map shows one walk, and is marked "(may be out of date)"
 ```mermaid
 flowchart TD
     Flow[A flow on a change's map] --> Own{Did this change walk it, or remove it?}
-    Own -->|No| Parent[It shows the parent's walk]
-    Parent --> Edited{Do its calls name a file that this change edited?}
-    Edited -->|Yes| Stale[Marked: walk it here]
-    Edited -->|No| Shown[Shown as it is]
+    Own -->|No| Parent[It shows the parent's walk, as it is]
     Own -->|Yes| Since{Did the parent's map change it since?}
     Since -->|No| Mine[It shows this change's walk]
     Since -->|Yes| Clash[Marked: sync, then walk it again]
 ```
 
-- **`--changed <file>` names the files that the change edited,** one path on a line, such as the list that Spec Workflow's [Rebuild only what changed](../spec-workflow/references/spec-from-code.md#rebuild-only-what-changed) makes. A flow from the parent whose [calls](#the-calls-of-a-flow) name one of them is marked. The map keeps the list until the next `--changed`. A flow without calls can't be checked, and the report says how many there are.
-- **`--code` records which code a walk saw:** the tree of each checkout's last commit, and for each flow that the run walked, each checkout's folder and commit, which [a part's box](#the-calls-of-a-flow) links to. A walk on changes that aren't committed can't land, and the report says so.
+- **`--code` records which code a walk saw:** for each flow that the run walked, the tree of each checkout's last commit. A walk on changes that aren't committed can't land, and the report says so.
 - **`--land` refuses, and lands nothing,** while a flow still shows the parent's walk, a flow was walked on other code than the `--code` checkouts hold, a checkout has changes that aren't committed, or the parent's map changed a flow since this change walked it. It names each one.
 - **A map that keeps flows of its own takes no parent,** so an existing map is never emptied by mistake. Start a change's map in a new folder.
 - **A map from before branches had maps,** with its `flows.json` right in `<workspace>/flow-map/`, is the map of the branch it was drawn on, usually the main line. Move the whole folder there once, `link.txt` included, such as with `mv flow-map flow-map-old && mkdir -p flow-map/001-initial && mv flow-map-old flow-map/001-initial/android`. Nothing inside it changes. Then point the map's server at `<workspace>/flow-map`. When nobody knows which branch it was drawn on, walk every flow on the branch it moved to, with `--all`.
 - **A change's map never names the parent's published page.** `link.txt` stays with the map that was published.
 - **A branch of a branch** builds on that branch's map, and lands there. When that branch lands in turn, what its child landed goes along.
 
-**Why every flow before landing:** a map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text, and the calls don't name every file. A walk of every flow on the final commit is the one way to be sure that the parent's map matches the merged code.
+**Why every flow before landing:** a map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text. A walk of every flow on the final commit is the one way to be sure that the parent's map matches the merged code.
 
 **Why a tree, and not a commit:** a squash merge makes a new commit with the same files, so its tree is the same as the reviewed branch's. The walk of the branch counts for the parent.
-
-### The calls of a flow
-
-The map can also show how the code serves each flow: its **calls**. Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#draw-the-calls) says when they're read from the code, and how. This skill draws them.
-
-For each flow, put one file into the map folder, as `calls/<the flow's folder name>.json`:
-
-```json
-{
-  "parts": {
-    "Player screen": {"in": "frontend", "file": "frontend/src/screens/Player.tsx"},
-    "loadAudio": {"in": "frontend", "file": "frontend/src/api/classClient.ts"},
-    "GET /classes/{id}/audio": {"in": "contract", "file": "backend/contracts/openapi.yaml"},
-    "ClassController.audio": {"in": "backend", "file": "backend/src/adapters/primary/rest/ClassController.ts"},
-    "AudioService.load": {"in": "backend", "file": "backend/src/core/services/AudioService.ts"},
-    "FileAudioStore.read": {"in": "backend", "file": "backend/src/adapters/secondary/files/FileAudioStore.ts"},
-    "Audio store": {"in": "outside"}
-  },
-  "steps": [
-    {"step": "AUDIO-001: Player, loading",
-     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]],
-     "data": [{"from": "Player screen", "to": "loadAudio", "shape": "the Class's id"},
-              {"from": "FileAudioStore.read", "to": "Audio store", "shape": "the file's path, classes/<id>/audio.m4a"}]},
-    {"step": "AUDIO-003: Player, failed", "calls": [["Player screen", "loadAudio"]]}
-  ]
-}
-```
-
-- **A part** is one named piece of code, or something outside the code, such as a store. `in` names its lane, in any words, such as `frontend`, `contract`, `backend`, or `outside`. Spell a lane the same way everywhere: `Backend` and `backend` are two lanes. `file` is where the part lives, and a part outside the code has none.
-- **A chain** `[A, B, C]` means that A calls B, and B calls C. A step's `calls` are the chains that run to bring its screen up.
-- **An entry belongs to the flow's step of the same name.** Where a flow has a name twice, the second entry of that name belongs to the second step.
-- **Two parts are one part when their lane and their name agree,** also across flows. So flows that pass through the same code share its box.
-- **`data`, where a step has it, says what its calls carry,** each `from` a caller `to` its callee, with either `seen`, a real value that a trace of the call saw, or `shape`, the kind of data, read from the code, such as `{id: number, title: text}`. A `seen` value is masked, as a request's body is.
-- **An operation's part is named after its method and its path,** such as `GET /classes/{id}/audio`, so a recorded request can land on the call into it.
-
-What the map does with them:
-
-- **It draws every flow's calls as one graph, under the screens,** in the lower 40% of the page. The lanes run from left to right, in the order they first appear. Inside a lane, a part stands one column to the right of the part that calls it. A part's box shows its name. The pointer resting on it, or a click, opens a box with its file and line, in the checkout that its flow was walked on, with links that open it in VS Code or IntelliJ IDEA, and on GitHub where the checkout's `origin` is there. The line is where the part's name points: a method or a function where it's defined, a route such as `POST /me` at its decorator, and anything else, such as a screen, at its file's `export default`. It's found in the walked commit, so it matches the code that was walked, and the box says when the checkout has moved on since. Where the editor-links server answers on `127.0.0.1:8770` when the map is drawn, the editor links go through it, since the Claude desktop app opens only http links. A flow from the parent's map opens in the parent's checkouts, and `--land` moves the landed flows to the parent's. A part that no walked checkout holds, or a map drawn without `--code`, shows only its file, as its title. The `Calls` button in the bar hides the graph, and shows it again.
-- **Picking a flow in the list lights up its part of the graph.** Everything else fades, as on the screens above, and the graph scrolls until the lit parts show.
-- **A click on a screen's name chooses that one screen,** and only that step's calls stay lit. A second click lets it go. The keyboard reaches a name too, and Enter or Space chooses it. The picture still opens the large view. Only a screen that has calls can be chosen, and while a flow is picked, only a screen on its path.
-- **Each lit call that carries something gets a dot** at the middle of its arrow, once a flow is picked or a screen is chosen. With "All flows" and no chosen screen, no call gets a dot. The pointer resting on the dot, or on the arrow, opens a box beside it: the call, `seen` or `shape, from the code`, and its values. Without a chosen screen, each value names the screens it came from, and a click on a name goes to that screen, as a click on its name on the map does: the map scrolls to it, and it is chosen. A click or a tap on the dot keeps the box open, so its text can be selected, and a click elsewhere, Escape, or a scroll of the graph closes it. The keyboard reaches each dot too. [What a call carries](#what-a-call-carries) says where the values come from.
-- **The graph alone shows the calls.** No list repeats them, under the graph or in the large view, which shows the picture, the description, and the flows that walk the screen.
-- **A line over the graph says what is lit:** "All flows", a flow's title, or a screen with its flow, such as "AUDIO-001: Player, loading, as Sign up walks it". When what is picked has no calls, it adds "No calls are known for it."
-- **The page holds the calls itself.** Publishing it needs no file from `calls/`.
-- **A map without calls has no graph,** and no button.
-
-It reports what's wrong with a calls file, after its other lines, and draws the rest:
-
-```text
-Calls: 5 of 14 flows have calls, on 42 parts in 4 lanes.
-Data: 6 calls show what was seen, and 9 their shape. 7 of the 31 requests that the flows with calls recorded land on a call.
-calls/old-name.json names no flow on the map.
-calls/help.json can't be read: its part "Help screen" must name its lane, such as {"in": "backend"}.
-calls/sign-up.json: "Home, signed in" is no step of Sign up.
-calls/sign-up.json: "loadAudio" is called, but isn't among its parts.
-calls/sign-up.json: "Home, signed in" says what "loadUser" sends to "GET /me", but none of its chains has that call.
-Two files for backend AudioService.load: backend/a.ts (Sign up) and backend/b.ts (Sign in).
-```
-
-- **A calls file that names no flow** is left over from a test that was renamed or removed. Rename it, or delete it.
-- **A file that can't be read is left out whole,** such as one that isn't JSON, or whose part names no lane. The line says why.
-- **A part that is called but not listed** is still drawn, in a lane named `?`.
-- **A `data` item that names no call of its step** costs only that item.
-- **A step that the flow doesn't walk** costs only that entry. The rest of the file is drawn.
-- **The calls aren't test-run artifacts.** No test run writes them, and no test run deletes them: they stay in the map folder until someone reads the code again.
-
-> Example: 14 flows pass through 42 parts. With "Reopen a Class: the audio fails to load" picked, seven parts stay lit, from the Player's screen to the audio store. A click on the name of its failed screen leaves two.
-
-**Why one graph for all flows:** most of the code serves many flows. One graph shows that shared code once, and lighting up one flow shows what is its own.
-
-#### What a call carries
-
-For each step that passes through a call, the call shows one of two things:
-
-- **Seen:** what really went through it. A step's [recorded request](#the-requests-of-a-step) lands on the call into the operation that it matches: the part named after its method and its path, where `{id}` stands for any one piece of the path, and the request's path may start with more, such as `/api/v1`. A slash at the end doesn't count. Where no call of its step goes into that operation, such as for an API's step, whose calls start at the operation, it lands on the call out of it. When it matches more than one operation of its step, it lands only on the one that names the most of its path: `/api/teachers/3/classes/42` lands on `GET /teachers/{id}/classes/{id}`, not on `GET /classes/{id}`, and `/classes/mine` on `GET /classes/mine`, not on `GET /classes/{id}`. A `seen` value in the calls file lands on the call that it names, such as what a trace showed between two backend services.
-- **Shape:** what the code says the call carries, from the calls file's `shape`, where nothing was seen.
-
-Where one call has both, what was seen wins, and the shape doesn't show. Each value shows once, and a call shows at most three for one screen, with a count of the rest. With no flow picked, those are every flow's values on the chosen screen, put together, so a value that two flows share counts once. With no screen chosen, the box puts together the values of every lit screen that passes through the call. A request that lands on no call is only counted in the report: to draw it, name its operation as a part, in the step's chain.
-
-> Example: in the flow "Rename a Class", the step "CLASS-004: The new title shows" sent `PUT /api/v1/classes/42/title`, and its calls file has the chain `Title form → saveTitle → PUT /classes/{id}/title → ClassService.rename`. With that screen chosen, the arrow from the form gets a dot, whose box shows its shape, "the new title, a text". The arrow from `saveTitle` gets a dot, whose box shows `PUT /api/v1/classes/42/title {"title":"Morning yoga"} → 200 {"id":42,"title":"Morning yoga"}`. The call into the service has no data, so it gets no dot.
-
-**Why on the calls, and not between the screens:** a screen shows what the user sees. What moves underneath, and where, is the calls' story. Real values where the run saw them, and shapes elsewhere, show both what the code means and what it really did.
 
 ### The pages of a map
 
@@ -467,9 +358,9 @@ Pages: Architecture.
 - **`pictures.json` lists the pages' pictures too,** so a published map has its diagrams.
 - **It reads the boxes and arrows of each diagram** into `pages/<name>/parts.json`, with the architecture-map skill's `mermaid_parts.py`, so [a comparison](#compare-two-maps) can list the boxes and arrows that a change added or removed. When they can't be read, the report says why, and a comparison shows the two pictures only.
 - **A change's map shows its parent's pages,** until the change writes a page of its own. A page that the change wrote, or changed, lands in the parent's map with the change. A page that the change removes stays removed, and leaves the parent's map when the change lands. When the parent's page changed after the change wrote or removed its own, such as after a sibling landed, each draw says so, and the landing stops until the change writes the page again on the synced branch.
-- **The pages aren't test-run artifacts,** as the calls aren't. No test run writes or deletes them.
+- **The pages aren't test-run artifacts.** No test run writes or deletes them.
 
-**Why tabs on the map:** the stories, the calls behind them, and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
+**Why tabs on the map:** the stories and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
 
 ### Compare two maps
 
@@ -490,7 +381,7 @@ What makes a flow edited, and not only walked again:
 
 ```mermaid
 flowchart TD
-    Flow[A flow on both maps] --> Words{Did its title, steps, descriptions, texts, calls or outcome change?}
+    Flow[A flow on both maps] --> Words{Did its title, steps, descriptions, texts or outcome change?}
     Words -->|Yes| Edited[Edited]
     Words -->|No| Pictures{Did its pictures change?}
     Pictures -->|Yes| Again[Walked again: shows how much a picture differs at most, in a dashed box]
@@ -499,19 +390,17 @@ flowchart TD
 
 **Why the pictures alone don't make a flow edited:** two walks of a screen that didn't change can differ by more than 10% of their pixels, such as through a clock, a cursor, or an animation caught at another moment. The words say what the flow does, and the pictures show it.
 
-**What a call carried isn't compared:** neither a step's [requests](#the-requests-of-a-step), which differ from run to run, such as by an ID or a time, nor the `data` of a calls file. A flow where only those changed is the same, or walked again when its pictures changed too. Only a published page, which holds no calls files, can't tell what changed in one, and calls such a flow edited, with "calls" as the reason.
-
 What keeps a comparison true:
 
 - **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The newest 5 stay. A snapshot shares its pictures with the map as hard links, so it takes little room. The "from" selector lists each snapshot under its map.
 - **After a landing, every other change's map on that parent is drawn again,** and its own children too, so each takes in what the parent got. Until a change's map is drawn again, the page still compares it with its parent's map as it is now, and says that the map was drawn before its parent last changed. A map that can't be drawn again doesn't stop the others: the report says why, with its command, such as `Couldn't draw it again (FileNotFoundError: …). Draw it by hand: flow_map.py <map folder>`. Tell the user, and run the command once the cause is fixed, unless that map's folder was on its way to the Trash.
 - **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.
-- **`digests.json`** in each map holds a fingerprint of each picture, calls file, flow and drawn page, so the page compares two maps without loading every picture.
+- **`digests.json`** in each map holds a fingerprint of each picture, flow and drawn page, so the page compares two maps without loading every picture.
 - **A published change's map** holds its parent's flows and pages, without the parent's pictures. Served alone, it still compares itself with its parent: it marks what changed and the words, and shows only its own pictures.
 
 ### Open the map for the user
 
-Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with calls, picking a flow, or clicking a screen's name, also lights up its calls under the screens. On a map with pages, each page has its tab beside "Flows".
+Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with pages, each page has its tab beside "Flows".
 
 ```mermaid
 flowchart TD
@@ -541,8 +430,6 @@ flowchart TD
 - **Each step's name** says what its picture shows, starts with the rule's spec ID where it shows one, and holds no secret.
 - **Each step that names a spec ID** has its description, in plain words, and no ID has two.
 - **Each step with no screen** has its text, taken from what really happened, with no secret in it.
-- **Each step's requests** hold no header and no query, and each secret value in their bodies, and in a `seen` value, shows as `****`.
-- **Each calls file** names a flow on the map, and the map's report has no line about it.
 - **Each page** of the map folder is drawn, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
 - **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user).

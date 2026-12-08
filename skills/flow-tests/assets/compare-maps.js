@@ -118,7 +118,7 @@
     var data = JSON.parse(node.textContent);
     function side(id, held, pictures) {
       return { id: id, label: held.label, saved: { flows: held.flows }, digests: held.digests || {},
-               pages: held.pages || {}, pictures: pictures, files: false };
+               pages: held.pages || {}, pictures: pictures };
     }
     var parent = side(here + '#parent', data.parent, false), me = side(here, data.self, true);
     return { here: here, embedded: true, heads: [{ map: parent, depth: 0, snapshots: [] },
@@ -151,21 +151,12 @@
   function onParent(map, own, above) {
     var mine = map.saved.own || {}, gone = map.saved.gone || {}, marks = (map.digests && map.digests.flows) || null;
     var flows = {}, pages = {}, stale = false;
-    var brought = map.saved.calls_brought || {}, files = (map.digests && map.digests.files) || {};
-    function ownCalls(name) {  // calls that this change read again, for a flow it didn't walk
-      var kept = files['calls/' + name + '.json'];
-      return kept !== undefined && (brought[name] || '').slice(0, 16) !== kept;
-    }
-    function sameAsAbove(name) {  // the copy this map keeps is the parent's flow now; own calls aside
-      if (!ownCalls(name)) return markOf(flows[name], name) === marks[name];
-      var theirs = (flows[name].holder.digests || {}).files || {}, flow = flows[name].flow;
-      return JSON.stringify(flow) === JSON.stringify(own.flows[name].flow) && flow.steps.every(function (step) {
-        return !step.picture || theirs[step.picture] === files[step.picture];
-      });
+    function sameAsAbove(name) {  // the copy this map keeps is the parent's flow now
+      return markOf(flows[name], name) === marks[name];
     }
     Object.keys(above.flows).forEach(function (name) {
       if (name in mine || name in gone) return;
-      flows[name] = ownCalls(name) ? Object.assign({}, above.flows[name], { callsAt: map }) : above.flows[name];
+      flows[name] = above.flows[name];
     });
     Object.keys(mine).forEach(function (name) { if (own.flows[name]) flows[name] = own.flows[name]; });
     Object.keys(own.flows).forEach(function (name) {
@@ -206,5 +197,4 @@
     if (page.holder.pages) return Promise.resolve((page.holder.pages[page.name] || {}).parts || {});
     return json(C.at(page.holder, 'pages/' + page.name + '/parts.json')).then(function (parts) { return parts || {}; });
   };
-  C.calls = function (holder, name) { return json(C.at(holder, 'calls/' + name + '.json')); };
 })(window.FlowCompare = window.FlowCompare || {});

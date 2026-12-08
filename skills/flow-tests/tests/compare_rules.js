@@ -4,12 +4,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 const files = {};  // what the stand-in server holds: address -> JSON
-let fetched = [];
 global.window = global;
 global.location = { href: 'http://maps/', search: '', pathname: '/', hash: '' };
 global.document = { getElementById: () => null };
 global.fetch = (address) => {
-  fetched.push(address);
   const held = files[address];
   return Promise.resolve({ ok: held !== undefined, json: () => Promise.resolve(held), text: () => Promise.resolve('') });
 };
@@ -25,7 +23,6 @@ function step(name, picture, description) { return { name: name, picture: pictur
 function flow(title, steps) { return { title: title, steps: steps, outcome: 'passed', walked: '2026-01-01' }; }
 function viewOf(id) { return C.load(id).then(C.view); }
 function statuses(flows) { return Object.fromEntries(flows.map((found) => [found.name, found.status])); }
-function callsFetched() { return fetched.filter((address) => address.indexOf('/calls/') !== -1).length; }
 
 // A parent's map with four flows, and a change that walked "again" and "edited" itself, added one, and removed one.
 // `marks` are the parent's marks now, where they differ from those the change was drawn beside.
@@ -48,10 +45,10 @@ function parentAndChange(server, marks) {
 const cases = {
   async sorted() {
     const [from, to] = await parentAndChange('sorted');
-    const flows = await C.compareFlows(from, to);
+    const flows = C.compareFlows(from, to);
     const edited = flows.find((found) => found.name === 'edited');
     return { statuses: statuses(flows), what: edited.what, stale: to.stale, clashes: C.clashes(to),
-             backwards: statuses(await C.compareFlows(to, from)) };
+             backwards: statuses(C.compareFlows(to, from)) };
   },
 
   async stepInTheMiddle() {
@@ -60,7 +57,7 @@ const cases = {
     const held = { flows: { pause: 'm' }, files: { 'screens/pause/1.png': 'p1', 'screens/pause/2.png': 'p2' } };
     put(before, { flows: { pause: flow('Pause', [open, done]) } }, held);
     put(after, { flows: { pause: flow('Pause', [open, step('Check', undefined), done]) } }, held);
-    const found = (await C.compareFlows(await viewOf(before), await viewOf(after)))[0];
+    const found = C.compareFlows(await viewOf(before), await viewOf(after))[0];
     return { status: found.status, what: found.what, steps: found.steps.map((one) => one.status) };
   },
 
@@ -68,45 +65,6 @@ const cases = {
   async parentMovedOn() {
     const to = (await parentAndChange('moved', { same: 's2', again: 'a9' }))[1];
     return { stale: to.stale, clashes: C.clashes(to) };
-  },
-
-  // main -> a -> b, where a and b each read the calls again for a flow that only main walked.
-  async ownCalls() {
-    const main = at('calls', 'main'), a = at('calls', 'a'), b = at('calls', 'b');
-    const login = flow('Login', [step('Open', 'screens/login/1.png')]);
-    const held = (calls) => ({ flows: { login: 'm1' }, files: { 'calls/login.json': calls, 'screens/login/1.png': 'p1' } });
-    put(main, { flows: { login: login }, children: ['../../a/android'] }, held('main000000000000'));
-    put(a, { flows: { login: login }, parent: '../../main/android', own: {}, children: ['../../b/android'],
-             calls_brought: { login: 'main000000000000' } }, held('aaaa000000000000'));
-    put(b, { flows: { login: login }, parent: '../../a/android', own: {}, calls_brought: { login: 'aaaa000000000000' } },
-        held('bbbb000000000000'));
-    files[a + 'calls/login.json'] = { steps: [{ step: 'Open', calls: [['Login screen', 'signIn']] }] };
-    files[b + 'calls/login.json'] = { steps: [{ step: 'Open', calls: [['Login screen', 'signInWithCode']] }] };
-    const from = await viewOf(a), to = await viewOf(b);
-    const found = (await C.compareFlows(from, to))[0], calls = found.steps[0].calls || {};
-    return { callsFrom: (to.flows.login.callsAt || {}).id === b, status: found.status, what: found.what,
-             came: calls.came, went: calls.went };
-  },
-
-  async noCallsFiles() {
-    const login = flow('Login', [step('Open', 'screens/login/1.png')]);
-    const map = (id) => ({ id: id, digests: { flows: {}, files: { 'screens/login/1.png': 'p1' } } });
-    const side = (id) => ({ flows: { login: { flow: login, holder: map(id) } } });
-    fetched = [];
-    const found = (await C.compareFlows(side(at('none', 'one')), side(at('none', 'two'))))[0];
-    return { status: found.status, callsFetched: callsFetched() };
-  },
-
-  // A published page holds its parent's map and no calls files: it knows only that the calls differ.
-  async published() {
-    const login = flow('Login', [step('Open', 'screens/login/1.png')]);
-    const map = (id, calls) => ({ id: id, files: false,
-                                  digests: { files: { 'calls/login.json': calls, 'screens/login/1.png': 'p1' } } });
-    const side = (id, calls) => ({ flows: { login: { flow: login, holder: map(id, calls) } } });
-    fetched = [];
-    const here = at('published', 'change');
-    const found = (await C.compareFlows(side(here + '#parent', 'c1'), side(here, 'c2')))[0];
-    return { status: found.status, what: found.what, callsFetched: callsFetched() };
   },
 };
 

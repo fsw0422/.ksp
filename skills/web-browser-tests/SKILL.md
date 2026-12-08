@@ -1,6 +1,6 @@
 ---
 name: web-browser-tests
-description: "Set up, write, run and fix flow tests that drive a web app in a test browser with Playwright: the facts to settle when a web app's flow tests are set up, a test browser only (never a person's own browser or profile), starting the app as its mock and picking a scenario, finding things the way a user does, keeping secrets out of step names, pictures, traces and logs, recording each step's frames through Chromium's screencast with the page's own clicks and typing, keeping the requests that each step sends to the product, masked, for the calls on the flow map, and the known traps. Use together with flow-tests, which covers writing a flow test and drawing the clips, sheets and flow map, when a web app's flow tests are set up or extended, when they run, or when a run fails because of the browser rather than the app. Not for unit tests, and not for browsing on the user's behalf, which browser-pilot covers."
+description: "Set up, write, run and fix flow tests that drive a web app in a test browser with Playwright: the facts to settle when a web app's flow tests are set up, a test browser only (never a person's own browser or profile), starting the app as its mock and picking a scenario, finding things the way a user does, keeping secrets out of step names, pictures, traces and logs, recording each step's frames through Chromium's screencast with the page's own clicks and typing, and the known traps. Use together with flow-tests, which covers writing a flow test and drawing the clips, sheets and flow map, when a web app's flow tests are set up or extended, when they run, or when a run fails because of the browser rather than the app. Not for unit tests, and not for browsing on the user's behalf, which browser-pilot covers."
 ---
 
 # Web Browser Tests
@@ -86,11 +86,10 @@ Settle the facts that [flow-tests](../flow-tests/SKILL.md#set-up-the-flow-tests)
 
 ## Record the pictures
 
-This skill's `assets/` holds a recorder that writes the [flow-tests format](../flow-tests/SKILL.md#the-pictures-of-a-run), and follows its [rules for a recorder](../flow-tests/SKILL.md#record-beside-the-test). Copy the three files into the repository that holds the tests, such as into `tests/support/`:
+This skill's `assets/` holds a recorder that writes the [flow-tests format](../flow-tests/SKILL.md#the-pictures-of-a-run), and follows its [rules for a recorder](../flow-tests/SKILL.md#record-beside-the-test). Copy the two files into the repository that holds the tests, such as into `tests/support/`:
 
 - **`flow-pictures.ts`:** the test fixture `flow`, with `flow.snap(name, { description })` for a step's picture and its rule in plain words, and `flow.secret(field, act)` for a secret. When a test fails, it takes one more picture, "Where it stopped", unless a secret may still show.
 - **`flow-recorder.ts`:** the frames and the inputs.
-- **`flow-requests.ts`:** the requests that each step sends, as [Record the requests](#record-the-requests) describes.
 
 How it works:
 
@@ -145,20 +144,6 @@ test('SHOP-001: A new shopper signs up, and Home notices the verified email by i
 
 > Example: three flows of the made-up shop ran in 16 seconds. The run left 6, 4 and 3 step pictures, 30 to 37 frames for each passed flow, and no frame while the password was typed. Drawing their clips and sheets took 1 second: the clips are 11 to 36 KB, and the moving sheets 35 to 104 KB.
 
-## Record the requests
-
-The fixture also keeps the requests that each step sends, in the step's `flow.json`, as flow-tests' [The requests of a step](../flow-tests/SKILL.md#the-requests-of-a-step) describes. The calls on the map then show what really went through them. `flow-requests.ts` does it from Playwright's own events, `request`, `requestfinished` and `requestfailed`, so it works in every browser, and with clips off.
-
-- **Only `fetch` and XHR requests to the page's own site:** its host, a host under it, or the host it is under, such as `api.shop.example` for a page on `shop.example`. The page itself, its scripts and pictures, and a request to another site, such as an analytics service, aren't kept.
-- **A request goes to the next `flow.snap` after it ended,** in the order the page sent them. One that hasn't ended when the picture is taken, such as a long poll, goes to a later step, or to none.
-- **It keeps no header, and only the path of the address.** It keeps a body when its type is JSON, text or a form, masked and cut, as flow-tests says. It reads no other answer, and none larger than 1 MB, so a picture or an audio file costs nothing.
-- **A request that got no answer** keeps why, such as `net::ERR_ABORTED`, so its call doesn't look like one that worked.
-- **A request that starts inside `flow.secret`** keeps no body, and neither does its answer.
-- **`FLOW_REQUESTS=off` turns it off.** The steps then keep no requests.
-- **A test that calls the product itself,** such as an API flow's helper for its text steps, keeps each request with `keptRequest({ method, url, status, sent, answer })` from `flow-requests.ts`: the same fields, masked the same way.
-
-> Example: a made-up shop's flow saves a title, then signs in, with the password typed inside `flow.secret`. Its save step keeps `PUT /api/v1/classes/42/title`, its status and both bodies. Its sign-in step keeps `POST /api/v1/sessions` and its status, 201, without a body. The page's request to an analytics site, the header the save sent, and the save's `?draft=1` are in none of the run's files.
-
 ## Microphone, camera and permissions
 
 - **Grant a permission in the context,** such as `permissions: ['camera']` in the config, or `context.grantPermissions(['geolocation'])` in a test, so no browser question blocks the flow.
@@ -185,7 +170,6 @@ The first two hold only where the tests walk a running product. A mock runs on t
 | The pictures show an old version of the app | A service worker served cached files | Block service workers |
 | It passes headed and fails headless | Another viewport, missing fonts, or the app's bot checks | Set the viewport in the config, and compare a run with `--headed` |
 | Step pictures, but no clips | Not Chromium, or `FLOW_CLIPS=off` | Run the Chromium project |
-| A step keeps none of the requests it sent | They went to another site, they ended after the step's picture, or `FLOW_REQUESTS=off` | Check the request's host, and take the picture once the screen shows the answer |
 
 To dig further, read the `error-context.md` that Playwright writes in the failed test's output folder, open a trace with `npx playwright show-trace` for a flow that types no secret, or step through a test with `--debug`.
 

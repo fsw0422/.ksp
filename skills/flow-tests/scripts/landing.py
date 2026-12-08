@@ -5,12 +5,11 @@ so no flow on the parent's map shows older code than the merge.
 """
 import shutil
 
-from family import calls_file, clashes, copy_calls, copy_pictures, mark, parent_of, refresh
+from family import clashes, copy_pictures, mark, parent_of, refresh
 from map_folder import load, pictures_of, save
 from page_family import land_pages, page_clashes
 from snapshots import before_first
 from walked_code import code_of
-import code_links
 
 
 def land(folder, checkouts):
@@ -30,18 +29,11 @@ def land(folder, checkouts):
         changed['again' if name in up['flows'] else 'new'].append(saved['flows'][name]['title'])
         up['flows'][name] = saved['flows'][name]
         copy_pictures(folder, parent, name)
-        copy_calls(folder, parent, name)
     for name in sorted(saved['gone']):
         if name in up['flows']:
             changed['gone'].append(up['flows'].pop(name)['title'])
             shutil.rmtree(pictures_of(parent, name), ignore_errors=True)
-            calls_file(parent, name).unlink(missing_ok=True)
-            up.get('calls_brought', {}).pop(name, None)
     land_pages(folder, parent, saved, up)
-    # The landed flows' code is now the parent's, as merged: their links open its checkouts.
-    code_links.remember(up, saved['own'], code_links.checkouts_of(checkouts))
-    for name in saved['gone']:
-        up.get('checkouts', {}).pop(name, None)
     take_up(parent, up, saved, before)
     save(parent, up)
     return parent, up, changed

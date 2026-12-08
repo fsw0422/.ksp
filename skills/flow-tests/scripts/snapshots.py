@@ -15,8 +15,8 @@ from walked_code import git
 
 FOLDER = 'landed'
 KEEP = 5  # the newest snapshots that a map keeps
-FAMILY = ('parent', 'children', 'snapshots', 'own', 'gone', 'changed', 'calls_brought', 'pages_brought',
-          'pages_own', 'pages_gone')  # what ties a map to others, which a frozen copy doesn't have
+FAMILY = ('parent', 'children', 'snapshots', 'own', 'gone', 'pages_brought', 'pages_own',
+          'pages_gone')  # what ties a map to others, which a frozen copy doesn't have
 LEFT_OUT = {FOLDER, 'link.txt'}
 
 
@@ -75,7 +75,7 @@ def copy(source, target):
 
 
 def same(one, other):
-    """Whether two maps hold the same flows, pictures, calls and pages, by their digests."""
+    """Whether two maps hold the same flows, pictures and pages, by their digests."""
     return one.is_file() and other.is_file() and one.read_bytes() == other.read_bytes()
 
 

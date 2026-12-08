@@ -8,9 +8,15 @@ import tempfile
 import struct
 import unittest
 import zlib
+from datetime import datetime
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / 'scripts' / 'flow_map.py'
+ASSETS = SCRIPT.parent.parent / 'assets'
+STYLES = 'flow-map.css', 'map-compare.css'
+SCRIPTS = tuple(sorted(path.name for path in ASSETS.glob('*.js')))
+KEPT_PAGE = Path(__file__).resolve().parent / 'pages' / 'whole-page.html'
+PHONE = 1080, 2400
 
 
 def png(width, height):
@@ -54,6 +60,23 @@ def draw(pictures, folder, *options, fails=False):
     if (done.returncode != 0) != fails:
         raise AssertionError(done.stdout + done.stderr)
     return done.stdout + done.stderr
+
+
+def draw_again(folder, *options, fails=False):
+    """Draw the map's page again from the flows that the map has kept, without a run."""
+    done = subprocess.run([sys.executable, '-I', str(SCRIPT), str(folder), *options], capture_output=True, text=True)
+    if (done.returncode != 0) != fails:
+        raise AssertionError(done.stdout + done.stderr)
+    return done.stdout + done.stderr
+
+
+def markup(page):
+    """The page without the style sheets and the scripts that it holds, which are the same on every map."""
+    for asset in STYLES + SCRIPTS:
+        text = (ASSETS / asset).read_text(encoding='utf-8')
+        assert page.count(text) == 1, asset
+        page = page.replace(text, '')
+    return page
 
 
 class FlowMapTest(unittest.TestCase):
@@ -313,6 +336,28 @@ class KeepingTheMap(FlowMapTest):
         out = draw(self.pictures, self.map)
 
         self.assertIn('Published at https://example.com/flow-map: update that page.', out)
+
+
+class TheWholePage(FlowMapTest):
+    def test_it_stays_what_it_was_but_for_one_empty_place_in_the_large_view(self):
+        steps = [{'name': 'IDENT-001: Welcome', 'picture': '01-welcome.png',
+                  'description': 'The app opens on a welcome screen.'}]
+        home, setup = {'name': 'Home', 'picture': '02-home.png'}, {'name': 'Setup', 'picture': '02-setup.png'}
+        walk(self.pictures, 'test-sign-in', ['welcome', 'home'], clips=['welcome'], size=PHONE, at=1_000_000,
+             told={'title': 'Sign in', 'outcome': 'failed', 'steps': steps + [home]})
+        walk(self.pictures, 'test-sign-up', ['welcome', 'setup'], clips=['welcome'], size=PHONE, at=1_000_000,
+             told={'title': 'Sign up', 'outcome': 'passed', 'steps': steps + [setup]})
+
+        draw(self.pictures, self.map, '--title', 'Shop Flow Map')
+
+        page = markup(self.page())
+        kept = KEPT_PAGE.read_text(encoding='utf-8').replace(
+            '{walked}', datetime.fromtimestamp(1_000_000).strftime('%Y-%m-%d %H:%M'))
+        added = '<pre class="text"></pre>\n',
+        self.assertEqual([page.count(place) for place in added], [1])
+        for place in added:
+            page = page.replace(place, '')
+        self.assertEqual(page, kept)
 
 
 if __name__ == '__main__':

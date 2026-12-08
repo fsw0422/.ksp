@@ -5,8 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_calls import calls, draw_again
-from test_flow_map import draw
+from test_flow_map import draw, draw_again
 
 
 class ChangeMapTest(unittest.TestCase):
@@ -35,14 +34,6 @@ class ChangeMapTest(unittest.TestCase):
         """Who walked each flow on a map, by the picture that the map keeps."""
         flows = json.loads((folder / 'flows.json').read_text(encoding='utf-8'))['flows']
         return {name: (folder / flow['steps'][0]['picture']).read_text() for name, flow in flows.items()}
-
-    def calls_of(self, folder, flow, file):
-        calls(folder, flow, {'Screen': ('frontend', file)}, {'screen': ['Screen']})
-
-    def changed(self, *paths):
-        file = self.root / 'changed.txt'
-        file.write_text(''.join(f'{path}\n' for path in paths))
-        return str(file)
 
 
 class BuildingOnTheParent(ChangeMapTest):
@@ -102,20 +93,6 @@ class BuildingOnTheParent(ChangeMapTest):
 
         self.assertNotIn('Published at', out)
         self.assertFalse((a / 'link.txt').exists())
-
-    def test_calls_stay_with_their_map_and_the_change_s_own_calls_are_kept(self):
-        self.calls_of(self.parent, 'pause', 'frontend/Pause.tsx')
-        self.calls_of(self.parent, 'login', 'frontend/Login.tsx')
-        a = self.map_of('001-initial-pause')
-        draw_again(a, '--parent', str(self.parent))
-
-        self.calls_of(a, 'login', 'frontend/LoginAgain.tsx')  # this change read the code of Login again
-        self.calls_of(self.parent, 'pause', 'frontend/PauseLater.tsx')
-        draw_again(a)
-
-        self.assertIn('LoginAgain.tsx', (a / 'calls' / 'login.json').read_text())
-        self.assertIn('Login.tsx', (self.parent / 'calls' / 'login.json').read_text())
-        self.assertIn('PauseLater.tsx', (a / 'calls' / 'pause.json').read_text())
 
     def test_a_map_that_keeps_flows_of_its_own_takes_no_parent(self):
         lone = self.map_of('lone')
@@ -187,54 +164,10 @@ class TellingWhatToWalkAgain(ChangeMapTest):
         self.assertNotIn('may be out of date', (a / 'index.html').read_text())
         self.assertNotIn("Changed on the parent's map", out)
 
-    def test_a_flow_through_a_file_that_the_change_edited_is_marked(self):
-        self.calls_of(self.parent, 'player', 'frontend/src/screens/Player.tsx')
-        self.calls_of(self.parent, 'login', 'frontend/src/screens/Login.tsx')
-        a = self.map_of('001-initial-pause')
-
-        out = draw(self.walk('a', 'pause'), a, '--parent', str(self.parent),
-                   '--changed', self.changed('frontend/src/screens/Player.tsx'))
-
-        self.assertIn('Shown as the parent walked them, though this change edited files they pass through: Player. '
-                      'Walk them here.', out)
-        self.assertIn('Player (may be out of date)', (a / 'index.html').read_text())
-        self.assertNotIn('Login (may be out of date)', (a / 'index.html').read_text())
-
-    def test_the_map_keeps_the_changed_files_until_it_gets_new_ones(self):
-        self.calls_of(self.parent, 'player', 'frontend/src/screens/Player.tsx')
-        a = self.map_of('001-initial-pause')
-        draw_again(a, '--parent', str(self.parent), '--changed', self.changed('frontend/src/screens/Player.tsx'))
-
-        kept = draw_again(a)
-        reverted = draw_again(a, '--changed', self.changed('frontend/src/Other.tsx'))
-
-        self.assertIn('they pass through: Player.', kept)
-        self.assertNotIn('pass through', reverted)
-
-    def test_walking_a_marked_flow_ends_the_mark(self):
-        self.calls_of(self.parent, 'player', 'frontend/src/screens/Player.tsx')
-        a = self.map_of('001-initial-pause')
-        draw_again(a, '--parent', str(self.parent), '--changed', self.changed('frontend/src/screens/Player.tsx'))
-
-        out = draw(self.walk('a', 'player'), a)
-
-        self.assertNotIn('pass through', out)
-        self.assertNotIn('may be out of date', (a / 'index.html').read_text())
-
-    def test_it_says_how_many_flows_from_the_parent_have_no_calls_to_check(self):
-        self.calls_of(self.parent, 'player', 'frontend/src/screens/Player.tsx')
-        a = self.map_of('001-initial-pause')
-
-        out = draw(self.walk('a', 'pause'), a, '--parent', str(self.parent), '--changed', self.changed('backend/X.kt'))
-
-        self.assertIn('No calls are known for 1 flow from the parent, '
-                      'so the map cannot tell whether this change touched them.', out)
-
     def test_a_map_without_a_parent_tells_nothing_of_a_change(self):
-        out = draw(self.walk('parent', 'help'), self.parent, '--changed', self.changed('frontend/Help.tsx'))
+        out = draw(self.walk('parent', 'help'), self.parent)
 
         self.assertNotIn('This change', out)
-        self.assertNotIn('No calls are known', out)
 
 
 if __name__ == '__main__':

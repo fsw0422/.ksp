@@ -2,13 +2,11 @@ import { test as base, type Locator, type Page, type TestInfo } from '@playwrigh
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlowRecorder, type Size } from './flow-recorder';
-import { RequestRecorder, type SeenRequest } from './flow-requests';
 
 const CLIPS = process.env.FLOW_CLIPS !== 'off';
-const REQUESTS = process.env.FLOW_REQUESTS !== 'off';
 const AFTER_SECRET_MS = 500;
 
-type Step = { name: string; description?: string; picture: string; at: number; requests?: SeenRequest[] };
+type Step = { name: string; description?: string; picture: string; at: number };
 type Outcome = 'passed' | 'failed' | null;
 
 export const slug = (text: string) =>
@@ -25,7 +23,6 @@ const screenOf = async (page: Page): Promise<Size> =>
 
 export class FlowPictures {
   private readonly steps: Step[] = [];
-  private readonly requests?: RequestRecorder;
   private secretShowing = false;
 
   constructor(
@@ -34,25 +31,16 @@ export class FlowPictures {
     private readonly title: string,
     private readonly screen: Size,
     private readonly recorder?: FlowRecorder,
-  ) {
-    if (REQUESTS) this.requests = new RequestRecorder(page, () => this.secretShowing);
-  }
+  ) {}
 
   async snap(name: string, options: { mask?: Locator[]; description?: string } = {}): Promise<void> {
     if (this.secretShowing) throw new Error(`No step picture while a secret shows: take "${name}" after flow.secret()`);
     await this.recorder?.still();
-    const requests = (await this.requests?.take()) ?? [];
     const picture = `${String(this.steps.length + 1).padStart(2, '0')}-${slug(name)}.png`;
     const at = Date.now() / 1000;
     await this.page.screenshot({ path: join(this.folder, picture), mask: options.mask });
     const { description } = options;
-    this.steps.push({
-      name,
-      ...(description ? { description } : {}),
-      picture,
-      at,
-      ...(requests.length > 0 ? { requests } : {}),
-    });
+    this.steps.push(description ? { name, description, picture, at } : { name, picture, at });
     this.save(null);
   }
 

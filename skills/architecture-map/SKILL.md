@@ -1,11 +1,11 @@
 ---
 name: architecture-map
-description: "Draw how a product is built, from its code: an Architecture page with C4 diagrams (system context, containers, and the components of each container) and its contract boundaries. Every box and arrow names the line of code it was read from, and a script checks each one against the checkouts. The page goes into the branch's flow map folder, where flow-tests draws it as a tab beside the flows, and it is never committed. Use when Spec Workflow's --from-code draws the architecture, when the user asks how a product is built or structured, or for an architecture, C4, container or component diagram of existing code, and after a change that moved a boundary. Not for a design that isn't built yet, which is a decision record, and not for one flow's path through the code, which are its calls on the flow map."
+description: "Draw how a product is built, from its code: an Architecture page with C4 diagrams (system context, containers, and the components of each container) and its contract boundaries. Every box and arrow names the line of code it was read from, and a script checks each one against the checkouts. The page goes into the branch's flow map folder, where flow-tests draws it as a tab beside the flows, and it is never committed. Use when Spec Workflow's --from-code draws the architecture, when the user asks how a product is built or structured, or for an architecture, C4, container or component diagram of existing code, and after a change that moved a boundary. Not for a design that isn't built yet, which is a decision record."
 ---
 
 # Architecture Map
 
-Draw how a product is built, from its code. A run writes one page, **Architecture**, into the branch's flow map folder. The [flow-tests](../flow-tests/SKILL.md#the-pages-of-a-map) skill draws it as a tab beside the flows, so the stories, the calls behind them, and the structure are in one place.
+Draw how a product is built, from its code. A run writes one page, **Architecture**, into the branch's flow map folder. The [flow-tests](../flow-tests/SKILL.md#the-pages-of-a-map) skill draws it as a tab beside the flows, so the stories and the structure are in one place.
 
 The page is read from the code at one commit, and it's never committed. A later run reads the code again.
 
@@ -26,7 +26,7 @@ flowchart TD
 
 ## When to use it
 
-- **In a `--from-code` run of Spec Workflow,** after the calls are written, as its [Spec from code](../spec-workflow/references/spec-from-code.md#draw-the-architecture) page says.
+- **In a `--from-code` run of Spec Workflow,** after its first story and after its last, as its [Spec from code](../spec-workflow/references/spec-from-code.md#draw-the-architecture) page says.
 - **When the user asks how a product is built,** such as "draw the architecture of this repository" or "what talks to the audio store?".
 - **After a change that moved a boundary,** such as a new container, a new third party, or a new store. Draw the page again in that change's map.
 
@@ -77,7 +77,7 @@ A workspace with a map for each platform, such as `android/` and `web/`, gets th
   | Sequence diagram | Each participant. Add a row for a message only where it says which line decides it, such as "The 404", because a sequence repeats the same call many times |
   | Chart, such as `pie` or `xychart-beta`, and any other type | At least one row: where its data was read from |
 - **A place is a file and a line,** such as `` `backend/src/Main.ts:41` ``: the line that makes the part what the diagram says. For a box, that's where it's declared or started. For an arrow, it's the line that makes the call, or the rule that allows it.
-- **Start each path with its repository's short name,** such as `frontend/` or `backend/`, and never with a worktree's folder, as the [calls files](../flow-tests/SKILL.md#the-calls-of-a-flow) do.
+- **Start each path with its repository's short name,** such as `frontend/` or `backend/`, and never with a worktree's folder. A file then has the same path in every worktree.
 - **What the code can't show is left out.** The one exception is a part that a diagram needs to make sense and that lives outside the code, such as the person who uses the app. Its row says `Not in the code:` and why. The check lists these, and you name them to the user.
 - **A table that isn't under a diagram names its places too,** in a `Read from` column, such as the rows of Contract boundaries.
 - **Name the commits at the top,** in a table with `Repository` and `Commit`: one row for each repository that a place starts with, such as `backend` for `backend/src/Main.ts`.
@@ -98,7 +98,7 @@ The Architecture page follows the [C4 model](https://c4model.com)'s first three 
 
 - **Use Mermaid's C4 types or a flowchart,** whichever reads better once drawn: `C4Context`, `C4Container` and `C4Component` mark people, systems and stores by their shape, and a flowchart lays a larger diagram out more tightly. The example page uses both.
 - **Keep a diagram under about 12 boxes,** and draw it top-down, so it reads on a phone. Split a larger one: one component view for each container, or one for each group of services.
-- **Level 4, the code itself, isn't drawn.** A flow's [calls](../flow-tests/SKILL.md#the-calls-of-a-flow) show it, for the flows that pass through.
+- **Level 4, the code itself, isn't drawn.** Each row names the line to start reading from.
 
 One section is optional: "Capability boundaries", for which feature may use which. Leave it out when the code shows nothing for it.
 

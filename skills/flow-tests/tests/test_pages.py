@@ -4,10 +4,9 @@ import json
 import sys
 import unittest
 
-from test_calls import draw_again
 from test_change_maps import ChangeMapTest
 from test_landing import LandingTest, land
-from test_flow_map import SCRIPT, FlowMapTest, draw, png, walk
+from test_flow_map import SCRIPT, FlowMapTest, draw, draw_again, png, walk
 
 sys.path.insert(0, str(SCRIPT.parent))
 HAS_MARKDOWN = importlib.util.find_spec('markdown_it') is not None

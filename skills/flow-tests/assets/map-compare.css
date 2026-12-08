@@ -1,6 +1,6 @@
 /* The comparison of two maps: the selectors in the bar, the list of what changed beside the map, the marks on the
    map, one flow step by step, the pages' changes, and the table of branches. The list stands in the split, at the
-   left of the stage, which holds the map and its calls. */
+   left of the stage, which holds the map. */
 :root {
   --added: #17734a;
   --added-soft: #e3f4ea;
@@ -154,9 +154,8 @@ dialog.steps-view, dialog.branches-view { max-width: min(96vw, 1500px); }
 .notes .looks { color: var(--edited); }
 .notes .edited { color: var(--edited); }
 .no-picture { margin: 0; padding: 12px; font-size: 12px; color: var(--soft); }
-.notes .call { font-family: var(--data); font-size: 11px; overflow-wrap: anywhere; }
-.notes .now, .parts .now { color: var(--added); }
-.notes .was, .parts .was { color: var(--removed); }
+.parts .now { color: var(--added); }
+.parts .was { color: var(--removed); }
 ins { text-decoration: none; background: var(--added-soft); color: var(--added); border-radius: 3px; }
 del + ins { margin-left: 4px; }
 del { background: var(--removed-soft); color: var(--removed); border-radius: 3px; }

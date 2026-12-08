@@ -23,7 +23,7 @@ PNG_START = b'\x89PNG\r\n\x1a\n'
 GIF_STARTS = b'GIF87a', b'GIF89a'
 RULES = re.compile(r'^((?:[A-Z][A-Z0-9]*-\d+)(?:, ?[A-Z][A-Z0-9]*-\d+)*): (.+)$', re.S)
 MARKS = {'passed': '✓ ', 'failed': '✗ '}
-STALE = ' (may be out of date)'  # after a flow that a change's map shows, but that the change may have changed
+STALE = ' (may be out of date)'  # after a flow that a change walked, and that its parent's map changed since
 # Claude wraps a page it publishes in a document of its own, so this page has no doctype, html, head or
 # body tags. A browser opens it as it is.
 PAGE = '''<meta charset="utf-8">
@@ -51,7 +51,7 @@ PAGE = '''<meta charset="utf-8">
 <button id="zoom-fit" type="button">Fit</button>
 <button id="zoom-full" type="button">100%</button>
 </div>
-{toggle}</div>
+</div>
 </header>
 <div class="split">
 <aside class="changes" id="changes" aria-label="What changed" hidden></aside>
@@ -69,7 +69,7 @@ PAGE = '''<meta charset="utf-8">
 {screens}
 </div>
 </main>
-{region}</div>
+</div>
 </div>
 {pages}<dialog id="closer" aria-labelledby="closer-name">
 <div class="sheet">
@@ -144,10 +144,10 @@ def layout_for(folder, screens):
     return Layout(PHONE if pictures else WIDE, described)
 
 
-def draw(title, flows, starts, rows, layout, calls, tabs, compare=''):
-    """The page. `calls` is the calls' share of it, from calls_page.py, and `tabs` the pages' share, from
-    page_tabs.py: every piece of a share is empty on a map without it. `compare` is what the page holds of its
-    parent's map, from compare_data.py, for a page that can load no other file."""
+def draw(title, flows, starts, rows, layout, tabs, compare=''):
+    """The page. `tabs` is the pages' share of it, from page_tabs.py: every piece of it is empty on a map without
+    a page. `compare` is what the page holds of its parent's map, from compare_data.py, for a page that can load no
+    other file."""
     screens = list(each(starts))
     width = (max(screen.depth for screen in screens) + 1) * layout.column - (layout.column - layout.width)
     height = round(rows * layout.row) - 20
@@ -157,12 +157,11 @@ def draw(title, flows, starts, rows, layout, calls, tabs, compare=''):
         style=''.join((ASSETS / name).read_text(encoding='utf-8') for name in STYLES),
         script=''.join((ASSETS / name).read_text(encoding='utf-8') for name in SCRIPTS), compare=compare,
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
-        toggle=calls.toggle, region=calls.region, tabs=tabs.nav, pages=tabs.panels,
-        more=(TEXT_HINT if any(not screen.picture for screen in screens) else '') + calls.hint,
+        tabs=tabs.nav, pages=tabs.panels,
+        more=TEXT_HINT if any(not screen.picture for screen in screens) else '',
         width=width, height=height,
         arrows='\n'.join(arrow(screen, follower, layout) for screen in screens for follower in screen.next.values()),
-        screens='\n'.join(figure(screen, flows, layout, calls.screen(number), calls.chooser(number))
-                          for number, screen in enumerate(screens)))
+        screens='\n'.join(figure(screen, flows, layout) for screen in screens))
 
 
 def count_line(flows, screens):
@@ -183,21 +182,16 @@ def option(number, flow):
     return f'<option value="{number}" data-title="{html.escape(flow["title"])}"{named}>{label(flow)}</option>'
 
 
-def figure(screen, flows, layout, its_calls='', chooser=''):
-    """A screen at its place.
-
-    On a map with calls, a screen that has calls tells them, and a button around its name chooses it: calls_page.py
-    writes both.
-    """
+def figure(screen, flows, layout):
+    """A screen at its place."""
     stopped = any(flows[number]['outcome'] == 'failed' for number in screen.ends)
     ends = ''.join(f'<li class="{html.escape(flows[number]["outcome"] or "")}" title="{label(flows[number])}">'
                    f'{label(flows[number])}</li>' for number in screen.ends)
     name = html.escape(screen.name)
     return (f'<figure class="screen{" stopped" if stopped else ""}" data-flows="{numbers(screen.flows)}" '
-            f'data-name="{name}"{whole_description(screen)}{own_pictures(screen)}{its_calls} '
+            f'data-name="{name}"{whole_description(screen)}{own_pictures(screen)} '
             f'style="left:{left(screen, layout)}px;top:{top(screen, layout)}px">'
-            f'<figcaption>{chooser}{caption(screen.name)}{"</button>" if chooser else ""}{description(screen)}'
-            f'</figcaption>'
+            f'<figcaption>{caption(screen.name)}{description(screen)}</figcaption>'
             f'<button class="picture{"" if screen.picture else " text"}" type="button" '
             f'aria-label="Show it larger: {name}">{showing(screen, layout)}</button>'
             f'<ul class="ends">{ends}</ul></figure>')

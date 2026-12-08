@@ -152,9 +152,9 @@ An API that other systems call has no screen, so its spec is text in the backend
 
 ## Understanding existing code
 
-`--from-code` rebuilds what this workflow would have left behind, and draws the calls behind each flow.
+`--from-code` rebuilds what this workflow would have left behind, and draws the architecture from the code.
 
-**Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description, the agent reads each step's calls from the code, and the map draws them under the screens. Then each finding is decided, and the user accepts the story.
+**Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description. After the first story, the agent draws the architecture from the code, in a tab of the map. Then each finding is decided, and the user accepts the story.
 
 **Example: a sandbox in production.** The user asks for `--from-code the checkout` of a shop that is live. Before any walk, the agent lists what a walk could touch: the card payment, the order emails, the stock count, and the fraud check. The user gets a dummy card from the bank, and names an inbox and a test product. The fraud check has no fix, so the agent marks the declined-card paths and asks. The user sends them to staging.
 
@@ -168,15 +168,13 @@ An API that other systems call has no screen, so its spec is text in the backend
 
 **Example: a test that is out of date.** The suite's "refuses a fourth Pause" has been skipped for a year, and the walk showed 5 pauses. The run copies nothing from it. The row joins the finding that the Player still says "3 pauses left", and the user decides which one is right.
 
-**Example: reading a flow's calls.** The user picks "Reopen a Class: the audio loads". Under the map, the calls light up from the Player's screen, through `loadAudio` and `GET /classes/{id}/audio`, to `AudioService.load` and the audio store. A click on the name of the loading screen leaves only that step's parts lit.
+**Example: a call nobody could read.** The Player hands the audio to a native module, and the agent can't follow the call into it. The story's list of parts that nobody read names the module.
 
-**Example: a call nobody could read.** The Player hands the audio to a native module, and the agent can't follow the call into it. The chain ends at the module's name, and the story's list of parts that nobody read names it.
-
-**Example: only what changed.** In the worktree of `001-initial-call-feature`, two files differ from the parent. Two of the map's 14 flows pass through one of them, and the other file is new. The run walks those two flows again, writes flows for the new code, and says that twelve flows stayed as they were.
+**Example: only what changed.** In the worktree of `001-initial-call-feature`, two files differ from the parent. The agent reads outward from the first: only the Player's route calls it, and two of the map's 14 flows open the Player. The other file is new. The run walks those two flows again, writes flows for the new code, and says that twelve flows stayed as they were.
 
 **Example: a reason from the history.** A Class allows five Pauses. The commit that set the number says "raise the Pause limit from 3 to 5 for long Classes". The run quotes that, with the commit. For the 24-hour limit of a paused Class, the history says nothing, so the run names the reason as unknown.
 
-**Example: no page is written.** The user asks for an overview of the backend's layers. The agent writes no page into a repository. It draws the calls of the flows in question, and says in the chat where they differ from the hexagonal structure.
+**Example: no page is written.** The user asks for an overview of the backend's layers. The agent writes no page into a repository. It draws the architecture in a tab of the map, with the backend's components, and says in the chat where the code differs from the hexagonal structure.
 
 ## Choosing a parent
 

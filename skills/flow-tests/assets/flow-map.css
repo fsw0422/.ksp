@@ -1,6 +1,5 @@
 /* Layout: a bar of tools on top, and under it one board that scrolls both ways and holds the whole map.
-   A map with calls has them in a region of its own, under the board. A map with pages has a tab for each, and shows the
-   page in place of the board. */
+   A map with pages has a tab for each, and shows the page in place of the board. */
 :root {
   --page: #e8ecf3;
   --board: #f3f5f9;
@@ -82,7 +81,6 @@ body {
 }
 .tools select { flex: 1; min-width: 0; max-width: 22rem; }
 .tools button, dialog button { cursor: pointer; }
-.tools button[aria-pressed="true"] { border-color: var(--pick); box-shadow: inset 0 0 0 1px var(--pick); }
 .zoom { display: flex; gap: 4px; }
 
 .board {
@@ -179,167 +177,10 @@ body {
 .ends .passed { color: var(--passed); }
 .ends .failed { color: var(--failed); }
 
-/* A picked flow: everything off its path fades. So do the calls that the picked flow, or the chosen screen,
-   doesn't use. */
-.map.picked .off, .graph.picked .off { opacity: 0.16; }
+/* A picked flow: everything off its path fades. */
+.map.picked .off { opacity: 0.16; }
 .map.picked .arrows path:not(.off) { stroke: var(--pick); stroke-width: 2.5; marker-end: url(#head-picked); }
 .map.picked .screen:not(.off) .picture { box-shadow: 0 0 0 2px var(--pick); }
-
-/* On a map with calls, the name of a screen that has calls is a button that chooses that screen. It looks like
-   the plain name, and its ID and name stand as they do in any other caption. */
-.choose {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.choose:disabled { cursor: default; }
-.choose:focus-visible { outline-offset: -2px; }
-.choose:not(:disabled):hover .name { text-decoration: underline; }
-/* The chosen screen keeps its name underlined, and gets a ring around what it shows. */
-.screen.chosen .name { text-decoration: underline; }
-.screen.chosen .picture { outline: 3px solid var(--pick); outline-offset: 3px; }
-
-/* The calls: a line that says what is lit, and under it a board of their own that scrolls both ways. */
-.calls {
-  flex: 0 0 40%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--board);
-  border-top: 1px solid var(--line);
-}
-.calls[hidden] { display: none; }
-.lit {
-  margin: 0;
-  padding-block: 7px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  background: var(--page);
-  border-bottom: 1px solid var(--line);
-  font-weight: 600;
-}
-.lit-label { margin-right: 6px; font: 600 11px/1.2 var(--data); letter-spacing: 0.04em; color: var(--soft); }
-.wiring {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding-bottom: 24px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
-.graph { position: relative; }
-/* The lanes' names stay in view while the parts scroll under them. */
-.lanes {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  height: var(--lanes-height);
-  background: var(--board);
-  border-bottom: 1px solid var(--line);
-}
-.lane {
-  position: absolute;
-  top: 0;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 0 12px;
-  font: 600 11px/calc(var(--lanes-height) - 1px) var(--data);
-  letter-spacing: 0.04em;
-  color: var(--soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.lane + .lane { border-left: 1px solid var(--line); }
-.wires { position: absolute; inset: 0; overflow: visible; }
-.wires line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
-.wires > path { fill: none; stroke: var(--arrow); stroke-width: 1.25; marker-end: url(#call-head); }
-.wires .call-head { fill: var(--arrow); }
-.wires .call-head-picked { fill: var(--pick); }
-.part {
-  position: absolute;
-  box-sizing: border-box;
-  width: var(--part-width);
-  height: var(--part-height);
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 15px;
-}
-.part span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.graph.picked .wires > path:not(.off) { stroke: var(--pick); stroke-width: 2; marker-end: url(#call-head-picked); }
-.graph.picked .part:not(.off) { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
-/* What the lit calls carry: a dot at the middle of each such call's arrow. The pointer resting on the dot, or on
-   the arrow, opens a box beside it with what went through. */
-.marks { position: absolute; inset: 0; pointer-events: none; }
-.mark {
-  position: absolute;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  border: 2px solid var(--card);
-  border-radius: 50%;
-  background: var(--pick);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.mark:hover, .mark:focus-visible { width: 18px; height: 18px; outline: none; box-shadow: 0 0 0 2px var(--pick); }
-.hits path { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
-.carried {
-  position: fixed;
-  z-index: 20;
-  box-sizing: border-box;
-  max-width: min(560px, calc(100vw - 16px));
-  max-height: 40vh;
-  overflow: auto;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-  font: 12px/1.5 var(--data);
-  overflow-wrap: anywhere;
-}
-.carried[hidden] { display: none; }
-.carried .call { font-weight: 600; }
-.carried .kind { margin-left: 6px; color: var(--soft); }
-.carried code { display: block; margin-top: 6px; font: inherit; white-space: pre-wrap; }
-.carried .where, .carried .more { display: block; color: var(--soft); }
-.carried .links { display: block; margin-top: 6px; }
-.carried .links a { color: var(--pick); }
-.part[data-code] { cursor: pointer; }
-.carried .to-screen {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pick);
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
-}
 
 dialog {
   box-sizing: border-box;
@@ -359,7 +200,6 @@ dialog::backdrop { background: var(--veil); }
 .sheet .description { max-width: 70ch; color: var(--ink); overflow-wrap: anywhere; }
 .sheet .description:empty, .sheet .text:empty, .sheet img[hidden] { display: none; }
 .sheet ul { margin: 0; padding-left: 18px; }
-/* The step's calls, one chain on a line. */
 /* The whole text of a step without a screen, in place of a picture. It scrolls when it is long. */
 .sheet .text {
   margin: 0;
@@ -375,7 +215,7 @@ dialog::backdrop { background: var(--veil); }
 }
 .sheet button { align-self: flex-end; }
 
-/* The tabs: "Flows", and one for each page. A page takes the place of the map and its calls. */
+/* The tabs: "Flows", and one for each page. A page takes the place of the map. */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .tabs button {
   font: inherit;
@@ -387,7 +227,7 @@ dialog::backdrop { background: var(--veil); }
   cursor: pointer;
 }
 .tabs button[aria-selected="true"] { color: var(--ink); background: var(--card); border-color: var(--line); font-weight: 600; }
-.on-page .board, .on-page .calls, .on-page .tools, .on-page .count { display: none; }
+.on-page .board, .on-page .tools, .on-page .count { display: none; }
 .page {
   flex: 1;
   min-height: 0;

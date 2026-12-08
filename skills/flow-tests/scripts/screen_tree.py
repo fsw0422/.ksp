@@ -82,12 +82,3 @@ def each(screens):
     for screen in screens:
         yield screen
         yield from each(screen.next.values())
-
-
-def path(starts, flow):
-    """The screens that a flow walks, one for each of its steps."""
-    following, walked = {start.name: start for start in starts}, []
-    for step in flow['steps']:
-        walked.append(following[step['name']])
-        following = walked[-1].next
-    return walked

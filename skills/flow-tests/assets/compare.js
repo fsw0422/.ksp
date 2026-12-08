@@ -101,13 +101,11 @@
     });
     var clashes = C.clashes(toView);
     if (clashes.length) notes.push(C.counted(clashes.length, 'flow') + ' to walk again here: ' + parentLabel + ' changed them since.');
-    return C.compareFlows(fromView, toView).then(function (flows) {
-      var pages = C.comparePages(fromView, toView);
-      return Promise.all(pages.map(C.pageDiff)).then(function (diffs) {
-        pages.forEach(function (page, at) { page.diff = diffs[at]; page.says = diffs[at].says; });
-        return { from: from, to: to, flows: flows, pages: pages, others: others, clashes: clashes,
-                 parentLabel: parentLabel, notes: notes };
-      });
+    var flows = C.compareFlows(fromView, toView), pages = C.comparePages(fromView, toView);
+    return Promise.all(pages.map(C.pageDiff)).then(function (diffs) {
+      pages.forEach(function (page, at) { page.diff = diffs[at]; page.says = diffs[at].says; });
+      return { from: from, to: to, flows: flows, pages: pages, others: others, clashes: clashes,
+               parentLabel: parentLabel, notes: notes };
     });
   }
   function labelOf(id) {

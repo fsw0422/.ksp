@@ -1,6 +1,6 @@
 # Spec from code
 
-Use this page when the user asks to understand existing code, with `--from-code` and a named scope. It's for code that nobody here has seen before, or that has no stories. A run rebuilds what this workflow would have left behind, had it built that code from the start, and it draws the calls behind each flow. For that scope, the usual direction turns around: the product as it runs at one commit is the source, and the run writes down what it does today. Once the user accepts that, the usual direction applies again. Without a scope, map the whole product first, as step 2 describes, and let the user pick where to look first.
+Use this page when the user asks to understand existing code, with `--from-code` and a named scope. It's for code that nobody here has seen before, or that has no stories. A run rebuilds what this workflow would have left behind, had it built that code from the start, and it draws the architecture from the code. For that scope, the usual direction turns around: the product as it runs at one commit is the source, and the run writes down what it does today. Once the user accepts that, the usual direction applies again. Without a scope, map the whole product first, as step 2 describes, and let the user pick where to look first.
 
 ```text
 $spec-workflow --from-code the Review feature           in Codex
@@ -15,7 +15,7 @@ $spec-workflow --from-code the Review feature           in Codex
 | The contract | Not in a run. The walks run the real frontend against the real backend. The first change to a story writes its part, with its fake |
 | The reasons, in commit messages | It can't. It reads what the history says, and says where the history is silent |
 | The mock | Not in a run. The first change to a story gives it its fake, as [The e2e repository](project-setup.md#the-e2e-repository) says |
-| No page about how the code is built | It draws the calls of each flow, under the map, and the architecture, in a tab of the map, both from the code |
+| No page about how the code is built | It draws the architecture from the code, in a tab of the map |
 
 Each thing the product does takes one of these paths:
 
@@ -47,8 +47,7 @@ flowchart TD
 | Read | A rule seen in the code that no flow test of the run shows | The limit is in the code, but no flow test reaches it |
 | Finding | Something the product does that looks unintended, code that nothing calls, or one of the product's own tests that is out of date | A credit is charged twice when a resume fails |
 | Question | Something the code doesn't make clear | Two code paths that set different Pause limits |
-| Calls | Which parts of the code a step passes through, from its screen to a store or a third party | The Player's loading step, down to the audio store |
-| Part | One named piece of code on a step's calls, or something outside the code | `AudioService.load`, or the audio store |
+| Part | One named piece of code, or something outside the code | `AudioService.load`, or the audio store |
 
 [Writing specs](writing-specs.md) has the words for stories, paths, steps, spec IDs, and descriptions.
 
@@ -56,7 +55,7 @@ flowchart TD
 
 - **Flow tests, in the [e2e repository](project-setup.md#the-e2e-repository),** for the named scope.
 - **Each environment's file in the e2e repository,** with production's sandbox, and the names of its keys in `.env.example`. Its README stays a few lines.
-- **The branch's map folder, outside every repository:** its flow map, each flow's calls, and the architecture page. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its calls never reach another branch's map before it lands.
+- **The branch's map folder, outside every repository:** its flow map and the architecture page. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its flows never reach another branch's map before it lands.
 - **Nothing in the product's own repositories.** Its tests stay as they are: no spec ID in a title, no new step, and no recorder. Its code gets no test ID, and its backend gets no contract.
 - **No page in a repository** about a decision, or about how the code is built.
 - **No behavior.** What the product does stays as it is, including what looks like a bug.
@@ -176,7 +175,7 @@ The table might look like this (made up):
 - **Describe, don't improve.** Write what the product does today, not what it should do.
 - **Write only what can be seen from outside:** on a screen, in a message, in a contract, or in saved data that something else reads. A helper, a cache, or a retry that nobody can notice gets no rule.
 - **Take every number and every text from the product,** such as a limit, a timeout, or a message: from the picture where it shows, and from the code where it doesn't.
-- **Keep the evidence beside the work record,** in `.spec-from-code/<change>/evidence.md`, with one row for each rule, and where its step was walked. A file path in a test's description is out of date after the next refactoring. The table of findings reads it, and it goes to the Trash after the merge.
+- **Keep the evidence beside the work record,** in `.spec-from-code/<change>/evidence.md`, with one row for each rule, and where its step was walked. Start each file's path with its repository's short name, such as `frontend/` or `backend/`, and never with a worktree's folder: a file then has the same path in every worktree, so a changed file can be looked up. A file path in a test's description is out of date after the next refactoring. The table of findings reads it, and it goes to the Trash after the merge.
 - **Say whether each rule is proven or read.** A rule that no flow test shows is still a rule, but the table names it as read. The product's own tests never make a rule proven: the evidence only names them.
 - **Use the code's own names, and ask.** The names of stories and domain terms are decisions. Propose the names the code uses, and flag two names for one thing, as [Map domain language into code](../SKILL.md#map-domain-language-into-code) describes.
 - **Never turn a finding or a question into a rule.** A step that shows one gets its picture and a plain name, and no spec ID, no description, and no check, until the user decides.
@@ -195,7 +194,7 @@ The table might look like this (made up):
 6. **Write its rules.** Give each step its spec ID and its [description](writing-specs.md#write-the-description-for-the-user): from the picture for what the screen shows, and from the code for what stands behind it. A rule that no screen shows gets a step of text, where a call from outside can show it, such as a call to the product's API. Otherwise list it as read.
 7. **Read the code once more, from the rules' side.** Check each description against the code that its evidence names, and correct a description that says more than the product does.
 8. **Compare with the product's own tests,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. Each thing that they check in this story ends as covered by a step, or as a row of the table.
-9. **Write the calls** of the story's flows, and draw the map again, as [Draw the calls](#draw-the-calls) describes. After the first story, and after the last, also [draw the architecture](#draw-the-architecture).
+9. **Draw the architecture,** after the first story and after the last, as [Draw the architecture](#draw-the-architecture) describes. The stories between skip this step.
 10. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
 11. **Finish and ask.** Apply the decisions, run the flow tests again, [draw their clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
 12. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
@@ -286,7 +285,7 @@ Then go through the rows one at a time, in the style of a [guided review](../../
 
 - **What it does:** the flow and the step whose picture shows it, and the code itself: the file, the commit, and a line number in front of each line.
 - **Why:** what the history shows about how it came about, such as the commit that added it, and what its message says. Separate evidence from guesses.
-- **How it's used:** who calls it, what data it touches, and who would notice a change. The step's calls show this.
+- **How it's used:** who calls it, what data it touches, and who would notice a change, read from the code.
 - **Before you decide:** each option below, with what it would change. Then your recommendation, and the reason for it.
 
 | Decision | What it does |
@@ -307,71 +306,30 @@ When the last row is decided, group the "fix it later" rows that have one cause 
 
 A scope that only other systems call, such as a public API or a nightly job, has no screens and no pictures. Its walk is a call: a flow test in the e2e repository calls the real product from outside, in the environment that [Choose where to walk](#choose-where-to-walk) gives. Rebuild its specs, which [Backend](backend.md#an-api-that-other-systems-call) describes:
 
-1. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone. Its helper also keeps each step's requests, as flow-tests' [The requests of a step](../../flow-tests/SKILL.md#the-requests-of-a-step) describes, so the calls show the real data.
+1. **Write each path of a call as a flow test in the e2e repository,** from scratch, whose steps are text: what the caller sends, and what comes back. It calls the running product the way a caller would, and never a route's code alone.
 2. **Give each step its spec ID and its description,** once it's clear what the step does, and it doesn't look unintended.
 3. **Compare with the product's own tests** of those routes, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes.
-4. **Draw the map.** It shows each step as a box of text, and the calls under it start at the operation.
+4. **Draw the map.** It shows each step as a box of text.
 
 A rule that no answer shows is read. So is what no call from outside can bring up, such as a nightly job that no environment lets a test start. The findings and the questions go into the same table.
-
-## Draw the calls
-
-A run also shows how the code serves each flow: its calls.
-
-A step's calls are everything that runs to bring its screen up: from the screen, through the frontend, over the contract, into the backend, and out to a store or a third party. For an API's step, they start at the operation.
-
-1. **Read them from the code,** call by call, at the run's commits. Don't guess one. Where the code doesn't show what is called next, end the chain there, and name it among the parts that nobody read.
-2. **Name each part as the code names it:** a screen, a function or a method, an operation of the contract, or a store or a third party outside the code. Give its file. An operation names a file only where the product keeps a contract of its own.
-3. **Leave out the plumbing:** a framework's own layers, getters, and logging. A part belongs on the calls when it does something for this step.
-4. **Write one calls file for each flow,** into the map folder, in the format that [flow-tests](../../flow-tests/SKILL.md#the-calls-of-a-flow) gives. Name each operation after its method and its path, as the contract writes it, such as `PUT /classes/{id}/title`: a request that the run recorded then lands on the call into it, or for an API's step, on the call out of it.
-5. **Say what the calls carry,** in each step's `data`. Give a call its `shape`, the kind of data that the code passes along it, read at the run's commits, where that tells the reader something, such as `{id: number, title: text}`. Give it a `seen` value where a trace of the walk showed one, such as a call between two backend services in the product's tracing, masked. A request that the run recorded needs no `data` item: it shows by itself, as long as step 4 named its operation in the step's chain, and wins over a shape.
-6. **Draw the map again.** Under the screens, it shows every flow's calls as one graph, in lanes: the frontend, the contract, the backend, and what is outside. Picking a flow lights up its part of the graph. So does a click on one screen's name, or on the name of an API's step.
-7. **Check one flow against the running product,** where it has tracing, or logs that show a call: the parts that the trace names should be on that flow's calls. The map's `Data:` line says how many of the recorded requests land on a call: one that lands on none names an operation that the calls leave out.
-
-A flow's calls file might look like this (made up):
-
-```json
-{
-  "parts": {
-    "Player screen": {"in": "frontend", "file": "frontend/src/screens/Player.tsx"},
-    "loadAudio": {"in": "frontend", "file": "frontend/src/api/classClient.ts"},
-    "GET /classes/{id}/audio": {"in": "contract", "file": "backend/contracts/openapi.yaml"},
-    "ClassController.audio": {"in": "backend", "file": "backend/src/adapters/primary/rest/ClassController.ts"},
-    "AudioService.load": {"in": "backend", "file": "backend/src/core/services/AudioService.ts"},
-    "FileAudioStore.read": {"in": "backend", "file": "backend/src/adapters/secondary/files/FileAudioStore.ts"},
-    "Audio store": {"in": "outside"}
-  },
-  "steps": [
-    {"step": "AUDIO-001: Player, loading",
-     "calls": [["Player screen", "loadAudio", "GET /classes/{id}/audio", "ClassController.audio", "AudioService.load", "FileAudioStore.read", "Audio store"]],
-     "data": [{"from": "Player screen", "to": "loadAudio", "shape": "the Class's id"}]}
-  ]
-}
-```
-
-- **Start each file's path with its repository's short name,** such as `frontend/` or `backend/`, and never with a worktree's folder. A file then has the same path in every worktree, so a changed file can be looked up.
-- **The calls are drawn, and never committed.** The map folder holds them, outside every repository, and a run reads them from the code again.
-- **A `seen` value comes only from where the run may walk,** as [Choose where to walk](#choose-where-to-walk) says, and never holds a secret, such as a token or a person's data from outside the sandbox.
-- **Say where the code differs from [the structure](backend.md#the-structure)** that a new backend gets, in the chat, with the calls that show it: a route that reads a table directly, or a rule that lives in an adapter. Change none of it. Moving code into that structure is a [technical change](technical-changes.md) of its own, and the walks from this run are what show that it kept the product's behavior.
-
-> Example: the user picks "Reopen a Class: the audio fails to load" on the map. Under it, seven parts light up, from the Player's screen to the audio store, and the rest of the graph fades. They click the name of the failed screen, and only the parts that this one step passes through stay lit.
 
 ## Draw the architecture
 
 A run also shows how the product is built. The [architecture-map](../../architecture-map/SKILL.md) skill reads it from the code, at the commits that the run walked, and writes one page into the map folder: Architecture, with the system context, the containers, and each container's components. The map shows it in a tab beside the flows.
 
-1. **Draw it once the first story's calls are written,** and again at the end of the run, on its last commits.
+1. **Draw it once the first story's rules are written,** and again at the end of the run, on its last commits.
 2. **Follow that skill:** every box and arrow names the line of code it was read from, and its script checks each one.
 3. **Tell the user what the code didn't show,** and where the page differs from an older page about the structure. Each difference is a [finding](#decide-each-finding).
 
-- **The page is drawn, and never committed,** as the calls are. A later run reads the code again.
+- **The page is drawn, and never committed.** The map folder holds it, outside every repository, and a later run reads the code again.
+- **Say where the code differs from [the structure](backend.md#the-structure)** that a new backend gets, in the chat, with the lines that show it: a route that reads a table directly, or a rule that lives in an adapter. Change none of it. Moving code into that structure is a [technical change](technical-changes.md) of its own, and the walks from this run are what show that it kept the product's behavior.
 - **A rule goes on the page only with the test that proves it.** A rule that no test proves is listed for the user, who decides where it lives.
 
 > Example: the run on the Class screens draws the Containers diagram with an arrow from the app straight to the audio bucket. Its row names the line that signs the upload link. An older page of the product showed every upload going through the API, so that's a finding.
 
-**Why from the code, when asked:** a page that someone wrote about how the code is built is out of date after the next change, and nothing fails when it is. Calls and a page that are read from the code at one commit are right for that commit, and a later run reads them again.
+**Why from the code, when asked:** a page that someone wrote about how the code is built is out of date after the next change, and nothing fails when it is. A page that is read from the code at one commit is right for that commit, and a later run reads it again.
 
-On a product that this workflow built, the stories, the specs, and the contract are there already. A run then only draws the calls and the architecture.
+On a product that this workflow built, the stories, the specs, and the contract are there already. A run then only draws the architecture.
 
 ## Rebuild only what changed
 
@@ -382,11 +340,11 @@ flowchart TD
     Later[A later run] --> Where{Where does it run?}
     Where -->|In a change's worktree| Parent[List what differs from the parent branch, committed or not]
     Where -->|On a branch with no parent, such as main| Since[List what changed since the commits of the last run]
-    Parent --> Flows[Find the flows whose calls pass through those files]
+    Parent --> Flows[Read outward from each changed file, to the flows that it serves]
     Since --> Flows
-    Flows --> Off{Is a changed file on no flow's calls?}
+    Flows --> Off{Does a changed file serve no flow?}
     Off -->|Yes| Read[Read it: new code may need a new flow]
-    Off -->|No| Walk[Walk only those flows again, and rewrite their calls]
+    Off -->|No| Walk[Walk only those flows again]
     Read --> Walk
 ```
 
@@ -396,11 +354,11 @@ flowchart TD
    { git diff --name-only --no-renames "$(git merge-base <parent> HEAD)"; git ls-files --others --exclude-standard; } | sed 's|^|backend/|' >> <changed.txt>
    ```
 
-   The first command lists what differs from the parent, committed or not. With `--no-renames`, a file that was renamed or moved is listed under its old path too, which is the path that a flow's calls still name. The second adds new files that Git doesn't track yet. On a branch with no parent, compare with the commit that the last run recorded instead.
-2. **Find the flows that pass through them:** `grep -lFf <changed.txt> <map folder>/calls/*.json`, in the branch's own map folder. Each file it names is one flow.
+   The first command lists what differs from the parent, committed or not. With `--no-renames`, a file that was renamed or moved is listed under its old path too, which is the path that the evidence file and the architecture page still name. The second adds new files that Git doesn't track yet. On a branch with no parent, compare with the commit that the last run recorded instead.
+2. **Find the flows that they serve.** Read the code outward from each changed file: what calls it, and what calls that, up to a screen, a route, or a job. Each flow that walks one of those is found. While the run still has its evidence file, look there first, with `grep -nFf <changed.txt> <the evidence file>`: each row it finds names a rule, and the flow that shows it. Don't guess a flow: where the code doesn't show who calls a file, say so, and walk the flows of its story.
 3. **Check production's sandbox against the changed files,** before any of those flows walks there. List the side effects that the changed code adds, as [Design the production sandbox first](#design-the-production-sandbox-first) describes. A new one stops those flows in production until the user has a fix for it, or marks it, and accepts the sandbox again. The other environments go on.
-4. **Walk only those flows again,** rewrite their calls, and draw the map with `--changed <changed.txt>`. It replaces what was walked again, and keeps every other flow as it was. In a change's map, it also marks each flow from the parent's map that passes through a changed file and wasn't walked here, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says, so none is left out by mistake.
-5. **Read each changed file that is on no flow's calls.** New code that a user or a caller can reach needs a new flow. Code that nothing reaches yet needs none.
+4. **Walk only those flows again,** and draw the map. It replaces what was walked again, and keeps every other flow as it was.
+5. **Read each changed file that serves no flow.** New code that a user or a caller can reach needs a new flow. Code that nothing reaches yet needs none.
 6. **Check the architecture page,** whose first table names the commit of each repository that it was read from:
    - **List what changed since those commits,** as step 1 does, but with `git diff --name-only --no-renames <the page's commit>` in place of the merge base.
    - **Draw it again when a changed file is one that it names,** as `grep -Ff <changed since the page> <map folder>/pages/architecture.md` finds, **or when an added file is a new part,** such as a service, an adapter, or a store. New code inside a part that it already draws isn't a new part.
@@ -408,14 +366,13 @@ flowchart TD
 7. **Say what the run left alone:** how many flows stayed as they were, and that none of them passes through a changed file.
 
 - **A file that every flow passes through touches every flow,** such as the app's start, or the sign-in. Say so, and ask before walking them all.
-- **A changed flow test counts as its flow.** A test's file is on no calls, so add its flow by hand.
-- **Compare each of the product's own tests that changed,** new ones included, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes, once the flows are walked again. A test's file is on no calls, so no flow leads to it.
-- **Without calls files, there's nothing to look up.** Find the flows by reading the code outward from the changed files, and write the calls on this run.
+- **A changed flow test counts as its flow.** Walk it again.
+- **Compare each of the product's own tests that changed,** new ones included, as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes, once the flows are walked again.
 - **When in doubt, walk the flow.** A walk that wasn't needed costs a minute. A flow that changed unnoticed leaves a wrong map.
 
-> Example: `001-initial-call-feature` changes `AudioService.ts`, and adds `CallService.ts`. Two of the map's 14 flows pass through `AudioService.ts`, so the run walks those two again. `CallService.ts` is on no flow's calls: it's new, and the call feature's own flows are written for it. Twelve flows stay as they were. `CallService.ts` is also a new service, so the page is drawn again, with it as a component.
+> Example: `001-initial-call-feature` changes `AudioService.ts`, and adds `CallService.ts`. Only the Player's route calls `AudioService.ts`, and two of the map's 14 flows open the Player, so the run walks those two again. `CallService.ts` serves no flow yet: it's new, and the call feature's own flows are written for it. Twelve flows stay as they were. `CallService.ts` is also a new service, so the page is drawn again, with it as a component.
 
-**Why:** walking a whole product takes long, and most of it didn't change. The calls say which flows a file serves, so a run can tell what a change can have touched.
+**Why:** walking a whole product takes long, and most of it didn't change. Reading outward from a changed file says which flows it serves, so a run can tell what a change can have touched.
 
 ## Keep what is left
 
@@ -433,13 +390,12 @@ Finish only when the scope is walked, written down, and accepted, or say clearly
 - **Each rule** can be seen from outside, and has its evidence on file, as proven or as read.
 - **Each description** says what the product does today, in plain words, and none describes something that looks unintended, unless the user decided to keep it as built.
 - **Each row of the table** is decided or deferred, and the user accepted the story at the commit that holds those decisions.
-- **The architecture page** names the run's last commits, its check passes, and each part that the code didn't show is named to the user.
+- **The architecture page** names the run's last commits, its check passes, and each part that the code didn't show is named to the user. No page about how the code is built was written into a repository.
 - **The names** of stories and domain terms are confirmed by the user.
 - **Each flow test** passes and checks only what its rules say. The flow map holds it, and each branch that no flow test walks has its reason.
 - **Each flow test lives in the e2e repository,** and was written from the code and the walks. None of the product's own tests changed, and none has a spec ID.
 - **Each thing that the product's own end-to-end tests check** in the scope is covered by a step, or a row of the table. The evidence file holds the comparison.
 - **Each flow test that walks a screen** follows the platform's skill: the app's animations are on, and the map shows a clip of each step where something happens.
-- **Each flow's calls** were read from the code, call by call, and the map draws them. No page about how the code is built was written.
 - **A later run** walked only the flows that pass through changed files, compared each of the product's own tests that changed, and said what it left alone.
 - **Each reason** is quoted from the history with its commit, or named as unknown.
 - **Each environment** was named by the user, and written down before its first walk. The run's notes name the commits that ran there.

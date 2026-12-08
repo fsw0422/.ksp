@@ -1,5 +1,5 @@
-"""What the page compares maps by, in digests.json: a digest of each picture and calls file, each flow's
-fingerprint, and each drawn page's title with the digests of its Markdown.
+"""What the page compares maps by, in digests.json: a digest of each picture, each flow's fingerprint, and each
+drawn page's title with the digests of its Markdown.
 
 The page can't tell whether two pictures are the same file without loading both, and a map has hundreds.
 """
@@ -7,19 +7,16 @@ import hashlib
 import json
 
 from family import mark
-from map_folder import load
+from map_folder import SCREENS, load
 from page_files import FLOWS, NAME, digest, read_drawn, sources
-
-FILES = ('screens', 'calls')
 
 
 def write(folder, saved):
     """Write digests.json for the map as it is now."""
-    files = {}
-    for part in FILES:
-        for file in sorted((folder / part).rglob('*')) if (folder / part).is_dir() else []:
-            if file.is_file():
-                files[file.relative_to(folder).as_posix()] = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
+    files, screens = {}, folder / SCREENS
+    for file in sorted(screens.rglob('*')) if screens.is_dir() else []:
+        if file.is_file():
+            files[file.relative_to(folder).as_posix()] = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
     flows = {name: mark(folder, name, saved['flows']) for name in saved['flows']}
     (folder / 'digests.json').write_text(json.dumps({'files': files, 'flows': flows, 'pages': pages(folder)},
                                                     indent=1, sort_keys=True) + '\n', encoding='utf-8')

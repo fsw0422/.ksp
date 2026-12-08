@@ -2,9 +2,8 @@
 import subprocess
 import unittest
 
-from test_calls import draw_again
 from test_change_maps import ChangeMapTest
-from test_flow_map import draw
+from test_flow_map import draw, draw_again
 
 
 def land(folder, *checkouts, fails=False):
@@ -53,14 +52,11 @@ class Landing(LandingTest):
 
     def test_a_flow_that_the_change_removed_leaves_the_parent_s_map(self):
         draw(self.walk('a', 'pause', 'player'), self.a, '--all', '--parent', str(self.parent), '--code', str(self.code))
-        (self.parent / 'calls').mkdir()
-        (self.parent / 'calls' / 'login.json').write_text('{}')
 
         out = land(self.a, self.code)
 
         self.assertIn('Gone: Login', out)
         self.assertEqual(self.walked(self.parent), {'pause': 'a', 'player': 'a'})
-        self.assertFalse((self.parent / 'calls' / 'login.json').exists())
 
     def test_landing_twice_changes_nothing(self):
         self.walk_all()

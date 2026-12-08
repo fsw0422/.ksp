@@ -1,25 +1,27 @@
 """Tests of drawing the map's page again without a run, from the flows that the map has kept."""
 import unittest
 
-from test_calls import CallsTest, calls, draw_again, parts_on
-from test_flow_map import draw, walk
+from test_flow_map import FlowMapTest, draw, draw_again, walk
 
 
-class DrawingAgain(CallsTest):
-    def test_the_page_is_drawn_again_after_a_calls_file_changed(self):
+class DrawingAgain(FlowMapTest):
+    def two_flows(self):
+        """Sign in walks Welcome and Home, Sign up walks Welcome and Setup: two flows on three screens."""
+        walk(self.pictures, 'test-sign-in', ['welcome', 'home'])
+        walk(self.pictures, 'test-sign-up', ['welcome', 'setup'])
+
+    def test_the_page_is_drawn_again_from_the_flows_that_the_map_has_kept(self):
         self.two_flows()
         draw(self.pictures, self.map)
-        self.assertNotIn('<section class="calls"', self.page())
-        calls(self.map, 'test-sign-in', self.APP, {'Home': ['Home screen > loadUser']})
+        (self.map / 'index.html').unlink()
 
         out = draw_again(self.map)
 
-        self.assertEqual(sorted(parts_on(self.page())), ['Home screen', 'loadUser'])
+        self.assertEqual(self.page().count('<figure class="screen'), 3)
         self.assertEqual(out.splitlines(), [
             f'Flow map: 2 flows on 3 screens, in {self.map / "index.html"}',
             'Kept from earlier runs: 2 flows',
-            f'The page uses 4 pictures, listed in {self.map / "pictures.json"}',
-            'Calls: 1 of 2 flows has calls, on 2 parts in 1 lane.'])
+            f'The page uses 4 pictures, listed in {self.map / "pictures.json"}'])
 
     def test_it_takes_no_run_and_changes_no_flow(self):
         self.two_flows()

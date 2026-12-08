@@ -1,5 +1,5 @@
-/* One flow, step by step, in a dialog: each step's old and new picture side by side where they differ, its changed
-   description with the words marked, and the calls that came or went. */
+/* One flow, step by step, in a dialog: each step's old and new picture side by side where they differ, and its
+   changed description with the words marked. */
 (function (C) {
   'use strict';
   var el = C.el;
@@ -56,8 +56,6 @@
     if (step.told) list.appendChild(el('li', 'edited', 'Its text changed.'));
     if (step.walked) list.appendChild(pictureNote(step));
     else if (step.was && step.now && step.was.picture) list.appendChild(el('li', 'plain', 'The same picture.'));
-    ((step.calls && step.calls.came) || []).forEach(function (line) { list.appendChild(el('li', 'call now', '+ call: ' + line)); });
-    ((step.calls && step.calls.went) || []).forEach(function (line) { list.appendChild(el('li', 'call was', '− call: ' + line)); });
     return list;
   }
   function pictureNote(step) {

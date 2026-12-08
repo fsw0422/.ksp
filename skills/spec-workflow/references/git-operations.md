@@ -75,7 +75,7 @@ Check `git status` so intended uncommitted or untracked files aren't left out. T
 
 Then walk every flow test on the committed heads, [draw its clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw it into the change's own map, with `--all` and `--code` for each checkout that the tests run on, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. This is the walk that [lands](#land-the-flow-map) in the parent's map after the squash.
 
-**Why every flow:** the map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text, and the flow's calls may not name that file.
+**Why every flow:** the map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text.
 
 Draft each repository's squash message, as [Fold the messages at each squash](writing-specs.md#fold-the-messages-at-each-squash) describes. Keep each draft in a file beside the work record, outside every repository, such as `.squash-messages/<change>/backend.md`.
 

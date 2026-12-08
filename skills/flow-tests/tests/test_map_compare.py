@@ -9,9 +9,8 @@ import sys
 import unittest
 from unittest import mock
 
-from test_calls import draw_again
 from test_change_maps import ChangeMapTest
-from test_flow_map import SCRIPT, draw
+from test_flow_map import SCRIPT, draw, draw_again
 from test_landing import LandingTest, land
 from test_pages import HAS_MARKDOWN, a_picture, draw_by_hand, drawn_page, write
 

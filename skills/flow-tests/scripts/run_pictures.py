@@ -1,13 +1,10 @@
 """Read the flows a test run left behind: one folder for each flow, with a numbered picture of each step.
 
-A step without a screen, such as a call to a public API, has a text in flow.json in place of its picture. A step
-can also have the requests that it sent while it ran, which the calls show on their arrows.
+A step without a screen, such as a call to a public API, has a text in flow.json in place of its picture.
 """
 import json
 import re
 from datetime import datetime
-
-from seen_requests import requests_of
 
 STEP_PICTURE = re.compile(r'^(\d+)-(.+)\.png$')
 RULE_IN_FILE_NAME = re.compile(r'^([a-z][a-z0-9]*)-(\d{3,})-(.+)$')
@@ -53,7 +50,7 @@ def steps_told(folder, told):
     for step in told.get('steps', []):
         showing = shown_by(folder, step)
         if showing:
-            steps.append({'name': step['name'], **described(step), **showing, **requests_of(step)})
+            steps.append({'name': step['name'], **described(step), **showing})
     return steps
 
 
