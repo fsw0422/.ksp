@@ -1,4 +1,5 @@
-"""Draw the pages of a map folder, then the map again: each `pages/<name>.md` gets a tab on the map's page.
+"""Draw the pages of a map folder, then the map again: each `pages/<name>.md` gets a tab on the map's page, or, when
+its title starts with spec IDs, opens from the screens that name them.
 
   uv run --no-project --with markdown-it-py python -I map_pages.py <map folder>
 
@@ -17,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
+from descriptions import rules_of  # noqa: E402
 from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
 from map_folder import one_at_a_time  # noqa: E402
 from map_page import counted, picture_size  # noqa: E402
@@ -125,8 +127,9 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
         if file.name not in kept:
             file.unlink()
     (page.into / 'page.html').write_text(text, encoding='utf-8')
-    (page.into / 'page.json').write_text(json.dumps(
-        {'title': title, 'pictures': page.pictures, 'source': digest(source)}, indent=2) + '\n', encoding='utf-8')
+    (page.into / 'page.json').write_text(json.dumps({'title': title, 'rules': rules_of(title),
+                                                     'pictures': page.pictures, 'source': digest(source)},
+                                                    indent=2) + '\n', encoding='utf-8')
     return title, page.diagrams, page.notes
 
 
@@ -136,17 +139,21 @@ def draw_pages(folder, draw_diagram=mermaid, read_parts=None):
     for old in (folder / FOLDER).iterdir() if (folder / FOLDER).is_dir() else []:
         if old.is_dir() and old.name not in pages:
             shutil.rmtree(old)
-    titles, diagrams, notes = [], 0, []
+    titles, sequences, diagrams, notes = [], 0, 0, []
     for name, source in pages.items():
         title, count, page_notes = draw_page(folder, name, source, draw_diagram, read_parts)
-        titles.append(title)
+        if rules_of(title):
+            sequences += 1
+        else:
+            titles.append(title)
         diagrams += count
         notes += page_notes
-    if not titles:
+    if not pages:
         return [f'{folder / FOLDER} holds no page, so nothing was drawn. A page is a file such as '
                 f'{FOLDER}/architecture.md.']
-    drawn_line = f'Drawn: {counted(len(titles), "page")} ({", ".join(titles)}), with {counted(diagrams, "diagram")}.'
-    return [drawn_line] + notes
+    drawn = ([f'{counted(len(titles), "page")} ({", ".join(titles)})'] if titles else []) + (
+        [counted(sequences, 'sequence page')] if sequences else [])
+    return [f'Drawn: {" and ".join(drawn)}, with {counted(diagrams, "diagram")}.'] + notes
 
 
 def main():

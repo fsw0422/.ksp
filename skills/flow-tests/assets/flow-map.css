@@ -112,6 +112,19 @@ body {
   overflow: hidden;
 }
 .rule { font: 600 11px/1.2 var(--data); letter-spacing: 0.02em; color: var(--soft); }
+/* A spec ID that has a sequence page opens it. */
+.rule button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--pick);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.rule button:hover { text-decoration-style: solid; }
 .name {
   font-size: 12.5px;
   line-height: 1.3;
@@ -251,10 +264,16 @@ dialog::backdrop { background: var(--veil); }
 .page pre { overflow: auto; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .page blockquote { margin-inline: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--soft); }
 /* A diagram and a table may be wider than the text, and scroll sideways when the page is narrower still. */
-.page .diagram, .page .table { max-width: 100%; width: fit-content; overflow-x: auto; }
+.page .diagram, .page .table { box-sizing: border-box; max-width: 100%; width: fit-content; overflow-x: auto; }
 .page .diagram { margin-inline: 0; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .page .diagram img { display: block; max-width: none; }
 .page .diagram figcaption { color: var(--failed); }
 .page table { border-collapse: collapse; background: var(--card); font-size: 13px; }
 .page th, .page td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .page th { color: var(--soft); font-weight: 600; white-space: nowrap; }
+
+/* A rule's sequence, in a dialog: its page as under a tab, without the tab's own frame. */
+#sequence { max-width: 94vw; }
+.sequence-sheet { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.sequence-sheet > button { align-self: flex-end; }
+#sequence .page { flex: none; overflow: visible; padding: 0; border: 0; background: none; }

@@ -100,7 +100,9 @@ and inputs, and draws the still and moving flow sheets. It runs with
 and description, and a step with no screen, such as a call to an API, shows as
 a box of text. It needs only Python 3. `map_pages.py` draws each Markdown page
 of the map folder into a tab beside the flows, with its Mermaid diagrams as
-pictures. It runs with `uv run --no-project --with markdown-it-py`. Each branch
+pictures. A page whose title starts with spec IDs is a sequence page: it gets
+no tab, and opens from each screen that names one of its IDs. It runs with
+`uv run --no-project --with markdown-it-py`. Each branch
 has its own map, built on its parent's, and the page compares two maps of a
 family, "from" → "to": it lists the flows and pages added, edited or removed,
 shows their steps and diagrams before and after, and has a table of which
@@ -112,11 +114,14 @@ the other branches' maps again.
 
 `architecture-map` draws how a product is built, from its code: an Architecture
 page with C4 diagrams, where every box and arrow names the line of code it was
-read from. `check_pages.py` checks each of those lines against the checkouts,
-with Python 3 and Git, and reads each diagram's parts with the Chrome for
-Testing that `mermaid-image` uses. Without that Chrome, it checks the rest, and
-says so. The page goes into the flow map folder, where `flow-tests` draws it as
-a tab, and it is never committed.
+read from, and a sequence page for the rules of each path, with the calls that
+cross the network and the data on each arrow. `check_pages.py` checks each of
+those lines against the checkouts, with Python 3 and Git, and reads each
+diagram's parts with the Chrome for Testing that `mermaid-image` uses. Without
+that Chrome, it checks the rest, and says so. When a checkout moved on, it
+names the files of each page that changed since. The pages go into the flow map
+folder, where `flow-tests` draws the Architecture page as a tab and opens a
+sequence page from its rule's spec ID, and they are never committed.
 Spec Workflow's `--from-code` runs it.
 
 ### Android device tests

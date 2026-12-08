@@ -152,9 +152,9 @@ An API that other systems call has no screen, so its spec is text in the backend
 
 ## Understanding existing code
 
-`--from-code` rebuilds what this workflow would have left behind, and draws the architecture from the code.
+`--from-code` rebuilds what this workflow would have left behind, and draws the architecture and each rule's sequence from the code.
 
-**Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description. After the first story, the agent draws the architecture from the code, in a tab of the map. Then each finding is decided, and the user accepts the story.
+**Example: the first run.** The user asks for `--from-code the Class screens`. The agent maps the scope, walks "Start a Class" on the emulator, and opens the flow map with plain step names. One story at a time, each step gets its ID and its description, and the rules of each path get a sequence page: a click on `AUDIO-002` shows what the app, the API and the audio store send each other. After the first story, the agent draws the architecture from the code, in a tab of the map. Then each finding is decided, and the user accepts the story.
 
 **Example: a sandbox in production.** The user asks for `--from-code the checkout` of a shop that is live. Before any walk, the agent lists what a walk could touch: the card payment, the order emails, the stock count, and the fraud check. The user gets a dummy card from the bank, and names an inbox and a test product. The fraud check has no fix, so the agent marks the declined-card paths and asks. The user sends them to staging.
 

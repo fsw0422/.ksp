@@ -82,10 +82,11 @@ PAGE = '''<meta charset="utf-8">
 <button type="button">Close</button>
 </div>
 </dialog>
-{compare}<script>
+{sequences}{compare}<script>
 {script}</script>
 '''
 TEXT_HINT = ' A step without a screen shows its text. Click it to read all of it.'
+SEQUENCE_HINT = ' Click an underlined spec ID to see its sequence: the calls that cross the network for that rule.'
 
 
 class Layout:
@@ -148,7 +149,7 @@ def draw(title, flows, starts, rows, layout, tabs, compare=''):
     """The page. `tabs` is the pages' share of it, from page_tabs.py: every piece of it is empty on a map without
     a page. `compare` is what the page holds of its parent's map, from compare_data.py, for a page that can load no
     other file."""
-    screens = list(each(starts))
+    screens, sequences = list(each(starts)), tabs.sequences
     width = (max(screen.depth for screen in screens) + 1) * layout.column - (layout.column - layout.width)
     height = round(rows * layout.row) - 20
     return PAGE.format(
@@ -157,11 +158,12 @@ def draw(title, flows, starts, rows, layout, tabs, compare=''):
         style=''.join((ASSETS / name).read_text(encoding='utf-8') for name in STYLES),
         script=''.join((ASSETS / name).read_text(encoding='utf-8') for name in SCRIPTS), compare=compare,
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
-        tabs=tabs.nav, pages=tabs.panels,
-        more=TEXT_HINT if any(not screen.picture for screen in screens) else '',
+        tabs=tabs.nav, pages=tabs.panels, sequences=sequences.dialog,
+        more=(TEXT_HINT if any(not screen.picture for screen in screens) else '')
+        + (SEQUENCE_HINT if sequences.of else ''),
         width=width, height=height,
         arrows='\n'.join(arrow(screen, follower, layout) for screen in screens for follower in screen.next.values()),
-        screens='\n'.join(figure(screen, flows, layout) for screen in screens))
+        screens='\n'.join(figure(screen, flows, layout, sequences) for screen in screens))
 
 
 def count_line(flows, screens):
@@ -182,7 +184,7 @@ def option(number, flow):
     return f'<option value="{number}" data-title="{html.escape(flow["title"])}"{named}>{label(flow)}</option>'
 
 
-def figure(screen, flows, layout):
+def figure(screen, flows, layout, sequences):
     """A screen at its place."""
     stopped = any(flows[number]['outcome'] == 'failed' for number in screen.ends)
     ends = ''.join(f'<li class="{html.escape(flows[number]["outcome"] or "")}" title="{label(flows[number])}">'
@@ -191,7 +193,7 @@ def figure(screen, flows, layout):
     return (f'<figure class="screen{" stopped" if stopped else ""}" data-flows="{numbers(screen.flows)}" '
             f'data-name="{name}"{whole_description(screen)}{own_pictures(screen)} '
             f'style="left:{left(screen, layout)}px;top:{top(screen, layout)}px">'
-            f'<figcaption>{caption(screen.name)}{description(screen)}</figcaption>'
+            f'<figcaption>{caption(screen.name, sequences)}{description(screen)}</figcaption>'
             f'<button class="picture{"" if screen.picture else " text"}" type="button" '
             f'aria-label="Show it larger: {name}">{showing(screen, layout)}</button>'
             f'<ul class="ends">{ends}</ul></figure>')
@@ -220,12 +222,13 @@ def own_pictures(screen):
     return f' data-own="{html.escape(own)}"'
 
 
-def caption(name):
-    """The step's name, with its rule's ID on a line of its own."""
+def caption(name, sequences):
+    """The step's name, with its rules' IDs on a line of their own. An ID that has a sequence page opens it."""
     rules = RULES.match(name)
     if not rules:
         return f'<span class="name">{html.escape(name)}</span>'
-    return f'<span class="rule">{html.escape(rules[1])}</span><span class="name">{html.escape(rules[2])}</span>'
+    ids = ', '.join(sequences.opener(rule.strip()) for rule in rules[1].split(','))
+    return f'<span class="rule">{ids}</span><span class="name">{html.escape(rules[2])}</span>'
 
 
 def description(screen):

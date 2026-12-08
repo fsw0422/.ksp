@@ -1,6 +1,6 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, and a tab for each page of the map folder, such as the architecture. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, a tab for each page of the map folder, such as the architecture, and each rule's sequence page, which opens from its spec ID. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
 ---
 
 # Flow Tests
@@ -356,11 +356,26 @@ Pages: Architecture.
 - **Each diagram becomes a picture,** drawn by the [mermaid-image](../mermaid-image/SKILL.md) skill's script, so the map's page still loads nothing from the network. A diagram that didn't change isn't drawn again. One that can't be drawn shows its text, and the report says why.
 - **`flow_map.py` shows what is drawn.** It draws no page itself, so it still needs only Python 3. When a page changed since it was drawn, or isn't drawn yet, its report says so: run `map_pages.py` again.
 - **`pictures.json` lists the pages' pictures too,** so a published map has its diagrams.
-- **It reads the boxes and arrows of each diagram** into `pages/<name>/parts.json`, with the architecture-map skill's `mermaid_parts.py`, so [a comparison](#compare-two-maps) can list the boxes and arrows that a change added or removed. When they can't be read, the report says why, and a comparison shows the two pictures only.
+- **It reads the parts of each diagram** into `pages/<name>/parts.json`, with the architecture-map skill's `mermaid_parts.py`: its boxes and arrows, or a sequence diagram's participants and messages. So [a comparison](#compare-two-maps) can list the parts that a change added or removed. When they can't be read, the report says why, and a comparison shows the two pictures only.
 - **A change's map shows its parent's pages,** until the change writes a page of its own. A page that the change wrote, or changed, lands in the parent's map with the change. A page that the change removes stays removed, and leaves the parent's map when the change lands. When the parent's page changed after the change wrote or removed its own, such as after a sibling landed, each draw says so, and the landing stops until the change writes the page again on the synced branch.
 - **The pages aren't test-run artifacts.** No test run writes or deletes them.
 
 **Why tabs on the map:** the stories and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
+
+#### A sequence page opens from its spec ID
+
+A page whose first heading starts with spec IDs, as a step's name does, such as `# AUDIO-001, AUDIO-002: Reopening a Class`, is the **sequence page** of those rules. It shows the calls that cross the network for them, as a sequence diagram with the data on each arrow. The [architecture-map](../architecture-map/SKILL.md#sequence-pages) skill writes it from the code, and checks it.
+
+- **It gets no tab.** Each screen that names one of its IDs shows that ID underlined, and a click on the ID opens the page in a dialog. An ID without a sequence page stays plain text, and opens nothing.
+- **One page is one path, never all flows at once.** Rules on the same path share a page, and its title names each of them. "All flows" has no sequence of its own.
+- **Everything else is as for any page:** `map_pages.py` draws it, a change's map shows its parent's, it lands with the change, and a comparison lists it with what changed.
+- **The report counts them,** and names each spec ID of the map that has none. A rule that never leaves its screen needs none. It also names an ID that two pages claim, and a page whose IDs no step names:
+
+  ```text
+  Sequence pages: 4, for 6 of the map's 7 spec IDs. Without one: AUDIO-003.
+  ```
+
+**Why from the spec ID:** a reader asks how one rule works, on the screen that shows it. One rule has one path through the network, so its diagram stays small enough to read. A diagram of every flow at once doesn't.
 
 ### Compare two maps
 
@@ -373,7 +388,7 @@ Compare  [001-initial · head ▾] → [001-initial-verify-reminder · head ▾]
 - **The page is always "to".** Picking another "to" opens that map's page, with the same "from". The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
 - **A list beside the screens sorts each flow:** added, edited, removed, walked again, and the same. A button opens its steps, "before" beside "after", with the words that changed marked. A removed flow shows in the list only, with its old steps one click away.
 - **The screens show it too:** a flow that the change added or edited is marked on the map, and "Only what changed" fades the rest.
-- **A tab of a page that changed** gets a count, and the list names each page added, changed or removed. The page shows the words that changed, and each changed diagram as two pictures, "before" beside "after", with the boxes and arrows added or removed.
+- **A tab of a page that changed** gets a count, and the list names each page added, changed or removed. The page shows the words that changed, and each changed diagram as two pictures, "before" beside "after", with the boxes and arrows added or removed, or a sequence's participants and messages. A sequence page has no tab, so it opens from the list.
 - **Branches** opens a table of which branch walked which flow, and wrote which page. A flow that two branches walked is on top: the second to land walks it again on the first one's code.
 - **The page finds the family by itself,** through the maps' own files on the same server: each map's `flows.json` names its parent, and the parent's names its `children`. So serve the folder of all maps, as [Open the map for the user](#open-the-map-for-the-user) says.
 
@@ -400,7 +415,7 @@ What keeps a comparison true:
 
 ### Open the map for the user
 
-Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with pages, each page has its tab beside "Flows".
+Once the map is drawn, open it for the user in the browser that the `browser-pilot` skill picks, never in their own Chrome. A path in the chat opens nothing. The page scrolls and zooms, its list picks one flow and fades the others, and a click shows a picture larger. On a map with pages, each page has its tab beside "Flows", and an underlined spec ID opens its sequence page.
 
 ```mermaid
 flowchart TD

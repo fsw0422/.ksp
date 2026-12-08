@@ -3,7 +3,8 @@
 Each diagram becomes one of these, in the order given:
 
   {'kind': 'boxes', 'boxes': [...], 'arrows': [(from, to, both heads), ...]}   a flowchart or a C4 diagram
-  {'kind': 'participants', 'participants': [...]}                              a sequence diagram
+  {'kind': 'participants', 'participants': [...],                              a sequence diagram: its
+   'messages': [[from, to, text], ...]}                                        arrows, in their order
   {'kind': 'other', 'type': 'pie'}                                             a chart, or any other type
   {'kind': 'error', 'error': '...'}                                            Mermaid can't read it
 
@@ -41,7 +42,10 @@ const read = async (text) => {
             arrows: db.getRels().map(r => [names[r.from] ?? r.from, names[r.to] ?? r.to, r.type === 'birel'])};
   }
   if (type === 'sequence') {
-    return {kind: 'participants', participants: [...db.getActors().values()].map(a => a.description || a.name)};
+    const actors = db.getActors(), name = (id) => actors.get(id)?.description || id;
+    const arrows = db.getMessages().filter(m => m.from && m.to && m.type !== db.LINETYPE.NOTE);
+    return {kind: 'participants', participants: [...actors.values()].map(a => a.description || a.name),
+            messages: arrows.map(m => [name(m.from), name(m.to), String(m.message)])};
   }
   return {kind: 'other', type};
 };
@@ -88,7 +92,8 @@ def named(parts):
         return {**parts, 'boxes': [first(box) for box in parts['boxes']],
                 'arrows': [(first(start), first(end), both) for start, end, both in parts['arrows']]}
     if parts['kind'] == 'participants':
-        return {**parts, 'participants': [first(name) for name in parts['participants']]}
+        return {**parts, 'participants': [first(name) for name in parts['participants']],
+                'messages': [[first(piece) for piece in message] for message in parts['messages']]}
     return parts
 
 

@@ -15,7 +15,7 @@ $spec-workflow --from-code the Review feature           in Codex
 | The contract | Not in a run. The walks run the real frontend against the real backend. The first change to a story writes its part, with its fake |
 | The reasons, in commit messages | It can't. It reads what the history says, and says where the history is silent |
 | The mock | Not in a run. The first change to a story gives it its fake, as [The e2e repository](project-setup.md#the-e2e-repository) says |
-| No page about how the code is built | It draws the architecture from the code, in a tab of the map |
+| No page about how the code is built | It draws the architecture from the code, in a tab of the map, and a sequence page for the rules of each path, which opens from their spec IDs |
 
 Each thing the product does takes one of these paths:
 
@@ -55,7 +55,7 @@ flowchart TD
 
 - **Flow tests, in the [e2e repository](project-setup.md#the-e2e-repository),** for the named scope.
 - **Each environment's file in the e2e repository,** with production's sandbox, and the names of its keys in `.env.example`. Its README stays a few lines.
-- **The branch's map folder, outside every repository:** its flow map and the architecture page. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its flows never reach another branch's map before it lands.
+- **The branch's map folder, outside every repository:** its flow map, the architecture page, and the sequence pages. A change's map is [its own](../../flow-tests/SKILL.md#a-changes-map), so its flows never reach another branch's map before it lands.
 - **Nothing in the product's own repositories.** Its tests stay as they are: no spec ID in a title, no new step, and no recorder. Its code gets no test ID, and its backend gets no contract.
 - **No page in a repository** about a decision, or about how the code is built.
 - **No behavior.** What the product does stays as it is, including what looks like a bug.
@@ -193,11 +193,12 @@ The table might look like this (made up):
 5. **Take one story at a time,** in the order the user confirmed. Walk its other [paths](writing-specs.md#paths-and-edge-cases): one for each branch that an environment can bring up. A branch that none can, such as a link that expires after 15 minutes, is read from the code, with the reason why no flow test walks it.
 6. **Write its rules.** Give each step its spec ID and its [description](writing-specs.md#write-the-description-for-the-user): from the picture for what the screen shows, and from the code for what stands behind it. A rule that no screen shows gets a step of text, where a call from outside can show it, such as a call to the product's API. Otherwise list it as read.
 7. **Read the code once more, from the rules' side.** Check each description against the code that its evidence names, and correct a description that says more than the product does.
-8. **Compare with the product's own tests,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. Each thing that they check in this story ends as covered by a step, or as a row of the table.
-9. **Draw the architecture,** after the first story and after the last, as [Draw the architecture](#draw-the-architecture) describes. The stories between skip this step.
-10. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
-11. **Finish and ask.** Apply the decisions, run the flow tests again, [draw their clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
-12. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
+8. **Draw the story's sequences,** as [Draw the sequences](#draw-the-sequences) describes: one page for the rules of each path, with the calls that cross the network. The map opens each from its rule's spec ID.
+9. **Compare with the product's own tests,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. Each thing that they check in this story ends as covered by a step, or as a row of the table.
+10. **Draw the architecture,** after the first story and after the last, as [Draw the architecture](#draw-the-architecture) describes. The stories between skip this step.
+11. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
+12. **Finish and ask.** Apply the decisions, run the flow tests again, [draw their clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
+13. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
 
 A map of the scope might look like this (made up):
 
@@ -329,7 +330,23 @@ A run also shows how the product is built. The [architecture-map](../../architec
 
 **Why from the code, when asked:** a page that someone wrote about how the code is built is out of date after the next change, and nothing fails when it is. A page that is read from the code at one commit is right for that commit, and a later run reads it again.
 
-On a product that this workflow built, the stories, the specs, and the contract are there already. A run then only draws the architecture.
+On a product that this workflow built, the stories, the specs, and the contract are there already. A run then only draws the architecture and the sequences.
+
+## Draw the sequences
+
+Each story also shows what its rules send across the network. For the rules of each path, the [architecture-map](../../architecture-map/SKILL.md#sequence-pages) skill writes a sequence page into the map folder: the browser or the app, each service and each store, with the calls between them and the data on each arrow. On the map, a click on a rule's spec ID opens its page.
+
+1. **Draw them once the story's rules are written,** right after the code was read from the rules' side: that reading has just followed each rule to the calls that serve it.
+2. **Follow that skill:** rules on the same path share a page, a rule that never leaves its screen gets none, each message names the line that sends it, and its script checks each one.
+3. **Write a real value only where a walk showed it,** such as the answer in a step of text. The code gives the shape of everything else.
+4. **Tell the user each hop that the code didn't show,** such as a call into a service outside the scope. Its row says `Not in the code:`, and it's a [finding](#decide-each-finding) when a rule depends on it.
+
+- **A sequence page is drawn, and never committed,** like the architecture page.
+- **It shows the product as it is.** A call that looks unintended, such as the same request sent twice, is a finding, and stays on the page until the user decides.
+
+> Example: `AUDIO-001` and `AUDIO-002` are the Player while it loads, and once the audio is there. One page serves both: the app asks the API for the Class, the API reads it from the table and answers with a link, and the app gets the audio from the store. A click on either ID opens it.
+
+**Why per rule, and not per flow:** a flow walks many rules, and many flows walk the same rule. One rule has one path, so its page stays small, and stays right until that path changes.
 
 ## Rebuild only what changed
 
@@ -354,15 +371,18 @@ flowchart TD
    { git diff --name-only --no-renames "$(git merge-base <parent> HEAD)"; git ls-files --others --exclude-standard; } | sed 's|^|backend/|' >> <changed.txt>
    ```
 
-   The first command lists what differs from the parent, committed or not. With `--no-renames`, a file that was renamed or moved is listed under its old path too, which is the path that the evidence file and the architecture page still name. The second adds new files that Git doesn't track yet. On a branch with no parent, compare with the commit that the last run recorded instead.
-2. **Find the flows that they serve.** Read the code outward from each changed file: what calls it, and what calls that, up to a screen, a route, or a job. Each flow that walks one of those is found. While the run still has its evidence file, look there first, with `grep -nFf <changed.txt> <the evidence file>`: each row it finds names a rule, and the flow that shows it. Don't guess a flow: where the code doesn't show who calls a file, say so, and walk the flows of its story.
+   The first command lists what differs from the parent, committed or not. With `--no-renames`, a file that was renamed or moved is listed under its old path too, which is the path that the evidence file and the pages still name. The second adds new files that Git doesn't track yet. On a branch with no parent, compare with the commit that the last run recorded instead.
+2. **Find the flows that they serve.** Look in the sequence pages first: `grep -lFf <changed.txt> <map folder>/pages/*.md` lists each page that names a changed file, and a sequence page's first line names the rules on that path. Each flow that walks one of those rules is found. Then read the code outward from each changed file that no page names: what calls it, and what calls that, up to a screen, a route, or a job. While the run still has its evidence file, look there too, with `grep -nFf <changed.txt> <the evidence file>`: each row it finds names a rule, and the flow that shows it. Don't guess a flow: where the code doesn't show who calls a file, say so, and walk the flows of its story.
 3. **Check production's sandbox against the changed files,** before any of those flows walks there. List the side effects that the changed code adds, as [Design the production sandbox first](#design-the-production-sandbox-first) describes. A new one stops those flows in production until the user has a fix for it, or marks it, and accepts the sandbox again. The other environments go on.
 4. **Walk only those flows again,** and draw the map. It replaces what was walked again, and keeps every other flow as it was.
 5. **Read each changed file that serves no flow.** New code that a user or a caller can reach needs a new flow. Code that nothing reaches yet needs none.
-6. **Check the architecture page,** whose first table names the commit of each repository that it was read from:
-   - **List what changed since those commits,** as step 1 does, but with `git diff --name-only --no-renames <the page's commit>` in place of the merge base.
-   - **Draw it again when a changed file is one that it names,** as `grep -Ff <changed since the page> <map folder>/pages/architecture.md` finds, **or when an added file is a new part,** such as a service, an adapter, or a store. New code inside a part that it already draws isn't a new part.
-   - **Otherwise keep it, at the new commits:** write each checkout's commit into its first table, and run its check. Each line that it names is in a file that didn't change, so it still says the same.
+6. **Check the architecture page and the sequence pages,** each of which names in its first table the commit of each repository that it was read from. Run [their check](../../architecture-map/SKILL.md#draw-the-page) on the checkouts as they are now. For each page that was read at another commit, it names the page's files that changed since:
+   - **`Of the files it names, 2 changed since …`:** read those files again, and correct the page. For a sequence page, the line names the rules on that path, which step 4 has walked again: correct its messages from the code, and its values from the new walk.
+   - **`None of the files it names changed since …`:** keep the page, at the new commits. Write each checkout's commit into its first table. Each line that it names is in a file that didn't change, so it still says the same.
+   - **Draw the architecture page again when an added file is a new part,** such as a service, an adapter, or a store. New code inside a part that it already draws isn't a new part.
+   - **Write a sequence page for each new path,** once step 5 gave it a flow and its rules.
+
+   Then run the check again, and draw the pages.
 7. **Say what the run left alone:** how many flows stayed as they were, and that none of them passes through a changed file.
 
 - **A file that every flow passes through touches every flow,** such as the app's start, or the sign-in. Say so, and ask before walking them all.
@@ -391,6 +411,7 @@ Finish only when the scope is walked, written down, and accepted, or say clearly
 - **Each description** says what the product does today, in plain words, and none describes something that looks unintended, unless the user decided to keep it as built.
 - **Each row of the table** is decided or deferred, and the user accepted the story at the commit that holds those decisions.
 - **The architecture page** names the run's last commits, its check passes, and each part that the code didn't show is named to the user. No page about how the code is built was written into a repository.
+- **Each sequence page** names the run's last commits, and opens from its rules' spec IDs on the map. Each rule that the map's report lists without one has its reason, such as that it never leaves its screen.
 - **The names** of stories and domain terms are confirmed by the user.
 - **Each flow test** passes and checks only what its rules say. The flow map holds it, and each branch that no flow test walks has its reason.
 - **Each flow test lives in the e2e repository,** and was written from the code and the walks. None of the product's own tests changed, and none has a spec ID.

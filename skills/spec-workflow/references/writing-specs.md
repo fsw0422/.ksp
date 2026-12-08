@@ -154,7 +154,7 @@ Every fact has one owner. Everything else links to the owner, or names its ID, i
 | How fast and how reliably an operation must answer | The same contract, as a target |
 | The reason for a choice, such as the technology | The message of the commit that made it |
 | A domain term | Its name in the code, such as the entity `Class` in the backend's core |
-| How the code is put together | The code itself. `--from-code` draws its architecture when someone asks |
+| How the code is put together | The code itself. `--from-code` draws its architecture, and what a rule sends between the services, when someone asks |
 | What the product is, and for whom | Each repository's README, in a few lines. It holds nothing else |
 | A setting's name | `.env.example`, with a safe value or none, and never a secret |
 | How a part starts, such as the mock or the backend | The command that starts it, under a usual name, such as `./run.sh` or the manifest's `start` script, and the runner's config |

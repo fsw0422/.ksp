@@ -1,4 +1,4 @@
-"""Tests of the page check, on this skill's example page and a made-up checkout that holds every line it names."""
+"""Tests of the page check, on this skill's example pages and a made-up checkout that holds every line they name."""
 import importlib.util
 import os
 import re
@@ -34,7 +34,9 @@ def git(checkout, *command):
     return done.stdout.strip()
 
 
-class CheckTest(unittest.TestCase):
+class Checkouts(unittest.TestCase):
+    """A map folder with the example page, and a checkout for each repository that the example pages name."""
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -43,14 +45,15 @@ class CheckTest(unittest.TestCase):
         self.source = self.map / 'pages' / 'architecture.md'
         self.source.parent.mkdir(parents=True)
         self.example = (SKILL / 'assets' / 'architecture.md').read_text(encoding='utf-8')
+        self.sequence = (SKILL / 'assets' / 'sequence.md').read_text(encoding='utf-8')
         self.write_code()
         self.write_page()
 
     def write_code(self):
-        """A checkout for each repository the example page names, holding each file it names, long enough, with
+        """A checkout for each repository the example pages name, holding each file they name, long enough, with
         each test's title on its line."""
         lines = {}
-        for path, line, title in PLACE.findall(self.example):
+        for path, line, title in PLACE.findall(self.example + self.sequence):
             held = lines.setdefault(path, {})
             held[int(line)] = title or held.get(int(line), '')
         for path, held in lines.items():
@@ -65,15 +68,19 @@ class CheckTest(unittest.TestCase):
             self.checkouts[checkout.name] = checkout
             self.heads[checkout.name] = git(checkout, 'rev-parse', '--short=7', 'HEAD')
 
-    def write_page(self, changed=None):
-        """The example page, read from these checkouts' commits, with its changes: old text to new text."""
-        text = self.example
+    def write_page(self, changed=None, example=None, name='architecture'):
+        """An example page, read from these checkouts' commits, with its changes: old text to new text. Without
+        `example`, it's the example Architecture page."""
+        text = example or self.example
         for repository, commit in COMMIT.findall(text):
             text = text.replace(f'`{commit}`', f'`{self.heads[repository]}`')
         for old, new in (changed or {}).items():
             self.assertIn(old, text)
             text = text.replace(old, new)
-        self.source.write_text(text, encoding='utf-8')
+        self.source.with_name(f'{name}.md').write_text(text, encoding='utf-8')
+
+    def write_sequence(self, changed=None, name='reopen-a-class'):
+        self.write_page(changed, self.sequence, name)
 
     def check(self, *options, code=True, env=None, leave_out=()):
         given = [f'--code={name}={path}' for name, path in self.checkouts.items() if code and name not in leave_out]
@@ -81,13 +88,15 @@ class CheckTest(unittest.TestCase):
                               capture_output=True, text=True, env={**os.environ, **(env or {})})
         return done.returncode, (done.stdout + done.stderr).splitlines()
 
+
+class CheckTest(Checkouts):
     @needs_chrome
     def test_the_example_page_passes(self):
         code, lines = self.check()
 
         self.assertEqual(lines, [
-            'Checked: 3 diagrams, and 26 rows read from 13 files.',
-            "Not in the code, by the page's own words: Learner."])
+            'Checked: 1 page with 3 diagrams, and 26 rows read from 13 files.',
+            "Not in the code, by the pages' own words: Learner."])
         self.assertEqual(code, 0)
 
     def test_a_missing_section_is_told(self):
@@ -103,7 +112,7 @@ class CheckTest(unittest.TestCase):
 
         code, lines = self.check()
 
-        self.assertIn(f'{self.source} is missing.', lines)
+        self.assertIn(f"{self.source} is missing, and no other page's title starts with a spec ID.", lines)
         self.assertEqual(code, 1)
 
     def test_a_place_in_a_repository_without_a_commit_is_told(self):
@@ -225,6 +234,17 @@ class CheckTest(unittest.TestCase):
         self.assertIn('pages/architecture.md, line 48: "Mobile app → Product API": src/api/gone.ts is not in the '
                       'frontend checkout.', lines)
 
+    def test_a_place_outside_a_table_is_opened_too(self):
+        self.write_page({'What runs, and what each one talks to.\n':
+                         'What runs, and what each one talks to.\n\n'
+                         '- **The API starts here:** `backend/src/Main.ts:18`, and never at `backend/src/Main.ts:900`.\n'})
+
+        code, lines = self.check()
+
+        self.assertEqual([line for line in lines if line.startswith('pages/')], [
+            'pages/architecture.md, line 35: "backend/src/Main.ts:900": backend/src/Main.ts has no line 900.'])
+        self.assertEqual(code, 1)
+
     def test_a_place_is_looked_up_only_in_its_own_repository(self):
         self.write_page({'| Mobile app | `frontend/package.json:12` |': '| Mobile app | `frontend/src/Main.ts:18` |'})
 
@@ -302,8 +322,23 @@ class CheckTest(unittest.TestCase):
 
         later = git(backend, 'rev-parse', '--short=7', 'HEAD')
         self.assertIn(f"pages/architecture.md doesn't name {later} for backend, the commit that {backend} is at, "
-                      'or a commit with the same files. Read the page from the code at one commit, and name it.', lines)
+                      f'or a commit with the same files. None of the files it names changed since '
+                      f'{self.heads["backend"]}.', lines)
         self.assertEqual(code, 1)
+
+    def test_a_page_read_before_a_file_it_names_changed_names_that_file(self):
+        backend = self.checkouts['backend']
+        with (backend / 'src' / 'Main.ts').open('a') as file:
+            file.write('later\n')
+        git(backend, 'mv', 'src/core/ports/AudioStore.ts', 'src/core/ports/Audio.ts')
+        git(backend, 'commit', '-q', '-a', '-m', 'Later')
+
+        _, lines = self.check()
+
+        told = [line for line in lines if "doesn't name" in line]
+        self.assertEqual(len(told), 1)
+        self.assertTrue(told[0].endswith(f'Of the files it names, 2 changed since {self.heads["backend"]}: '
+                                         'backend/src/Main.ts, backend/src/core/ports/AudioStore.ts.'), told)
 
     def test_a_page_read_at_a_commit_that_a_squash_merged_passes(self):
         backend = self.checkouts['backend']
@@ -320,8 +355,10 @@ class CheckTest(unittest.TestCase):
 
         code, lines = self.check()
 
-        told = f"pages/architecture.md doesn't name {self.heads['backend']} for backend"
-        self.assertTrue([line for line in lines if line.startswith(told)], lines)
+        told = [line for line in lines
+                if line.startswith(f"pages/architecture.md doesn't name {self.heads['backend']} for backend")]
+        self.assertEqual(len(told), 1, lines)
+        self.assertTrue(told[0].endswith('Read the page from the code at one commit, and name it.'))
         self.assertEqual(code, 1)
 
     def test_without_a_checkout_only_the_shape_is_checked_and_it_says_so(self):
@@ -331,6 +368,122 @@ class CheckTest(unittest.TestCase):
 
         self.assertEqual(lines[-1], 'No --code was given, so no place and no commit was checked against the code.')
         self.assertEqual(code, 0)
+
+
+class SequencePages(Checkouts):
+    """A page whose title starts with spec IDs shows the sequence of those rules: the calls that cross the network."""
+
+    @needs_chrome
+    def test_the_example_sequence_page_passes_beside_the_architecture_page(self):
+        self.write_sequence()
+
+        code, lines = self.check()
+
+        self.assertEqual(lines, [
+            'Checked: 2 pages with 4 diagrams, and 36 rows read from 13 files.',
+            "Not in the code, by the pages' own words: 6, Learner."])
+        self.assertEqual(code, 0)
+
+    @needs_chrome
+    def test_a_sequence_page_is_checked_without_an_architecture_page(self):
+        self.source.unlink()
+        self.write_sequence()
+
+        code, lines = self.check()
+
+        self.assertEqual(lines[0], 'Checked: 1 page with 1 diagram, and 10 rows read from 7 files.')
+        self.assertEqual(code, 0)
+
+    def test_lines_prints_each_place_with_the_text_of_its_line(self):
+        self.source.unlink()
+        self.write_sequence()
+
+        code, lines = self.check('--lines')
+
+        self.assertEqual(lines[:5], [
+            'pages/reopen-a-class.md',
+            '  Mobile app: frontend/package.json:12',
+            "      it('')",
+            '  Product API: backend/src/Main.ts:18',
+            "      it('')"])
+        self.assertIn('  backend/src/adapters/primary/rest/ClassController.ts:14', lines)  # under the table
+        self.assertEqual(code, 0)
+
+    def test_a_page_with_any_other_title_is_not_checked(self):
+        self.write_sequence({'# AUDIO-001, AUDIO-002: Reopening a Class': '# Notes'}, name='notes')
+
+        code, lines = self.check(code=False)
+
+        self.assertEqual(lines[0], 'Checked: 1 page with 3 diagrams, and 26 rows read from 13 files.')
+        self.assertEqual(code, 0)
+
+    @needs_chrome
+    def test_a_message_without_a_row_is_told_by_its_number_and_its_text(self):
+        self.write_sequence({'| 3 | `id`, `title`, `audioKey` | '
+                             '`backend/src/adapters/secondary/dynamo/ClassTable.ts:27` |\n': ''})
+
+        code, lines = self.check()
+
+        self.assertIn('pages/reopen-a-class.md, line 28: message 3, "Product table → Product API: {id, title, '
+                      'audioKey}", has no row.', lines)
+        self.assertEqual(code, 1)
+
+    @needs_chrome
+    def test_a_row_for_a_message_that_the_diagram_does_not_have_is_told(self):
+        self.write_sequence({'| 6 | The audio file |': '| 7 | The audio file |'})
+
+        _, lines = self.check()
+
+        told = [line for line in lines if line.startswith('pages/reopen-a-class.md')]
+        self.assertEqual(told, [
+            'pages/reopen-a-class.md, line 28: message 6, "Class audio → Mobile app: The audio", has no row.',
+            'pages/reopen-a-class.md, line 28: "7" is no participant and no message number of the diagram.'])
+
+    @needs_chrome
+    def test_a_sequence_must_number_its_messages(self):
+        self.write_sequence({'    autonumber\n': ''})
+
+        _, lines = self.check()
+
+        self.assertIn("pages/reopen-a-class.md, line 12: the sequence diagram doesn't number its messages from 1. "
+                      'Give it one line `autonumber`, so each row names its message by the number on the picture.',
+                      lines)
+
+    @needs_chrome
+    def test_a_sequence_page_needs_a_sequence_diagram(self):
+        self.write_page({'# Architecture': '# AUDIO-003: Reopening a Class, when the audio fails to load'},
+                        name='the-audio-fails')
+
+        _, lines = self.check()
+
+        self.assertIn('pages/the-audio-fails.md has no sequence diagram, and its title names AUDIO-003. A page whose '
+                      'title starts with spec IDs shows their sequence.', lines)
+
+    def test_a_spec_id_has_one_sequence_page(self):
+        self.write_sequence()
+        self.write_sequence({'# AUDIO-001, AUDIO-002:': '# AUDIO-002, AUDIO-003:'}, name='the-audio-fails')
+
+        code, lines = self.check(code=False)
+
+        self.assertIn('AUDIO-002 has 2 sequence pages: pages/reopen-a-class.md, pages/the-audio-fails.md. '
+                      'Give one ID one page.', lines)
+        self.assertEqual(code, 1)
+
+    def test_a_sequence_page_read_before_its_code_changed_names_the_files_and_its_spec_ids(self):
+        self.write_sequence()
+        frontend = self.checkouts['frontend']
+        with (frontend / 'src' / 'screens' / 'Player.tsx').open('a') as file:
+            file.write('later\n')
+        git(frontend, 'commit', '-q', '-a', '-m', 'Later')
+
+        code, lines = self.check()
+
+        later = git(frontend, 'rev-parse', '--short=7', 'HEAD')
+        self.assertIn(f"pages/reopen-a-class.md doesn't name {later} for frontend, the commit that {frontend} is at, "
+                      f'or a commit with the same files. Of the files it names, 1 changed since '
+                      f'{self.heads["frontend"]}: frontend/src/screens/Player.tsx. They are on the path of '
+                      'AUDIO-001, AUDIO-002.', lines)
+        self.assertEqual(code, 1)
 
 
 if __name__ == '__main__':

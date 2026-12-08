@@ -1,10 +1,12 @@
-"""The pages' share of the map's page: a tab for each drawn page beside "Flows", and the page under its tab.
+"""The pages' share of the map's page: a tab for each drawn page beside "Flows", and the page under its tab. A page
+whose title starts with spec IDs gets no tab: it is a sequence page, which sequence_pages.py puts on the map.
 
 A page never stops the map. One that isn't drawn, or that changed since, is told in a line for the report.
 """
 import html
 
 from page_files import FLOWS, FOLDER, NAME, digest, read_drawn, sources
+from sequence_pages import Sequences
 
 DRAW = 'Draw the pages with map_pages.py.'
 NAV = '<nav class="tabs" role="tablist" aria-label="What the page shows">\n{tabs}\n</nav>\n'
@@ -27,12 +29,14 @@ class Tabs:
             elif name == FLOWS:
                 self.notes.append(f'{shown} is left out: "{FLOWS}" is the map\'s own tab. Give the page another name.')
             elif not (page := read_drawn(folder, name)):
-                self.notes.append(f"{shown} isn't drawn yet, so the map has no tab for it. {DRAW}")
+                self.notes.append(f"{shown} isn't drawn yet, so the map doesn't show it. {DRAW}")
             else:
                 pages[name] = page
                 self.pictures += page['pictures']
                 if page['source'] != digest(source):
-                    self.notes.append(f'{shown} changed since it was drawn, so its tab shows the older page. {DRAW}')
+                    self.notes.append(f'{shown} changed since it was drawn, so the map shows the older page. {DRAW}')
+        self.sequences = Sequences({name: page for name, page in pages.items() if page['rules']})
+        pages = {name: page for name, page in pages.items() if not page['rules']}
         self.nav = NAV.format(tabs='\n'.join([tab(FLOWS, 'board', '', 'Flows', True)] + [
             tab(name, f'page-{name}', name, page['title']) for name, page in pages.items()])) if pages else ''
         self.panels = ''.join(PANEL.format(name=name, text=page['html']) for name, page in pages.items())

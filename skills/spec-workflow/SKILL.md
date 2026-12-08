@@ -1,6 +1,6 @@
 ---
 name: spec-workflow
-description: "Decide what a user sees on a mock before anything is built, then build it across repositories under one change name. Sketch plain screens on made-up data, and write the user stories as flow tests, whose flow map shows every screen with its spec ID and description, edge cases included. Then build a hexagonal backend, with local infrastructure first, test each service and adapter alone, and write an API's specs as text. Guide each change through worktrees, guided reviews, squash merges, and recursive rebases, and record each decision in its commit's message. Set up a new project's repositories and its e2e repository. Treat work as live by default; --breaking allows direct replacement of superseded stories, contracts, and code for features that aren't released yet. Understand existing code with --from-code, which rebuilds its stories by walking the real product, and draws its architecture from the code. Track priorities and prepare the next worktree. Questions and plans stay read-only."
+description: "Decide what a user sees on a mock before anything is built, then build it across repositories under one change name. Sketch plain screens on made-up data, and write the user stories as flow tests, whose flow map shows every screen with its spec ID and description, edge cases included. Then build a hexagonal backend, with local infrastructure first, test each service and adapter alone, and write an API's specs as text. Guide each change through worktrees, guided reviews, squash merges, and recursive rebases, and record each decision in its commit's message. Set up a new project's repositories and its e2e repository. Treat work as live by default; --breaking allows direct replacement of superseded stories, contracts, and code for features that aren't released yet. Understand existing code with --from-code, which rebuilds its stories by walking the real product, and draws its architecture and each rule's sequence from the code. Track priorities and prepare the next worktree. Questions and plans stay read-only."
 ---
 
 # Spec Workflow
@@ -641,6 +641,7 @@ Nothing about the product is kept on a page of its own. Each question has one pl
 | What do the two sides send each other? | The contract, in the backend repository |
 | Why was it built this way? | The commit messages, such as with `git log --grep='^## Decision'`, as [Read the decisions](references/writing-specs.md#read-the-decisions) shows |
 | How is the code put together? | `--from-code` draws the architecture from the code, in a tab of the map |
+| What does a rule send between the services? | `--from-code` draws its sequence page from the code, which the map opens from the rule's spec ID |
 | What did we learn about the world outside, such as about competitors? | It isn't kept. A number that a decision argues from is in that decision's record |
 
 **Why:** each answer is checked by a test, frozen in a commit, or read from the code when asked. None of them can go out of date unnoticed, which a page can.
@@ -653,13 +654,13 @@ For code that nobody here has seen before, or that has no stories, the user can 
 2. It maps the scope from the outside in, then walks each story on the real product, with flow tests that it writes from scratch in the e2e repository, and shows the flow map. That's the user's first look at the whole scope.
 3. It walks in the best environment that is safe: production, inside a sandbox that is designed with the user first, then a long-running test environment, then this machine. What none can bring up is read from the code.
 4. One story at a time, each step gets its spec ID and its description. The run reads the product's own end-to-end tests last, to check that its flow tests show at least what those check, and it changes none of them.
-5. It draws the architecture from the code, in a tab of the map, with the [architecture-map](../architecture-map/SKILL.md) skill. No page about how the code is built is kept in a repository.
+5. It draws the architecture from the code, in a tab of the map, and a sequence page for the rules of each path, which opens from their spec IDs, with the [architecture-map](../architecture-map/SKILL.md) skill. No page about how the code is built is kept in a repository.
 6. The reasons come from the commit history. Where the history gives none, the run says so, and makes none up.
 7. Something that looks unintended becomes a finding, not a rule and not a fix. The user decides each finding, one at a time, and then accepts the story.
-8. A later run rebuilds only what changed: in a change's worktree, only the flows that the changed files serve, found by reading the code outward from them.
+8. A later run rebuilds only what changed: in a change's worktree, only the flows that the changed files serve, found through the sequence pages that name those files, and by reading the code outward from them.
 9. From then on, the story is the source again. The first change to it gives it a mock, as [The e2e repository](references/project-setup.md#the-e2e-repository) says, and then starts like any other.
 
-> Example: `--from-code the Class screens` starts a Class on the emulator, step by step, and shows each screen on the map. The Architecture tab shows the app, the API and the audio store, each with the line of code it was read from. The Player's failed state says "Try again", but shows no button. That's a finding, and the user decides whether it stays.
+> Example: `--from-code the Class screens` starts a Class on the emulator, step by step, and shows each screen on the map. The Architecture tab shows the app, the API and the audio store, each with the line of code it was read from. A click on `AUDIO-002` shows what the three send each other for that rule. The Player's failed state says "Try again", but shows no button. That's a finding, and the user decides whether it stays.
 
 More examples: [Understanding existing code](references/worked-examples.md#understanding-existing-code).
 

@@ -1,8 +1,9 @@
 """The pages of a map folder: `pages/<name>.md`, each drawn into `pages/<name>/`.
 
 A page is a Markdown file that tells something beside the flows, such as how the code is built. map_pages.py draws
-it: `page.html` holds its text, `page.json` its title and its pictures, and each diagram is a picture beside them.
-The map's page shows each drawn page in a tab of its own.
+it: `page.html` holds its text, `page.json` its title, its pictures and the spec IDs that its title starts with, and
+each diagram is a picture beside them. The map's page shows each drawn page in a tab of its own, and a page whose
+title starts with spec IDs from the screens that name them.
 """
 import hashlib
 import json
@@ -35,14 +36,16 @@ def is_current(folder, name):
 
 
 def read_drawn(folder, name):
-    """What map_pages.py kept of a drawn page: its title, its pictures, and the digest of the Markdown it drew.
+    """What map_pages.py kept of a drawn page: its title, the spec IDs that the title starts with, its pictures, and
+    the digest of the Markdown it drew.
 
     None when the page isn't drawn, or when what was kept can't be read.
     """
     try:
         kept = json.loads((drawn(folder, name) / 'page.json').read_text(encoding='utf-8'))
         text = (drawn(folder, name) / 'page.html').read_text(encoding='utf-8')
-        return {'title': str(kept['title']), 'pictures': [str(picture) for picture in kept['pictures']],
-                'source': str(kept['source']), 'html': text}
+        return {'title': str(kept['title']), 'rules': [str(rule) for rule in kept.get('rules', [])],
+                'pictures': [str(picture) for picture in kept['pictures']], 'source': str(kept['source']),
+                'html': text}
     except (OSError, ValueError, KeyError, TypeError):
         return None

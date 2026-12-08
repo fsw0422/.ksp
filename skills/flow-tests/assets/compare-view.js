@@ -123,7 +123,7 @@
       var go = C.button('go', '', function () { on.page(page); });
       go.appendChild(el('span', 'sign', C.SIGNS[{ changed: 'edited', same: 'same' }[page.status] || page.status]));
       go.appendChild(C.titled(el('span', 'said'), page.title)).appendChild(el('span', 'what', page.says || page.status));
-      go.disabled = !tabOf(page.name);
+      go.disabled = !(tabOf(page.name) || openerOf(page.name));
       item.appendChild(go);
       items.appendChild(item);
     });
@@ -185,12 +185,13 @@
   // ---- The pages, under their tabs --------------------------------------------------------------------------------
 
   function tabOf(name) { return document.querySelector('.tabs [role="tab"][data-tab="' + CSS.escape(name) + '"]'); }
-  C.openTab = function (name) { var tab = tabOf(name); if (tab) tab.click(); };
+  // A sequence page has no tab: a screen that names one of its spec IDs opens it.
+  function openerOf(name) { return document.querySelector('[data-sequence="' + CSS.escape(name) + '"]'); }
+  C.openTab = function (name) { var opener = tabOf(name) || openerOf(name); if (opener) opener.click(); };
 
   C.showPage = function (page, diff, fromLabel) {
-    var tab = tabOf(page.name);
-    if (!tab) return;
-    var article = document.getElementById('page-' + page.name);
+    var tab = tabOf(page.name), article = document.getElementById('page-' + page.name);
+    if (!article) return;
     if (!(page.name in originals)) originals[page.name] = article.innerHTML;
     var line = el('p', 'compare-line');
     line.append('Compared with ', el('b', '', fromLabel), ': ' + ({ same: 'nothing changed on this page',
@@ -199,7 +200,7 @@
     article.appendChild(line);
     article.appendChild(diff.content);
     article.classList.add('compared');
-    if (diff.changes) tab.appendChild(el('span', 'delta', String(diff.changes)));
+    if (tab && diff.changes) tab.appendChild(el('span', 'delta', String(diff.changes)));
   };
   C.clearPages = function () {
     Object.keys(originals).forEach(function (name) {

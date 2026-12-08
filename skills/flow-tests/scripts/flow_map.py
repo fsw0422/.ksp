@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
 from compare_data import embedded  # noqa: E402
-from descriptions import notes  # noqa: E402
+from descriptions import notes, rules_of  # noqa: E402
 import family  # noqa: E402
 from landing import land, page_clash_line  # noqa: E402
 import map_digests  # noqa: E402
@@ -154,7 +154,9 @@ def draw_map(folder, saved, changed, code_notes=()):
     shown = sorted({picture for screen in screens for picture in screen.own.values()} | set(tabs.pictures))
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
     report(folder, flows, len(screens), shown, changed)
-    for note in list(code_notes) + change_notes(folder, saved, clashing) + notes(flows) + tabs.notes:
+    walked = {rule for flow in flows for step in flow['steps'] for rule in rules_of(step['name'])}
+    for note in (list(code_notes) + change_notes(folder, saved, clashing) + notes(flows) + tabs.notes
+                 + tabs.sequences.notes(walked)):
         print(note)
 
 

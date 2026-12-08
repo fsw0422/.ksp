@@ -79,11 +79,26 @@
     board.scrollTop = atY * level - y;
   }, { passive: false });
 
-  // A click on a picture, or on a step's text, shows it larger.
+  // A click on a picture, or on a step's text, shows it larger. A click on a spec ID shows its sequence.
   map.addEventListener('click', function (event) {
+    var opener = event.target.closest('[data-sequence]');
     var picture = event.target.closest('.picture');
-    if (picture) showLarger(picture);
+    if (opener) showSequence(opener.dataset.sequence);
+    else if (picture) showLarger(picture);
   });
+
+  // A rule's sequence: the page of the calls that cross the network for it, alone in its dialog.
+  var sequence = document.getElementById('sequence');
+  function showSequence(name) {
+    sequence.querySelectorAll('.page').forEach(function (page) { page.hidden = page.id !== 'page-' + name; });
+    sequence.showModal();
+    sequence.scrollTop = 0;
+  }
+  if (sequence) {
+    sequence.addEventListener('click', function (event) {
+      if (!event.target.closest('.sequence-sheet') || event.target.closest('.sequence-sheet > button')) sequence.close();
+    });
+  }
 
   // The large view: the picture, or the whole text, with the screen's whole description, and the flows that walk
   // through it.

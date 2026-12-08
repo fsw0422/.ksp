@@ -156,7 +156,7 @@
     return node;
   }
 
-  // The boxes, arrows and participants that a changed diagram added or removed.
+  // The boxes, arrows, participants and messages that a changed diagram added or removed.
   function partsList(before, after) {
     var list = el('ul', 'parts');
     if (!before || !after) {
@@ -180,7 +180,10 @@
     return list;
   }
   function names(parts) {
-    if (parts.kind === 'participants') return parts.participants.map(function (name) { return 'participant: ' + name; });
+    if (parts.kind === 'participants') {
+      return parts.participants.map(function (name) { return 'participant: ' + name; }).concat(
+        (parts.messages || []).map(function (message) { return 'message: ' + message[0] + ' → ' + message[1] + ': ' + message[2]; }));
+    }
     return (parts.boxes || []).map(function (box) { return 'box: ' + box; }).concat((parts.arrows || []).map(
       function (arrow) { return 'arrow: ' + arrow[0] + (arrow[2] ? ' ↔ ' : ' → ') + arrow[1]; }));
   }

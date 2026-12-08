@@ -1,12 +1,14 @@
-"""Tests of the map's pages: Markdown files in the map folder, each drawn into a tab beside the flows."""
+"""Tests of the map's pages: Markdown files in the map folder, each drawn into a tab beside the flows, or, when its
+title starts with spec IDs, opened from the screens that name them."""
 import importlib.util
 import json
 import sys
 import unittest
 
 from test_change_maps import ChangeMapTest
+from test_descriptions import tell
 from test_landing import LandingTest, land
-from test_flow_map import SCRIPT, FlowMapTest, draw, draw_again, png, walk
+from test_flow_map import SCRIPT, FlowMapTest, draw, draw_again, markup, png, walk
 
 sys.path.insert(0, str(SCRIPT.parent))
 HAS_MARKDOWN = importlib.util.find_spec('markdown_it') is not None
@@ -151,9 +153,23 @@ class DrawingPages(FlowMapTest):
 
         out = draw_again(self.map)
 
-        self.assertEqual(out.splitlines()[-1], 'pages/architecture.md changed since it was drawn, so its tab shows '
+        self.assertEqual(out.splitlines()[-1], 'pages/architecture.md changed since it was drawn, so the map shows '
                                                'the older page. Draw the pages with map_pages.py.')
         self.assertIn('page-architecture', self.page())
+
+    def test_drawing_keeps_the_spec_ids_that_a_page_s_title_starts_with(self):
+        write(self.map, 'architecture')
+        write(self.map, 'reopen-a-class', '# AUDIO-001, AUDIO-002: Reopening a Class\n\nWhat crosses the network.\n')
+
+        lines = draw_pages(self.map)
+
+        self.assertEqual(lines, ['Drawn: 1 page (Architecture) and 1 sequence page, with 1 diagram.'])
+
+        def kept(name):
+            return json.loads((self.map / 'pages' / name / 'page.json').read_text(encoding='utf-8'))
+        self.assertEqual(kept('reopen-a-class')['rules'], ['AUDIO-001', 'AUDIO-002'])
+        self.assertEqual(kept('reopen-a-class')['title'], 'AUDIO-001, AUDIO-002: Reopening a Class')
+        self.assertEqual(kept('architecture')['rules'], [])
 
 
 class PagesOnTheMap(FlowMapTest):
@@ -174,7 +190,7 @@ class PagesOnTheMap(FlowMapTest):
 
         out = draw(self.pictures, self.map)
 
-        self.assertEqual(out.splitlines()[-1], "pages/architecture.md isn't drawn yet, so the map has no tab for it. "
+        self.assertEqual(out.splitlines()[-1], "pages/architecture.md isn't drawn yet, so the map doesn't show it. "
                                                'Draw the pages with map_pages.py.')
         self.assertNotIn('role="tablist"', self.page())
 
@@ -207,9 +223,92 @@ def draw_by_hand(folder, name, title):
     into = folder / 'pages' / name
     into.mkdir(exist_ok=True)
     (into / 'page.html').write_text(f'<h1>{title}</h1>\n', encoding='utf-8')
+    import descriptions
     import page_files
     source = page_files.digest(folder / 'pages' / f'{name}.md')
-    (into / 'page.json').write_text(json.dumps({'title': title, 'pictures': [], 'source': source}), encoding='utf-8')
+    (into / 'page.json').write_text(json.dumps({'title': title, 'rules': descriptions.rules_of(title), 'pictures': [],
+                                                'source': source}), encoding='utf-8')
+
+
+class SequencePages(FlowMapTest):
+    """A page whose title starts with spec IDs shows the sequence of those rules, and the screens that name one of
+    them open it."""
+
+    OPENER = '<button type="button" data-sequence="{}" title="Show its sequence: {}">{}</button>'
+
+    def setUp(self):
+        super().setUp()
+        tell(self.pictures, 'test-reopen-a-class', {
+            'Home': None,
+            'AUDIO-001: Player, loading': 'While the audio loads, the Player says so.',
+            'AUDIO-002, AUDIO-003: Player, ready to play': 'Once the audio is there, the Player offers Play.'})
+
+    def test_a_sequence_page_gets_no_tab_and_opens_from_each_screen_that_names_one_of_its_ids(self):
+        title = 'AUDIO-001, AUDIO-002: Reopening a Class'
+        drawn_page(self.map, 'reopen-a-class', title)
+
+        out = draw(self.pictures, self.map)
+
+        page = self.page()
+        self.assertNotIn('role="tablist"', page)
+        self.assertIn('<dialog id="sequence" aria-label="The sequence of a rule">', page)
+        self.assertIn(f'<article class="page" id="page-reopen-a-class" hidden>\n<h1>{title}</h1>\n</article>', page)
+        self.assertIn(f'<span class="rule">{self.OPENER.format("reopen-a-class", title, "AUDIO-001")}</span>'
+                      '<span class="name">Player, loading</span>', page)
+        self.assertIn(f'<span class="rule">{self.OPENER.format("reopen-a-class", title, "AUDIO-002")}, AUDIO-003</span>'
+                      '<span class="name">Player, ready to play</span>', page)
+        self.assertIn('Click an underlined spec ID to see its sequence', page)
+        self.assertEqual(out.splitlines()[-1], "Sequence pages: 1, for 2 of the map's 3 spec IDs. "
+                                               'Without one: AUDIO-003.')
+
+    def test_a_map_without_a_sequence_page_has_no_dialog_for_one_and_its_ids_open_nothing(self):
+        drawn_page(self.map, 'architecture', 'Architecture')
+
+        out = draw(self.pictures, self.map)
+
+        page = self.page()
+        self.assertNotIn('<dialog id="sequence"', page)
+        self.assertNotIn('data-sequence=', markup(page))
+        self.assertNotIn('Click an underlined spec ID', page)
+        self.assertIn('<span class="rule">AUDIO-002, AUDIO-003</span>', page)
+        self.assertEqual(out.splitlines()[-1], 'Pages: Architecture.')
+
+    def test_a_sequence_page_stands_beside_the_pages_with_a_tab(self):
+        drawn_page(self.map, 'architecture', 'Architecture')
+        drawn_page(self.map, 'reopen-a-class', 'AUDIO-001, AUDIO-002, AUDIO-003: Reopening a Class')
+
+        out = draw(self.pictures, self.map)
+
+        page = self.page()
+        self.assertEqual(markup(page).count('role="tab"'), 2)
+        self.assertIn('data-tab="architecture">Architecture</button>', page)
+        self.assertNotIn('data-tab="reopen-a-class"', page)
+        self.assertEqual(out.splitlines()[-2:], ['Pages: Architecture.',
+                                                 "Sequence pages: 1, for 3 of the map's 3 spec IDs."])
+
+    def test_a_sequence_page_of_an_id_that_no_step_names_is_told(self):
+        drawn_page(self.map, 'pause-a-class', 'PAUSE-001: Pausing a Class')
+
+        out = draw(self.pictures, self.map)
+
+        self.assertEqual(out.splitlines()[-2:], [
+            "Sequence pages: 1, for 0 of the map's 3 spec IDs. Without one: AUDIO-001, AUDIO-002, AUDIO-003.",
+            'No step on the map names PAUSE-001, so no screen opens its sequence.'])
+        self.assertNotIn('data-sequence=', markup(self.page()))
+
+    def test_an_id_with_two_sequence_pages_opens_the_first_and_is_told(self):
+        drawn_page(self.map, 'a-reopen', 'AUDIO-001: Reopening a Class')
+        drawn_page(self.map, 'b-reopen', 'AUDIO-001, AUDIO-002: Reopening a Class, again')
+
+        out = draw(self.pictures, self.map)
+
+        self.assertEqual(out.splitlines()[-1], 'AUDIO-001 has two sequence pages, pages/a-reopen.md and '
+                                               'pages/b-reopen.md, and the map opens the first. Give one ID one page.')
+        page = self.page()
+        self.assertIn('data-sequence="a-reopen" title="Show its sequence: AUDIO-001: Reopening a Class">AUDIO-001<',
+                      page)
+        self.assertIn('data-sequence="b-reopen" title="Show its sequence: AUDIO-001, AUDIO-002: Reopening a Class, '
+                      'again">AUDIO-002<', page)
 
 
 CLASH = ("Pages changed on the parent's map since this change wrote or removed them: {}. "
