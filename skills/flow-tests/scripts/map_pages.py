@@ -31,6 +31,7 @@ from map_folder import one_at_a_time  # noqa: E402
 from map_page import counted, picture_size  # noqa: E402
 from page_code import record  # noqa: E402
 from page_files import FLOWS, FOLDER, NAME, digest, drawn, sources  # noqa: E402
+from note_lines import one_per_line  # noqa: E402
 from page_places import commits_of, shown  # noqa: E402
 from sequence_steps import fold, inlined, steps  # noqa: E402
 
@@ -160,8 +161,10 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
     if IMAGE.search(text):
         page.notes.append(f'{page.address}.md: an image is shown as a link. A page draws only Mermaid diagrams.')
     tokens = fold(markdown.parse(text))
-    text = markdown.renderer.render(tokens, markdown.options, {})
     title = title_of(tokens, name)
+    if rules_of(title):  # a sequence page: its notes, one sentence on each line
+        one_per_line(tokens)
+    text = markdown.renderer.render(tokens, markdown.options, {})
     if read_parts and (reason := keep_parts(page.into, page.sources, read_parts)):
         page.notes.append(f"{page.address}.md: the boxes and arrows of its diagrams can't be read: {reason}. "
                           'A comparison of two maps shows their pictures only.')

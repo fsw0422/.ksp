@@ -1,6 +1,8 @@
 """Tests of a sequence diagram's steps: the table under it becomes what a click on its numbers and boxes opens."""
+import html
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -71,8 +73,9 @@ class ShowingTheSteps(unittest.TestCase):
         self.assertIn('Not drawn:', text)
         self.assertEqual(notes, [])
         self.assertEqual(len(list(drawn.glob('*.svg'))), 1)
-        self.assertIn(drawn.glob('*.png').__next__().name,
-                      json.loads((drawn / 'page.json').read_text())['pictures'][0])
+        picture = next(drawn.glob('*.png')).name
+        self.assertEqual(json.loads((drawn / 'page.json').read_text())['pictures'],
+                         [f'pages/shop-001-paying/{picture}'])
 
     def test_each_step_has_its_message_its_data_and_a_line_for_each_place(self):
         text, _, _ = draw(PAGE)
@@ -80,7 +83,7 @@ class ShowingTheSteps(unittest.TestCase):
         self.assertIn('<b>1</b> PUT /orders/{id}/ {paid}', step)
         self.assertIn('<p class="data">The order\'s <code>paid</code></p>', step)
         lines = [line.split('</div>')[0] for line in step.split('<div>')[1:]]
-        texts = [__import__('re').sub(r'<[^>]+>', '', line) for line in lines]
+        texts = [re.sub(r'<[^>]+>', '', line) for line in lines]
         self.assertEqual(texts, ['Pay.ts:10', 'Api.ts:20', 'Order.ts:30 send it', 'Orders.java:40 takes it.',
                                  'The fields: Fields.ts:1'])
         self.assertIn('<li data-part="Web client"><p class="step"><b>Web client</b></p><div class="read">', text)
@@ -110,6 +113,26 @@ class ShowingTheSteps(unittest.TestCase):
         self.assertIn('<th>Part</th>', draw(other)[0])
         flowchart = PAGE.replace('sequenceDiagram', 'flowchart TD')
         self.assertIn('<th>Part</th>', draw(flowchart)[0])
+
+
+@unittest.skipUnless(HAS_MARKDOWN, 'needs markdown-it-py')
+class OneSentenceOnEachLine(unittest.TestCase):
+    NOTES = ('- **Message 2 is sent only on a plan,** and only while it is on: `client/src/Plan.ts:3`. '
+             'What becomes of it is "the next path." for now. Is it? Yes! `client/src/Next.ts:9` says so.\n'
+             '- No bold lead. A second sentence.\n')
+
+    def test_a_bold_lead_and_each_sentence_start_a_line(self):
+        text, _, _ = draw(PAGE + '\nNotes:\n\n' + self.NOTES)
+        first = text[text.index('<li><strong>Message 2'):].split('</li>')[0]
+        lines = [html.unescape(re.sub(r'<[^>]+>', '', line)).strip() for line in first.split('<br>')]
+        self.assertEqual(lines, ['Message 2 is sent only on a plan,', 'and only while it is on: Plan.ts:3.',
+                                 'What becomes of it is "the next path." for now.', 'Is it?', 'Yes!',
+                                 'Next.ts:9 says so.'])
+        self.assertIn('<li>No bold lead. <br>A second sentence.</li>', text)
+
+    def test_a_page_that_is_no_sequence_page_keeps_its_lines(self):
+        text, _, _ = draw(PAGE.replace('# SHOP-001: Paying', '# Paying') + '\nNotes:\n\n' + self.NOTES)
+        self.assertNotIn('<br>', text)
 
 
 class ReadingTheDiagram(unittest.TestCase):

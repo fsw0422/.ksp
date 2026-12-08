@@ -303,6 +303,7 @@ dialog::backdrop { background: var(--veil); }
    its text and lists as wide as its diagrams. */
 #sequence { box-sizing: border-box; width: calc(100vw - 32px); max-width: none; }
 #sequence .page > * { max-width: none; }
+#sequence .page li + li { margin-top: 10px; }  /* a note of several lines stands apart from the next */
 .sequence-sheet { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .sequence-sheet > button { align-self: flex-end; }
 #sequence .page { flex: none; overflow: visible; padding: 0; border: 0; background: none; }
