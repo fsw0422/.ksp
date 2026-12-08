@@ -288,38 +288,54 @@ body {
 }
 .graph.picked .wires > path:not(.off) { stroke: var(--pick); stroke-width: 2; marker-end: url(#call-head-picked); }
 .graph.picked .part:not(.off) { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
-/* What the chosen screen's calls carry: a number at the middle of each such call, and a list with the same
-   numbers, under the line that says what is lit. The large view has the same list. */
+/* What the lit calls carry: a dot at the middle of each such call's arrow. The pointer resting on the dot, or on
+   the arrow, opens a box beside it with what went through. */
 .marks { position: absolute; inset: 0; pointer-events: none; }
-.mark { position: absolute; transform: translate(-50%, -50%); }
-.mark, .carried li::before {
+.mark {
+  position: absolute;
   box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--card);
+  border-radius: 50%;
   background: var(--pick);
-  color: var(--card);
-  font: 600 11px/18px var(--data);
-  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
 }
-.carried { margin: 0; padding: 0; list-style: none; counter-reset: carried; font: 12px/1.5 var(--data); overflow-wrap: anywhere; }
-.carried li { position: relative; padding-left: 28px; counter-increment: carried; }
-.carried li + li { margin-top: 6px; }
-.carried li::before { content: counter(carried); position: absolute; left: 0; top: 0; }
-.carried .call { font-weight: 600; }
-.carried .kind { margin-left: 4px; color: var(--soft); }
-.carried code, .carried .more { display: block; font: inherit; }
-.carried .more { color: var(--soft); }
-.calls .carried {
-  flex: 0 0 auto;
-  max-height: 9.5em;
+.mark:hover, .mark:focus-visible { width: 18px; height: 18px; outline: none; box-shadow: 0 0 0 2px var(--pick); }
+.hits path { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.carried {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  max-width: min(560px, calc(100vw - 16px));
+  max-height: 40vh;
   overflow: auto;
-  padding-block: 8px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  background: var(--page);
-  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  font: 12px/1.5 var(--data);
+  overflow-wrap: anywhere;
+}
+.carried[hidden] { display: none; }
+.carried .call { font-weight: 600; }
+.carried .kind { margin-left: 6px; color: var(--soft); }
+.carried code { display: block; margin-top: 6px; font: inherit; white-space: pre-wrap; }
+.carried .where, .carried .more { display: block; color: var(--soft); }
+.carried .to-screen {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pick);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 dialog {
@@ -338,12 +354,9 @@ dialog::backdrop { background: var(--veil); }
 .sheet img { display: block; align-self: center; max-width: 100%; max-height: 62vh; border: 1px solid var(--line); border-radius: var(--shot-corners); }
 .sheet p { margin: 0; color: var(--soft); }
 .sheet .description { max-width: 70ch; color: var(--ink); overflow-wrap: anywhere; }
-.sheet .description:empty, .sheet .chains:empty, .sheet .text:empty, .sheet img[hidden] { display: none; }
+.sheet .description:empty, .sheet .text:empty, .sheet img[hidden] { display: none; }
 .sheet ul { margin: 0; padding-left: 18px; }
 /* The step's calls, one chain on a line. */
-.sheet .chains { padding: 0; list-style: none; font: 12px/1.5 var(--data); overflow-wrap: anywhere; }
-.sheet .chains li { padding-left: 10px; border-left: 2px solid var(--line); }
-.sheet .chains li + li { margin-top: 6px; }
 /* The whole text of a step without a screen, in place of a picture. It scrolls when it is long. */
 .sheet .text {
   margin: 0;

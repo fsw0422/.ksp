@@ -2,7 +2,8 @@
 
 Each box and each curve tells the page which steps use it, as pairs of a flow's number and a screen's number, so
 the page can light up what the picked flow, or the chosen screen, passes through. A screen also tells what its
-calls carry, so the page can number those calls and list what each carries.
+calls carry, so the page can put a dot on each such call's arrow, which shows what it carries when the pointer
+rests on it.
 """
 import html
 import json
@@ -22,7 +23,6 @@ HINT = " Pick a flow, or click a screen's name, to light up its calls below."
 CHOOSER = '<button class="choose" type="button" aria-pressed="false">'  # around the name of a screen with calls
 REGION = '''<section class="calls" id="calls" aria-label="Calls">
 <p class="lit"><span class="lit-label">Calls</span> <span id="lit" aria-live="polite">All flows</span></p>
-<ol class="carried" id="carried" aria-label="What the chosen screen's calls carry" hidden></ol>
 <div class="wiring" id="wiring" tabindex="0" aria-label="The calls. They scroll both ways.">
 <div class="graph" id="graph" style="width:{width}px;height:{height}px;{sizes}">
 <div class="lanes">{lanes}</div>
@@ -33,11 +33,13 @@ REGION = '''<section class="calls" id="calls" aria-label="Calls">
 </defs>
 {edges}
 {wires}
+<g class="hits" id="hits"></g>
 </svg>
 {parts}
-<div class="marks" id="marks" aria-hidden="true"></div>
+<div class="marks" id="marks"></div>
 </div>
 </div>
+<div class="carried" id="carried" role="tooltip" hidden></div>
 </section>
 '''
 
@@ -51,12 +53,11 @@ class OnPage:
         self.toggle, self.hint, self.region = (TOGGLE, HINT, region(graph)) if graph.parts else ('', '', '')
 
     def screen(self, number):
-        """What a screen with calls tells the page: its number, each flow's chains for it, for the large view, and
-        what its calls carry, when they carry something."""
+        """What a screen with calls tells the page: its number, and what its calls carry, when they carry something."""
         if number not in self.chains:
             return ''
         carried = f' data-carried="{as_data(self.carried[number])}"' if number in self.carried else ''
-        return f' data-screen="{number}" data-chains="{as_data(self.chains[number])}"{carried}'
+        return f' data-screen="{number}"{carried}'
 
     def chooser(self, number):
         """How a screen with calls is chosen: the start of a button around its name, which the keyboard reaches too."""

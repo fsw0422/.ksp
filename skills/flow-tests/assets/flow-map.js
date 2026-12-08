@@ -96,8 +96,8 @@
     if (name && !name.disabled) choose(name.closest('.screen'));
   });
 
-  // The large view: the picture, or the whole text, with the screen's whole description, its calls, and the
-  // flows that walk through it.
+  // The large view: the picture, or the whole text, with the screen's whole description, and the flows that walk
+  // through it. Its calls are in the graph under the map.
   function showLarger(picture) {
     var screen = picture.closest('.screen');
     var image = picture.querySelector('img');
@@ -108,8 +108,6 @@
     closer.querySelector('h2').textContent = screen.dataset.name +
       (named ? ', as ' + flow.options[flow.selectedIndex].dataset.title + ' walked it' : '');
     closer.querySelector('.description').textContent = screen.dataset.description || '';
-    list(closer.querySelector('.chains'), chainsOf(screen));
-    describe(closer.querySelector('.carried'), carriedBy(screen));
     closer.querySelector('img').hidden = !image;
     if (image) closer.querySelector('img').src = image.src;
     closer.querySelector('.text').textContent = text ? text.textContent : '';
@@ -131,21 +129,6 @@
     if (!event.target.closest('.sheet') || event.target.closest('button')) closer.close();
   });
   closer.querySelector('.text').tabIndex = 0;  // so the keyboard can scroll a long text
-
-  // The step's calls, one chain on a line: the picked flow's when it walks this screen, and otherwise the
-  // chains of every flow that walks it, each once.
-  function chainsOf(screen) {
-    var every = screen.dataset.chains ? JSON.parse(screen.dataset.chains) : {};
-    var walks = flow.value !== '' && screen.dataset.flows.indexOf(' ' + flow.value + ' ') !== -1;
-    var lines = [];
-    (walks ? [flow.value] : Object.keys(every)).forEach(function (number) {
-      (every[number] || []).forEach(function (chain) {
-        var line = chain.join(' → ');
-        if (lines.indexOf(line) === -1) lines.push(line);
-      });
-    });
-    return lines;
-  }
 
   // A second click on the chosen screen lets it go.
   function choose(screen) {
@@ -182,23 +165,65 @@
     if (!chosen) return title || 'All flows';
     return chosen.dataset.name + (title ? ', as ' + title + ' walks it' : ', in every flow that walks it');
   }
-  // What the chosen screen's calls carry: a number at the middle of each call's wire, and the same number in the
-  // list under the line that says what is lit. A call shows what was seen, such as a request and its answer, or
-  // else the shape of its data, read from the code.
+  // What the lit calls carry: a dot at the middle of each such call's arrow. The pointer resting on the dot, or on
+  // the arrow, shows a box with what went through: what was seen, such as a request and its answer, or else the
+  // shape of its data, read from the code. A click or a tap keeps the box open, so its text can be selected.
+  var pinned = null;
   function showCarried() {
     var marks = document.getElementById('marks');
-    var labels = chosen && !calls.hidden ? carriedBy(chosen) : [];
+    var hits = document.getElementById('hits');
     var wires = calls.querySelectorAll('.wires > path');
     marks.textContent = '';
-    labels.forEach(function (label, index) {
+    hits.textContent = '';
+    closeBox();
+    if (calls.hidden) return;
+    carriedOnWires().forEach(function (label) {
       var wire = wires[label.wire];
       var middle = wire.getPointAtLength(wire.getTotalLength() / 2);
-      var mark = piece('span', 'mark', String(index + 1));
-      mark.style.left = middle.x + 'px';
-      mark.style.top = middle.y + 'px';
-      marks.appendChild(mark);
+      var dot = piece('button', 'mark', '');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', 'What ' + label.from + ' → ' + label.to + ' carries');
+      dot.style.left = middle.x + 'px';
+      dot.style.top = middle.y + 'px';
+      var hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hit.setAttribute('d', wire.getAttribute('d'));
+      [dot, hit].forEach(function (spot) {
+        spot.addEventListener('mouseenter', function () { if (!pinned) openBox(label, dot); });
+        spot.addEventListener('mouseleave', function () { if (!pinned) closeBox(); });
+        spot.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (pinned === dot) return closeBox();
+          openBox(label, dot);
+          pinned = dot;
+        });
+      });
+      dot.addEventListener('focus', function () { if (!pinned) openBox(label, dot); });
+      dot.addEventListener('blur', function () { if (!pinned) closeBox(); });
+      marks.appendChild(dot);
+      hits.appendChild(hit);
     });
-    describe(document.getElementById('carried'), labels);
+  }
+  // The chosen screen's calls, or else those of every screen that is lit: the picked flow's, or every flow's.
+  // A call that several screens share shows each value once, with the screens it came from.
+  function carriedOnWires() {
+    var screens = chosen ? [chosen] : Array.prototype.filter.call(
+      map.querySelectorAll('[data-carried]'), function (screen) { return !screen.classList.contains('off'); });
+    var byWire = {};
+    screens.forEach(function (screen) {
+      carriedBy(screen).forEach(function (label) {
+        var call = byWire[label.wire];
+        if (!call || (call.kind !== 'seen' && label.kind === 'seen')) {
+          call = byWire[label.wire] = { wire: label.wire, from: label.from, to: label.to, kind: label.kind, values: [], more: 0 };
+        } else if (call.kind === 'seen' && label.kind !== 'seen') return;
+        call.more += label.more || 0;
+        label.values.forEach(function (value) {
+          var known = call.values.filter(function (one) { return one.text === value; })[0];
+          if (!known) call.values.push(known = { text: value, screens: [] });
+          if (known.screens.indexOf(screen) === -1) known.screens.push(screen);
+        });
+      });
+    });
+    return Object.keys(byWire).map(function (wire) { return byWire[wire]; });
   }
   // The picked flow's, when it walks this screen, and otherwise every flow's together, as the map put them.
   function carriedBy(screen) {
@@ -206,20 +231,54 @@
     var walks = flow.value !== '' && screen.dataset.flows.indexOf(' ' + flow.value + ' ') !== -1;
     return (walks ? every[flow.value] : every.all) || [];
   }
-  // One item for each call that carries something, in the order of the numbers: the call, whether its values
-  // were seen or are its shape, and each value on a line of its own.
-  function describe(items, labels) {
-    items.textContent = '';
-    labels.forEach(function (label) {
-      var item = document.createElement('li');
-      item.appendChild(piece('span', 'call', label.from + ' → ' + label.to));
-      item.appendChild(document.createTextNode(' '));
-      item.appendChild(piece('span', 'kind', label.kind === 'seen' ? 'seen' : 'shape, from the code'));
-      label.values.forEach(function (value) { item.appendChild(piece('code', '', value)); });
-      if (label.more) item.appendChild(piece('span', 'more', 'and ' + label.more + ' more'));
-      items.appendChild(item);
+  // The box beside a dot: the call, whether its values were seen or are its shape, and each value on a line of its
+  // own. Without a chosen screen, each value names the screens it came from, each a link to its screen.
+  function openBox(label, dot) {
+    var box = document.getElementById('carried');
+    box.textContent = '';
+    box.appendChild(piece('span', 'call', label.from + ' → ' + label.to));
+    box.appendChild(piece('span', 'kind', label.kind === 'seen' ? 'seen' : 'shape, from the code'));
+    label.values.forEach(function (value) {
+      box.appendChild(piece('code', '', value.text));
+      if (!chosen) box.appendChild(cameFrom(value.screens));
     });
-    items.hidden = !labels.length;
+    if (label.more) box.appendChild(piece('span', 'more', 'and ' + label.more + ' more'));
+    box.hidden = false;
+    var at = dot.getBoundingClientRect();
+    var room = box.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(at.left + at.width / 2 - room.width / 2, innerWidth - room.width - 8)) + 'px';
+    box.style.top = (at.top - room.height - 8 >= 8 ? at.top - room.height - 8 : at.bottom + 8) + 'px';
+  }
+  // A click on a screen's name in the box goes to that screen, as a click on its name on the map does: the map
+  // scrolls to it, and it is chosen, so only its calls stay lit.
+  function cameFrom(screens) {
+    var where = piece('span', 'where', 'at ');
+    screens.forEach(function (screen, index) {
+      if (index) where.appendChild(document.createTextNode(', '));
+      var link = piece('button', 'to-screen', screen.dataset.name);
+      link.type = 'button';
+      link.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (chosen !== screen) choose(screen);
+        screen.scrollIntoView({ block: 'center', inline: 'center', behavior: calm ? 'auto' : 'smooth' });
+      });
+      where.appendChild(link);
+    });
+    return where;
+  }
+  function closeBox() {
+    pinned = null;
+    var box = document.getElementById('carried');
+    if (box) box.hidden = true;
+  }
+  if (calls) {
+    document.addEventListener('click', function (event) {
+      if (pinned && !event.target.closest('#carried')) closeBox();
+    });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeBox(); });
+    // The box stands beside its dot, so it closes once the calls scroll away under it.
+    document.getElementById('wiring').addEventListener('scroll', closeBox);
+    showCarried();
   }
   function piece(tag, name, text) {
     var element = document.createElement(tag);

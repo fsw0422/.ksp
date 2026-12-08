@@ -75,8 +75,6 @@ PAGE = '''<meta charset="utf-8">
 <div class="sheet">
 <h2 id="closer-name"></h2>
 <p class="description"></p>
-<ul class="chains"></ul>
-<ol class="carried"></ol>
 <img alt="">
 <pre class="text"></pre>
 <p>Flows that walk through this screen:</p>

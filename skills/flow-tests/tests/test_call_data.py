@@ -14,7 +14,7 @@ sys.path.insert(0, str(SCRIPT.parent))
 from calls_data import landing  # noqa: E402
 from seen_requests import LONGEST, lands_on, masked, requests_of, shown  # noqa: E402
 
-CARRIED = re.compile(r'data-screen="(\d+)" data-chains="[^"]*" data-carried="([^"]*)"')
+CARRIED = re.compile(r'data-screen="(\d+)" data-carried="([^"]*)"')
 PUT_TITLE = {'method': 'PUT', 'url': '/api/v1/classes/42/title?draft=1', 'status': 200,
              'sent': '{"title": "Morning yoga"}', 'answer': '{"id": 42, "title": "Morning yoga"}',
              'headers': {'Cookie': 'a made-up cookie'}}
@@ -247,7 +247,7 @@ class WhatACallCarries(CallsTest):
 
         self.assertIn('calls/test-rename.json: "Title" says what "saveTitle" sends to "ClassService.rename", '
                       'but none of its chains has that call.', self.calls_lines(out))
-        self.assertNotIn('data-carried', self.page())
+        self.assertNotIn('data-carried="', self.page())
 
     def test_data_with_both_kinds_leaves_its_file_out(self):
         out = self.rename(data=[{'from': 'Title screen', 'to': 'saveTitle', 'seen': 'a', 'shape': 'b'}])
@@ -258,7 +258,7 @@ class WhatACallCarries(CallsTest):
     def test_calls_that_carry_nothing_give_the_page_and_the_report_nothing_of_it(self):
         out = self.rename()
 
-        self.assertNotIn('data-carried', self.page())
+        self.assertNotIn('data-carried="', self.page())
         self.assertFalse([line for line in self.calls_lines(out) if line.startswith('Data: ')])
 
 

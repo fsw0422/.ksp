@@ -39,11 +39,12 @@ class TheCallsRegion(CallsTest):
         self.assertIn('</div>\n</main>\n<section class="calls" id="calls" aria-label="Calls">\n'
                       '<p class="lit"><span class="lit-label">Calls</span> '
                       '<span id="lit" aria-live="polite">All flows</span></p>\n'
-                      '<ol class="carried" id="carried" aria-label="What the chosen screen\'s calls carry" hidden></ol>\n'
                       '<div class="wiring" id="wiring" tabindex="0" aria-label="The calls. They scroll both ways.">\n'
                       '<div class="graph" id="graph" style="width:928px;height:98px;'
                       '--part-width:176px;--part-height:40px;--lanes-height:30px">\n', page)
-        self.assertIn('<div class="marks" id="marks" aria-hidden="true"></div>\n</div>\n</div>\n</section>\n'
+        self.assertIn('<g class="hits" id="hits"></g>\n</svg>', page)
+        self.assertIn('<div class="marks" id="marks"></div>\n</div>\n</div>\n'
+                      '<div class="carried" id="carried" role="tooltip" hidden></div>\n</section>\n'
                       '</div>\n</div>\n<dialog id="closer"', page)
         self.assertIn('<button id="zoom-full" type="button">100%</button>\n</div>\n'
                       '<button id="calls-toggle" type="button" aria-pressed="true" aria-controls="calls">Calls</button>'
@@ -174,9 +175,8 @@ class ChoosingAScreen(CallsTest):
         draw(self.pictures, self.map)
 
         page = markup(self.page())
-        chains = html.escape(json.dumps({'0': [['Home screen', 'loadUser'], ['Home screen', 'GET /me']]}))
         self.assertIn('<figure class="screen" data-flows=" 0 " data-name="Home" '
-                      f'data-screen="1" data-chains="{chains}" style="left:254px;top:0px">'
+                      'data-screen="1" style="left:254px;top:0px">'
                       '<figcaption><button class="choose" type="button" aria-pressed="false">'
                       '<span class="name">Home</span></button></figcaption>', page)
         self.assertIn('data-name="Welcome" data-own=', page)
@@ -206,30 +206,37 @@ class ChoosingAScreen(CallsTest):
 
         self.assertIn("if (name) name.disabled = !on;", self.page())
 
-    def test_a_shared_screen_keeps_each_flows_chains_for_the_large_view(self):
+    def test_the_large_view_lists_no_calls_the_graph_under_the_map_shows_them(self):
         self.two_flows()
         calls(self.map, 'test-sign-in', self.APP, {'Welcome': ['Home screen > loadUser']})
-        calls(self.map, 'test-sign-up', self.APP, {'Welcome': ['Home screen > loadUser > GET /me', 'Home screen']})
 
         draw(self.pictures, self.map)
 
-        welcome = markup(self.page()).split('data-name="Welcome"')[1].split('</figure>')[0]
-        self.assertIn(' data-screen="0" ', welcome)
-        self.assertEqual(json.loads(html.unescape(welcome.split('data-chains="')[1].split('"')[0])), {
-            '0': [['Home screen', 'loadUser']], '1': [['Home screen', 'loadUser', 'GET /me'], ['Home screen']]})
+        page = markup(self.page())
+        self.assertIn('<p class="description"></p>\n<img alt="">', page)
+        self.assertNotIn('class="chains"', page)
+        self.assertNotIn('data-chains', page)
 
-    def test_the_large_view_has_a_place_for_the_chains_and_what_they_carry_under_the_description(self):
+
+class WhatAnArrowCarries(CallsTest):
+    def test_a_dot_on_the_arrow_opens_a_box_with_what_went_through(self):
         self.two_flows()
+        calls(self.map, 'test-sign-in', self.APP, {'Home': ['Home screen > loadUser > GET /me']})
 
         draw(self.pictures, self.map)
 
-        self.assertIn('<p class="description"></p>\n<ul class="chains"></ul>\n<ol class="carried"></ol>\n'
-                      '<img alt="">', self.page())
-        self.assertIn("chain.join(' → ')", self.page())
+        page = self.page()
+        self.assertIn("var dot = piece('button', 'mark', '');", page)
+        self.assertIn("spot.addEventListener('mouseenter', function () { if (!pinned) openBox(label, dot); });", page)
+        self.assertIn("if (pinned === dot) return closeBox();", page)  # a second click lets a kept box go
+        self.assertIn("if (!chosen) box.appendChild(cameFrom(value.screens));", page)
+        self.assertIn("var link = piece('button', 'to-screen', screen.dataset.name);", page)
+        self.assertIn("if (chosen !== screen) choose(screen);", page)  # a link to the chosen screen keeps it chosen
+        self.assertIn('.hits path { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke;', page)
 
 
 class AMapWithoutCalls(CallsTest):
-    def test_its_page_stays_what_it_was_but_for_three_empty_places_in_the_large_view(self):
+    def test_its_page_stays_what_it_was_but_for_one_empty_place_in_the_large_view(self):
         steps = [{'name': 'IDENT-001: Welcome', 'picture': '01-welcome.png',
                   'description': 'The app opens on a welcome screen.'}]
         home, setup = {'name': 'Home', 'picture': '02-home.png'}, {'name': 'Setup', 'picture': '02-setup.png'}
@@ -243,8 +250,8 @@ class AMapWithoutCalls(CallsTest):
         page = markup(self.page())
         kept = KEPT_PAGE.read_text(encoding='utf-8').replace(
             '{walked}', datetime.fromtimestamp(1_000_000).strftime('%Y-%m-%d %H:%M'))
-        added = '<ul class="chains"></ul>\n', '<ol class="carried"></ol>\n', '<pre class="text"></pre>\n'
-        self.assertEqual([page.count(place) for place in added], [1, 1, 1])
+        added = '<pre class="text"></pre>\n',
+        self.assertEqual([page.count(place) for place in added], [1])
         for place in added:
             page = page.replace(place, '')
         self.assertEqual(page, kept)
