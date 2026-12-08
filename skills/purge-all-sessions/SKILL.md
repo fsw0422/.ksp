@@ -5,7 +5,8 @@ description: >-
   their files for the platform currently running the skill: Claude sessions
   when invoked from Claude, or Codex chats when invoked from Codex. For Claude,
   only sessions that no longer show in the `claude agents` dashboard are
-  purged. Also clears Playwright plugin output. On request, prepare a full
+  purged, or, on request, archived Claude Desktop sessions outside folders the
+  user keeps. Also clears Playwright plugin output. On request, prepare a full
   wipe of all Claude Code and Codex session data, which the user then runs
   from a terminal with both tools quit. Use when the user asks to purge, wipe,
   clean up, or delete old, archived, or hidden sessions, conversations,
@@ -15,16 +16,18 @@ description: >-
 
 # Purge all sessions
 
-Deletes session data for good, in one of two modes:
+Deletes session data for good, in one of three modes:
 
 | The user wants | Mode | Script |
 |---|---|---|
-| Old, hidden, or archived sessions gone | [Purge dead sessions](#purge-dead-sessions) | `scripts/purge.py` |
+| Old or hidden sessions gone, or archived Codex chats | [Purge dead sessions](#purge-dead-sessions) | `scripts/purge.py` |
+| Archived Claude Desktop sessions gone, maybe except some folders | [Purge archived sessions](#purge-archived-sessions-claude-desktop) | `scripts/purge.py --archived` |
 | Everything gone, to start fresh | [Wipe everything](#wipe-everything) | `scripts/wipe.py` |
 
 Both scripts are in this skill's base directory. Run them with `python3 -I`.
 When the request doesn't say which mode, purge dead sessions: it keeps every
-live conversation, and a wipe keeps none.
+live conversation, and a wipe keeps none. When a Claude request says
+"archived", use [Purge archived sessions](#purge-archived-sessions-claude-desktop).
 
 ## Purge dead sessions
 
@@ -49,7 +52,8 @@ when the host is already known.
   touched in the last 10 minutes, and any session id that Claude Desktop's Code
   sidebar storage mentions. Only hidden sessions are purged: rows deleted from
   the dashboard, sessions swapped away by `/resume`, and finished plain
-  terminal `claude` sessions that never had a row.
+  terminal `claude` sessions that never had a row. Archived Desktop sessions
+  are still in that storage, so this mode keeps them; `--archived` purges them.
 - **Codex:** anything not archived. Only `archived = 1` threads are purged.
 
 Do not judge "on the dashboard" from `ListAgents`. It lists only sessions with
@@ -109,6 +113,60 @@ Only the selected platform row and the shared Playwright row apply to one run.
 Not touched: `plans/`, `paste-cache/`, `shell-snapshots/` for Claude (not keyed by
 session), settings, skills, auth.
 
+## Purge archived sessions (Claude Desktop)
+
+Deletes the sessions in the Code sidebar's Archived list, except those in
+folders the user keeps. Claude only: archived Codex chats are what the default
+Codex purge removes.
+
+`purge.py plan --archived` reads Claude Desktop's session records
+(`claude-code-sessions/**/local_<id>.json` with `isArchived: true`). Each
+record names the transcripts it wrote in `cliSessionId`,
+`lastAssistantCliSessionId`, and `priorCliSessionIds`. A session goes in two
+parts:
+
+| Part | Removed by | Why |
+|---|---|---|
+| The sidebar entry | The app, with `delete_session` | Only the app may change its records. A record edited on disk while the app runs gets written back or breaks the sidebar. |
+| Transcripts and other files | `purge.py apply` | The app's delete often leaves them on disk, sometimes under the session's older ids. |
+
+Kept as in the default mode: this session, running processes, dashboard rows,
+anything touched in the last 10 minutes, and `--live` ids. Also kept: a
+transcript that another record still uses.
+
+### Steps
+
+1. **Plan:** `python3 -I purge.py plan --platform claude --archived [--keep-folder <dir>]...`
+   Add one `--keep-folder` for each folder the user keeps. It covers the folder
+   and everything below it. For example, "all except jobhunt" becomes
+   `--keep-folder ~/jobhunt`. If a name could mean more than one folder, ask.
+2. **Confirm:** show the kept sessions, then each session to delete with its
+   title, folder, last activity, and MB, and any `keep transcript` line with its
+   reason. Say that deleted sessions can't be unarchived or brought back with
+   `/claude-restore-session`. Ask once, and wait for yes.
+3. **Delete in the app:** call `delete_session` with the ids listed under
+   `desktop_sessions` in the manifest, at most 25 per call. Each call shows the
+   user an approval card. The app skips sessions that are running, pinned, or
+   open. Name any it skipped.
+4. **Apply:** `python3 -I purge.py apply --manifest <path printed by plan>`,
+   within an hour of the plan. Run it after step 3, for two reasons:
+   - The app writes a `<id>.desktop-released.json` marker while it deletes, and
+     the manifest already lists that marker.
+   - `apply` keeps the files of any session whose record is still there, such
+     as one the app skipped.
+5. **Check and report:** list sessions with `include_archived` and confirm
+   only kept ones are still archived. Then run the same plan again and confirm
+   it finds nothing to delete. Report what was deleted, with MB, and what was
+   kept.
+
+Without the app's session tools, such as in a plain terminal, stop after the
+plan. Ask the user to delete the sessions in the app, then run the plan and
+apply again.
+
+This mode never touches hidden sessions. If a deleted record pointed to a
+transcript under an id it didn't list, that transcript becomes hidden. The next
+default purge finds it.
+
 ## Wipe everything
 
 `wipe.py` deletes all session data of Claude Code and Codex, and keeps the
@@ -154,8 +212,10 @@ The dry run lists every folder, and the lists at the top of `wipe.py` are the
 full set. Before the script edits `~/.claude.json` or `~/.codex/config.toml`,
 it copies them to a folder in the temp directory and prints the path.
 
-Tests: `python3 -m unittest discover -s <this skill's folder>/tests`. They run
-on a throwaway home folder.
+## Tests
+
+`python3 -m unittest discover -s <this skill's folder>/tests` covers both
+scripts. The tests run on a throwaway home folder.
 
 ## Rules learned the hard way
 
@@ -165,4 +225,8 @@ on a throwaway home folder.
   A wipe reaches further, so `wipe.py` checks every path against its own
   `ROOTS` list first.
 - `ListAgents` is not the dashboard. `~/.claude/jobs/` is.
+- Never edit or delete Claude Desktop's session records yourself. Delete
+  sessions through the app, then clean their files with `apply`.
+- A Desktop session id (`local_<id>`) and its transcript ids often differ. Go
+  by the record's CLI id fields, not by title.
 - Dry-run first, always.

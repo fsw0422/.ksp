@@ -3,6 +3,7 @@
 
   purge.py jobs                          list ~/.claude/jobs rows (job id, session id, name, state, last change)
   purge.py plan  --platform claude [--older-than DAYS] [--also-purge ID..] [--live ID..] [--manifest F]
+  purge.py plan  --platform claude --archived [--keep-folder DIR..] [--live ID..] [--manifest F]
   purge.py plan  --platform codex [--manifest F]
   purge.py apply --manifest F
 
@@ -54,6 +55,10 @@ def read_jsonl(p):
         return
 
 
+def short(path):
+    return (path or '-').replace(HOME, '~', 1)
+
+
 # ---------- jobs ----------
 def job_rows():
     rows = []
@@ -73,7 +78,76 @@ def cmd_jobs(_):
         print('\t'.join(str(x) for x in r))
 
 
-# ---------- Claude ----------
+# ---------- Claude: shared ----------
+class Keep:
+    """Session ids that stay, each with the first reason found."""
+
+    def __init__(self):
+        self.ids, self.why = set(), {}
+
+    def add(self, u, reason):
+        self.ids.add(u)
+        self.why.setdefault(u, reason)
+
+
+def keep_always(keep, cand, live_args, also_purge, min_age):
+    """Kept in every Claude mode: dashboard rows, --live, this session, running
+    processes, and transcripts touched in the last min_age minutes."""
+    def matches(u, prefixes):
+        return any(u.startswith(a) for a in prefixes)
+
+    # Every dashboard row has a ~/.claude/jobs/<job>/ folder, so those are kept
+    # by default. --also-purge removes a dashboard row on purpose.
+    for jid, s, name, *_ in job_rows():
+        if s and not matches(s, also_purge):
+            keep.add(s, f'on dashboard: {name or jid}')
+    for u in cand:
+        if matches(u, live_args):
+            keep.add(u, 'kept by --live')
+    cur = os.environ.get('CLAUDE_JOB_DIR')
+    if cur:
+        for jid, s, *_ in job_rows():
+            if jid == os.path.basename(cur.rstrip('/')) and s:
+                keep.add(s, 'this session')
+    for sp in glob.glob(CLAUDE + '/sessions/*.json'):
+        try:
+            d = json.load(open(sp))
+        except Exception:
+            continue
+        if d.get('sessionId') and pid_alive(d.get('pid', 0)):
+            keep.add(d['sessionId'], 'process running')
+    now = time.time()
+    for p in glob.glob(CLAUDE + '/projects/*/*.jsonl'):
+        u = uuid_of(os.path.basename(p))
+        if u and now - os.path.getmtime(p) < min_age * 60:
+            keep.add(u, f'active in last {min_age} min')
+
+
+def files_of(u):
+    out = []
+    for pat in (f'projects/*/{u}*', f'file-history/{u}', f'session-env/{u}',
+                f'tasks/{u}', f'debug/{u}*'):
+        out += glob.glob(f'{CLAUDE}/{pat}')
+    return out
+
+
+def removal_paths(purge):
+    """Files of the purged sessions, their job folders, and dead sessions/*.json."""
+    rm = [p for u in sorted(purge) for p in files_of(u)]
+    for jid, s, *_ in job_rows():
+        if s in purge:
+            rm.append(f'{CLAUDE}/jobs/{jid}')
+    for sp in glob.glob(CLAUDE + '/sessions/*.json'):
+        try:
+            d = json.load(open(sp))
+        except Exception:
+            continue
+        if d.get('sessionId') in purge and not pid_alive(d.get('pid', 0)):
+            rm.append(sp)
+    return rm
+
+
+# ---------- Claude: hidden sessions (default) ----------
 def desktop_ids(candidates):
     """Session ids that Claude Desktop's UI storage still mentions (sidebar)."""
     hits = set()
@@ -92,7 +166,7 @@ def desktop_ids(candidates):
     return hits
 
 
-def plan_claude(live_args, also_purge, older_than, min_age):
+def claude_candidates():
     cand = set()
     for pat in ('projects/*/*', 'file-history/*', 'session-env/*', 'tasks/*', 'debug/*'):
         for p in glob.glob(f'{CLAUDE}/{pat}'):
@@ -105,85 +179,150 @@ def plan_claude(live_args, also_purge, older_than, min_age):
     for _, d in read_jsonl(CLAUDE + '/history.jsonl'):
         if d and d.get('sessionId'):
             cand.add(d['sessionId'])
+    return cand
 
-    live, why = set(), {}
 
-    def protect(u, reason):
-        live.add(u)
-        why.setdefault(u, reason)
-
-    def matches(u, prefixes):
-        return any(u.startswith(a) for a in prefixes)
-
-    # Every dashboard row has a ~/.claude/jobs/<job>/ folder, so those are kept
-    # by default. --also-purge removes a dashboard row on purpose.
-    for jid, s, name, *_ in job_rows():
-        if s and not matches(s, also_purge):
-            protect(s, f'on dashboard: {name or jid}')
-    for u in cand:
-        if matches(u, live_args):
-            protect(u, 'kept by --live')
-    cur = os.environ.get('CLAUDE_JOB_DIR')
-    if cur:
-        for jid, s, *_ in job_rows():
-            if jid == os.path.basename(cur.rstrip('/')) and s:
-                protect(s, 'this session')
-    for sp in glob.glob(CLAUDE + '/sessions/*.json'):
-        try:
-            d = json.load(open(sp))
-        except Exception:
-            continue
-        if d.get('sessionId') and pid_alive(d.get('pid', 0)):
-            protect(d['sessionId'], 'process running')
-    for u in desktop_ids(cand):
-        protect(u, 'in Claude Desktop UI storage')
-    now = time.time()
-    for p in glob.glob(CLAUDE + '/projects/*/*.jsonl'):
-        u = uuid_of(os.path.basename(p))
-        if u and now - os.path.getmtime(p) < min_age * 60:
-            protect(u, f'active in last {min_age} min')
-
-    def files_of(u):
-        out = []
-        for pat in (f'projects/*/{u}*', f'file-history/{u}', f'session-env/{u}',
-                    f'tasks/{u}', f'debug/{u}*'):
-            out += glob.glob(f'{CLAUDE}/{pat}')
-        return out
-
-    # Last activity per session: newest mtime of its files, or its newest
-    # history.jsonl line when no files are left.
+def history_info():
     hist = {}
     for _, d in read_jsonl(CLAUDE + '/history.jsonl'):
         if d and d.get('sessionId'):
             h = hist.setdefault(d['sessionId'], {'first': d.get('display', ''),
                                                  'project': d.get('project', ''), 'ts': 0})
             h['ts'] = max(h['ts'], (d.get('timestamp') or 0) / 1000)
+    return hist
+
+
+def plan_claude(live_args, also_purge, older_than, min_age):
+    cand = claude_candidates()
+    keep = Keep()
+    keep_always(keep, cand, live_args, also_purge, min_age)
+    for u in desktop_ids(cand):
+        keep.add(u, 'in Claude Desktop UI storage')
+
+    # Last activity per session: newest mtime of its files, or its newest
+    # history.jsonl line when no files are left.
+    hist = history_info()
+    now = time.time()
     last = {}
-    for u in cand - live:
+    for u in cand - keep.ids:
         ts = [os.path.getmtime(p) for p in files_of(u) if os.path.lexists(p)]
         last[u] = max(ts + [hist.get(u, {}).get('ts', 0)])
     if older_than:
-        for u in cand - live:
+        for u in cand - keep.ids:
             if now - last[u] < older_than * 86400:
-                protect(u, f'newer than {older_than:g} days (still restorable)')
+                keep.add(u, f'newer than {older_than:g} days (still restorable)')
 
-    purge = cand - live
-    rm = []
-    for u in sorted(purge):
-        rm += files_of(u)
-    for jid, s, *_ in job_rows():
-        if s in purge:
-            rm.append(f'{CLAUDE}/jobs/{jid}')
-    for sp in glob.glob(CLAUDE + '/sessions/*.json'):
-        try:
-            d = json.load(open(sp))
-        except Exception:
-            continue
-        if d.get('sessionId') in purge and not pid_alive(d.get('pid', 0)):
-            rm.append(sp)
+    purge = cand - keep.ids
     filt = [{'path': CLAUDE + '/history.jsonl', 'key': 'sessionId', 'ids': sorted(purge)}]
     info = {u: {'last': last.get(u, 0), **hist.get(u, {'first': '', 'project': ''})} for u in purge}
-    return purge, live, why, rm, filt, info
+    return {'purge': purge, 'keep': keep, 'rm': removal_paths(purge), 'filt': filt, 'info': info}
+
+
+def report_hidden(c):
+    print(f"Claude: purge {len(c['purge'])} sessions, keep {len(c['keep'].ids)} live")
+    for u in sorted(c['keep'].ids):
+        print(f"  keep {u}  ({c['keep'].why[u]})")
+    now = time.time()
+    for u in sorted(c['purge'], key=lambda u: -c['info'][u]['last']):
+        i = c['info'][u]
+        age = f"{(now - i['last']) / 86400:.0f}d ago" if i['last'] else 'unknown'
+        first = ' '.join(i['first'].split())[:70]
+        print(f"  purge {u[:8]}  {age:>8}  {i['project'] or '-'}  \"{first}\"")
+    if c['purge']:
+        print('  Purged sessions can no longer be brought back with /claude-restore-session.')
+
+
+# ---------- Claude: archived Desktop sessions (--archived) ----------
+def desktop_records():
+    """Claude Desktop's Code sessions: one local_<id>.json per sidebar entry,
+    archived or not. Deleting one in the app leaves only a deleted_<id> tombstone."""
+    recs = []
+    for p in glob.glob(DESKTOP + '/claude-code-sessions/**/local_*.json', recursive=True):
+        try:
+            with open(p) as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if isinstance(d, dict) and d.get('sessionId'):
+            recs.append(d)
+    return recs
+
+
+def record_cli_ids(rec):
+    """The transcripts a Desktop session wrote: its CLI session ids, old and new."""
+    ids = {rec.get('cliSessionId'), rec.get('lastAssistantCliSessionId'),
+           rec['sessionId'].removeprefix('local_'), *(rec.get('priorCliSessionIds') or [])}
+    return {u for u in ids if isinstance(u, str) and UUID.fullmatch(u)}
+
+
+def under(path, folders):
+    if not path:
+        return False
+    p = os.path.realpath(os.path.expanduser(path))
+    return any(p == f or p.startswith(f + '/') for f in folders)
+
+
+def released_markers(purge):
+    """The app writes <id>.desktop-released.json beside a transcript when it
+    deletes the session, so list those paths before they exist."""
+    return [p[:-len('.jsonl')] + '.desktop-released.json'
+            for u in sorted(purge) for p in glob.glob(f'{CLAUDE}/projects/*/{u}.jsonl')]
+
+
+def plan_archived(keep_folders, live_args, also_purge, min_age):
+    folders = [os.path.realpath(os.path.expanduser(f)) for f in keep_folders]
+    recs = desktop_records()
+    archived = [r for r in recs if r.get('isArchived')]
+    targets = [r for r in archived if not under(r.get('cwd'), folders)]
+    target_ids = {r['sessionId'] for r in targets}
+    cand = set().union(*map(record_cli_ids, targets))
+
+    keep = Keep()
+    keep_always(keep, cand, live_args, also_purge, min_age)
+    for r in recs:
+        if r['sessionId'] not in target_ids:
+            for u in record_cli_ids(r) & cand:
+                keep.add(u, f"also used by \"{r.get('title') or r['sessionId']}\"")
+
+    purge = cand - keep.ids
+    files = {}
+    for r in targets:
+        ids = record_cli_ids(r) & purge
+        files[r['sessionId']] = removal_paths(ids) + released_markers(ids)
+    return {'purge': purge, 'keep': keep, 'cand': cand, 'targets': targets, 'files': files,
+            'kept_folders': [r for r in archived if r['sessionId'] not in target_ids],
+            'rm': [p for ps in files.values() for p in ps]}
+
+
+def still_in_app(man):
+    """Files of Desktop sessions the app has not deleted yet: it skips sessions
+    that are running, pinned, or open, and apply must not empty them."""
+    files = man.get('desktop_files') or {}
+    present = {r['sessionId'] for r in desktop_records()} if files else set()
+    kept = sorted(d for d in files if d in present)
+    if kept:
+        print(f'kept the files of {len(kept)} sessions still in the app: ' + ', '.join(kept))
+    return {p for d in kept for p in files[d]}
+
+
+def report_archived(c):
+    print(f"Claude archived: delete {len(c['targets'])} Desktop sessions, "
+          f"keep {len(c['kept_folders'])} in kept folders")
+    for r in c['kept_folders']:
+        print(f"  keep    {r['sessionId']}  {short(r.get('cwd'))}  \"{r.get('title', '')}\"")
+    now = time.time()
+    for r in sorted(c['targets'], key=lambda r: -(r.get('lastActivityAt') or 0)):
+        last = (r.get('lastActivityAt') or 0) / 1000
+        age = f'{(now - last) / 86400:.0f}d ago' if last else 'unknown'
+        ids = record_cli_ids(r) & c['purge']
+        mb = sum(size(p) for u in ids for p in files_of(u)) / 1e6
+        title = ' '.join((r.get('title') or '').split())[:60]
+        print(f"  delete  {r['sessionId']}  {age:>8}  {short(r.get('cwd'))}  \"{title}\"  {mb:.1f} MB")
+    for u in sorted(c['cand'] & c['keep'].ids):
+        print(f"  keep transcript {u}  ({c['keep'].why[u]})")
+    if c['targets']:
+        print('  Delete these sessions in the app first (manifest: desktop_sessions), then apply.')
+        print('  Deleted sessions cannot be unarchived or brought back with /claude-restore-session.')
 
 
 # ---------- Codex ----------
@@ -271,52 +410,54 @@ def safe_file(p, platform):
 
 
 def cmd_plan(a):
-    if a.platform == 'claude':
-        purge_c, live_c, why, rm_c, filt_c, info = plan_claude(a.live, a.also_purge, a.older_than, a.min_age)
-        purge_x, rm_x, filt_x, sql = set(), [], [], []
+    claude, desktop_files, purge_x, filt, sql = None, {}, set(), [], []
+    if a.platform == 'codex':
+        purge_x, rm, filt, sql = plan_codex()
+    elif a.archived:
+        claude = plan_archived(a.keep_folder, a.live, a.also_purge, a.min_age)
+        rm = claude['rm']
+        desktop_files = {d: sorted({safe(p, a.platform) for p in ps})
+                         for d, ps in sorted(claude['files'].items())}
     else:
-        purge_c, live_c, why, rm_c, filt_c, info = set(), set(), {}, [], [], {}
-        purge_x, rm_x, filt_x, sql = plan_codex()
+        claude = plan_claude(a.live, a.also_purge, a.older_than, a.min_age)
+        rm, filt = claude['rm'], claude['filt']
     rm_p = [] if a.no_playwright else plan_playwright(a.playwright_profile, a.min_age)
-    rm = sorted({safe(p, a.platform) for p in rm_c + rm_x + rm_p})
-    filt = [f for f in filt_c + filt_x if f['ids'] and os.path.exists(f['path'])]
+    rm = sorted({safe(p, a.platform) for p in rm + rm_p})
+    filt = [f for f in filt if f['ids'] and os.path.exists(f['path'])]
     man = {'version': 2, 'platform': a.platform, 'created': time.time(), 'rm': rm,
-           'filter': filt, 'sql': sql, 'codex_ids': sorted(purge_x)}
+           'filter': filt, 'sql': sql, 'codex_ids': sorted(purge_x),
+           'desktop_sessions': list(desktop_files), 'desktop_files': desktop_files}
     job_tmp = os.environ.get('CLAUDE_JOB_DIR')
     path = a.manifest or os.path.join(job_tmp + '/tmp' if job_tmp else tempfile.gettempdir(), 'purge-manifest.json')
-    json.dump(man, open(path, 'w'))
+    with open(path, 'w') as f:
+        json.dump(man, f)
     print(f'Platform: {a.platform}')
-    if a.platform == 'claude':
-        print(f'Claude: purge {len(purge_c)} sessions, keep {len(live_c)} live')
-        for u in sorted(live_c):
-            print(f'  keep {u}  ({why[u]})')
-        now = time.time()
-        for u in sorted(purge_c, key=lambda u: -info[u]['last']):
-            i = info[u]
-            age = f"{(now - i['last']) / 86400:.0f}d ago" if i['last'] else 'unknown'
-            first = ' '.join(i['first'].split())[:70]
-            print(f"  purge {u[:8]}  {age:>8}  {i['project'] or '-'}  \"{first}\"")
-        if purge_c:
-            print('  Purged sessions can no longer be brought back with /claude-restore-session.')
-    else:
+    if a.platform == 'codex':
         print(f'Codex: purge {len(purge_x)} archived threads')
+    elif a.archived:
+        report_archived(claude)
+    else:
+        report_hidden(claude)
+    present = [p for p in rm if os.path.lexists(p)]
     print(f'Playwright: {len(rm_p)} items')
-    print(f'Files/dirs to delete: {len(rm)}  ({sum(size(p) for p in rm if os.path.lexists(p)) / 1e6:.1f} MB)')
+    print(f'Files/dirs to delete: {len(present)}  ({sum(size(p) for p in present) / 1e6:.1f} MB)')
     print(f'DB cleanups: {len(sql)} table/column pairs; JSONL filters: {len(man["filter"])}')
     print('manifest:', path)
 
 
 def cmd_apply(a):
-    man = json.load(open(a.manifest))
+    with open(a.manifest) as f:
+        man = json.load(f)
     if man.get('version') != 2 or man.get('platform') not in ('claude', 'codex'):
         raise SystemExit('unsupported manifest - run a new platform-specific plan')
     platform = man['platform']
     if time.time() - man['created'] > 3600:
         raise SystemExit('manifest older than 1h - run plan again')
+    held = still_in_app(man)
     n = 0
     for p in man['rm']:
         r = safe(p, platform)
-        if not os.path.lexists(r):
+        if r in held or not os.path.lexists(r):
             continue
         shutil.rmtree(r) if os.path.isdir(r) and not os.path.islink(r) else os.remove(r)
         n += 1
@@ -359,7 +500,7 @@ def cmd_apply(a):
             print(f'{os.path.basename(dbp)}: FAILED ({e}) - is the Codex app running?', file=sys.stderr)
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     sub.add_parser('jobs').set_defaults(f=cmd_jobs)
@@ -368,6 +509,8 @@ def main():
     p.add_argument('--live', action='append', default=[], help='Claude: extra session id or prefix to keep (dashboard rows are kept automatically)')
     p.add_argument('--also-purge', action='append', default=[], help='Claude: dashboard session id or prefix to purge on purpose')
     p.add_argument('--older-than', type=float, default=0, help='Claude: only purge hidden sessions idle for more than N days')
+    p.add_argument('--archived', action='store_true', help='Claude Desktop: purge archived sessions instead of hidden ones')
+    p.add_argument('--keep-folder', action='append', default=[], help='with --archived: keep archived sessions in this folder or below it')
     p.add_argument('--manifest')
     p.add_argument('--min-age', type=int, default=10, help='protect transcripts touched in the last N minutes')
     p.add_argument('--no-playwright', action='store_true')
@@ -376,10 +519,16 @@ def main():
     q = sub.add_parser('apply')
     q.add_argument('--manifest', required=True)
     q.set_defaults(f=cmd_apply)
-    a = ap.parse_args()
-    if a.cmd == 'plan' and a.platform == 'codex' and (a.live or a.also_purge or a.older_than):
-        raise SystemExit('--live, --also-purge and --older-than are only valid for Claude plans')
+    a = ap.parse_args(argv)
+    if a.cmd == 'plan':
+        if a.platform == 'codex' and (a.live or a.also_purge or a.older_than or a.archived or a.keep_folder):
+            raise SystemExit('--live, --also-purge, --older-than, --archived and --keep-folder are only valid for Claude plans')
+        if a.keep_folder and not a.archived:
+            raise SystemExit('--keep-folder only works with --archived')
+        if a.archived and a.older_than:
+            raise SystemExit('--older-than is for hidden sessions, not --archived')
     a.f(a)
 
 
-main()
+if __name__ == '__main__':
+    main()
