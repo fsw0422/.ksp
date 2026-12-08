@@ -168,6 +168,7 @@
   // What the lit calls carry: a dot at the middle of each such call's arrow. The pointer resting on the dot, or on
   // the arrow, shows a box with what went through: what was seen, such as a request and its answer, or else the
   // shape of its data, read from the code. A click or a tap keeps the box open, so its text can be selected.
+  // With all flows and no chosen screen, nothing is lit, so no call gets a dot.
   var pinned = null;
   function showCarried() {
     var marks = document.getElementById('marks');
@@ -176,7 +177,7 @@
     marks.textContent = '';
     hits.textContent = '';
     closeBox();
-    if (calls.hidden) return;
+    if (calls.hidden || (flow.value === '' && !chosen)) return;
     carriedOnWires().forEach(function (label) {
       var wire = wires[label.wire];
       var middle = wire.getPointAtLength(wire.getTotalLength() / 2);
@@ -203,7 +204,7 @@
       hits.appendChild(hit);
     });
   }
-  // The chosen screen's calls, or else those of every screen that is lit: the picked flow's, or every flow's.
+  // The chosen screen's calls, or else those of every screen the picked flow walks.
   // A call that several screens share shows each value once, with the screens it came from.
   function carriedOnWires() {
     var screens = chosen ? [chosen] : Array.prototype.filter.call(

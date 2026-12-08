@@ -234,6 +234,14 @@ class WhatAnArrowCarries(CallsTest):
         self.assertIn("if (chosen !== screen) choose(screen);", page)  # a link to the chosen screen keeps it chosen
         self.assertIn('.hits path { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke;', page)
 
+    def test_with_all_flows_and_no_chosen_screen_no_arrow_gets_a_dot(self):
+        self.two_flows()
+        calls(self.map, 'test-sign-in', self.APP, {'Home': ['Home screen > loadUser > GET /me']})
+
+        draw(self.pictures, self.map)
+
+        self.assertIn("if (calls.hidden || (flow.value === '' && !chosen)) return;", self.page())
+
 
 class AMapWithoutCalls(CallsTest):
     def test_its_page_stays_what_it_was_but_for_one_empty_place_in_the_large_view(self):
