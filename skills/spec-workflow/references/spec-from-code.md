@@ -197,7 +197,7 @@ The table might look like this (made up):
 8. **Compare with the product's own tests,** as [Compare with the product's own tests](#compare-with-the-products-own-tests) describes. Each thing that they check in this story ends as covered by a step, or as a row of the table.
 9. **Write the calls** of the story's flows, and draw the map again, as [Draw the calls](#draw-the-calls) describes. After the first story, and after the last, also [draw the architecture](#draw-the-architecture).
 10. **Show what you found, and let the user decide,** as [Decide each finding](#decide-each-finding) describes.
-11. **Finish and ask.** Apply the decisions, run the flow tests again, and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
+11. **Finish and ask.** Apply the decisions, run the flow tests again, [draw their clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw the map again. Show the table once more with its decisions, quote each description that changed, and ask the user to accept the story at that commit.
 12. **Record what's left** for this story, as [Keep what is left](#keep-what-is-left) describes. Then take the next story.
 
 A map of the scope might look like this (made up):

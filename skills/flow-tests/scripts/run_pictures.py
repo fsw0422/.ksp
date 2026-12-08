@@ -19,6 +19,12 @@ def read_run(pictures):
     return {name: flow for name, flow in flows.items() if flow}
 
 
+def undrawn_clips(pictures):
+    """The flows that recorded frames, and whose clips and sheets flow_sheets.py hasn't drawn yet: no flow.png."""
+    return [folder.name for folder in sorted(pictures.iterdir())
+            if (folder / 'recording' / 'frames.jsonl').is_file() and not (folder / 'flow.png').is_file()]
+
+
 def read_flow(folder):
     told = told_by(folder)
     steps = steps_told(folder, told) or steps_by_file_name(folder)

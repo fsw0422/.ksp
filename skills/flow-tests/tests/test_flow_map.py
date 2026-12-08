@@ -191,6 +191,31 @@ class ReadingARun(FlowMapTest):
         self.assertEqual(self.page(), before)
 
 
+    def test_a_run_whose_clips_are_not_drawn_leaves_the_map_as_it_is(self):
+        walk(self.pictures, 'test-sign-in', ['welcome'])
+        draw(self.pictures, self.map)
+        before = self.page()
+        run = self.pictures.parent / 'recorded'
+        walk(run, 'test-sign-up', ['welcome'])
+        (run / 'test-sign-up' / 'flow.png').unlink()
+        (run / 'test-sign-up' / 'recording').mkdir()
+        (run / 'test-sign-up' / 'recording' / 'frames.jsonl').write_text('{"at": 1, "frame": "f.png"}\n')
+
+        out = draw(run, self.map, '--all', fails=True)
+
+        self.assertIn("Not drawn: 1 flow recorded frames, and their clips aren't drawn yet (test-sign-up)", out)
+        self.assertIn('flow_sheets.py', out)
+        self.assertEqual(self.page(), before)
+
+    def test_a_recorded_run_with_its_sheets_drawn_goes_in(self):
+        walk(self.pictures, 'test-sign-up', ['welcome'], clips=['welcome'])
+        (self.pictures / 'test-sign-up' / 'recording').mkdir()
+        (self.pictures / 'test-sign-up' / 'recording' / 'frames.jsonl').write_text('{"at": 1, "frame": "f.png"}\n')
+
+        draw(self.pictures, self.map)
+
+        self.assertIn('test-sign-up', self.flows())
+
 class PictureShape(FlowMapTest):
     def test_a_browser_window_fills_the_width_of_its_place(self):
         walk(self.pictures, 'test-sign-in', ['welcome', 'home'], size=(1280, 720))

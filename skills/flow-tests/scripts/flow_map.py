@@ -40,7 +40,7 @@ import map_kin  # noqa: E402
 from map_page import counted, draw, layout_for  # noqa: E402
 from page_family import page_clashes  # noqa: E402
 from page_tabs import Tabs  # noqa: E402
-from run_pictures import read_run  # noqa: E402
+from run_pictures import read_run, undrawn_clips  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
 from stale import read_changed, stale, without_calls  # noqa: E402
@@ -55,6 +55,11 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
     """Take a run's flows into the map, and draw it."""
     if not pictures.is_dir():
         sys.exit(f'{pictures} is not a folder.')
+    undrawn = undrawn_clips(pictures)
+    if undrawn:
+        sys.exit(f'Not drawn: {counted(len(undrawn), "flow")} recorded frames, and their clips aren\'t drawn yet '
+                 f'({", ".join(undrawn[:3])}{", …" if len(undrawn) > 3 else ""}). Draw them first, then the map:\n'
+                 f'  uv run --no-project --with pillow python -I {Path(__file__).parent / "flow_sheets.py"} {pictures}')
     run = read_run(pictures)
     if not run:
         sys.exit(f'{pictures} holds no flow, so the map is unchanged. A flow is a folder of step pictures '

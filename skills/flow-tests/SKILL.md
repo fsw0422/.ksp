@@ -227,7 +227,7 @@ A step can keep the requests that it sent to the product while it ran, each with
 
 ## Draw the clips and sheets
 
-After a run with pictures, draw them with this skill's script, before the map:
+After a run with pictures, draw them with this skill's script, before the map. The map refuses a run whose flows recorded frames but have no sheet yet, with `Not drawn:` and this command, so a map never shows stills where the run recorded what moved:
 
 ```sh
 uv run --no-project --with pillow python -I <this skill's folder>/scripts/flow_sheets.py <pictures folder>

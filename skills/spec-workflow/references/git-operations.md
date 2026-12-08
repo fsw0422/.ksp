@@ -73,7 +73,7 @@ git diff <base> <head>
 
 Check `git status` so intended uncommitted or untracked files aren't left out. Then run the [test merges](#test-merge-with-open-branches) on the committed head.
 
-Then walk every flow test on the committed heads, into the change's own map, with `--all` and `--code` for each checkout that the tests run on, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. This is the walk that [lands](#land-the-flow-map) in the parent's map after the squash.
+Then walk every flow test on the committed heads, [draw its clips](../../flow-tests/SKILL.md#draw-the-clips-and-sheets), and draw it into the change's own map, with `--all` and `--code` for each checkout that the tests run on, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. This is the walk that [lands](#land-the-flow-map) in the parent's map after the squash.
 
 **Why every flow:** the map knows only which flows were walked. A change can alter a flow that it never walked, such as through a shared button or a text, and the flow's calls may not name that file.
 
