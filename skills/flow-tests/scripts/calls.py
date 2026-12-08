@@ -20,6 +20,7 @@ class Part:
     def __init__(self, lane, name):
         self.lane, self.name = lane, name
         self.file = None    # where it is in the code, when a flow says so
+        self.place = None   # its file and line in a walked checkout, with links to open it, as code_links.py finds it
         self.uses = []      # the steps that pass through it, each as (flow number, screen number)
         self.column = 0     # its place, which calls_layout.py gives it
         self.row = 0

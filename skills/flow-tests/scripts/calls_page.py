@@ -118,8 +118,12 @@ def lane_edge(first, height):
 
 
 def box(part):
-    """A part's box, with its name inside, and its file as the title."""
-    file = f' title="{html.escape(part.file)}"' if part.file else ''
+    """A part's box, with its name inside. Its place in the code opens in a box beside it, with links to open the
+    file in an editor. A part whose file no walked checkout holds has the file as its title."""
+    if part.place:
+        file = f' data-code="{as_data(part.place)}" tabindex="0"'
+    else:
+        file = f' title="{html.escape(part.file)}"' if part.file else ''
     name = '<wbr>'.join(html.escape(piece) for piece in BREAKS.split(part.name))
     return (f'<div class="part" data-uses="{pairs(part.uses)}"{file} '
             f'style="left:{left(part)}px;top:{top(part)}px"><span>{name}</span></div>')

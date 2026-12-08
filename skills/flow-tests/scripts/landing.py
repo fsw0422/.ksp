@@ -10,6 +10,7 @@ from map_folder import load, pictures_of, save
 from page_family import land_pages, page_clashes
 from snapshots import before_first
 from walked_code import code_of
+import code_links
 
 
 def land(folder, checkouts):
@@ -37,6 +38,10 @@ def land(folder, checkouts):
             calls_file(parent, name).unlink(missing_ok=True)
             up.get('calls_brought', {}).pop(name, None)
     land_pages(folder, parent, saved, up)
+    # The landed flows' code is now the parent's, as merged: their links open its checkouts.
+    code_links.remember(up, saved['own'], code_links.checkouts_of(checkouts))
+    for name in saved['gone']:
+        up.get('checkouts', {}).pop(name, None)
     take_up(parent, up, saved, before)
     save(parent, up)
     return parent, up, changed

@@ -189,7 +189,7 @@
       hit.setAttribute('d', wire.getAttribute('d'));
       [dot, hit].forEach(function (spot) {
         spot.addEventListener('mouseenter', function () { if (!pinned) openBox(label, dot); });
-        spot.addEventListener('mouseleave', function () { if (!pinned) closeBox(); });
+        spot.addEventListener('mouseleave', closeSoon);
         spot.addEventListener('click', function (event) {
           event.stopPropagation();
           if (pinned === dot) return closeBox();
@@ -243,11 +243,52 @@
       if (!chosen) box.appendChild(cameFrom(value.screens));
     });
     if (label.more) box.appendChild(piece('span', 'more', 'and ' + label.more + ' more'));
+    showBeside(box, dot);
+  }
+  // The box over what it belongs to, or under it where there's no room above.
+  function showBeside(box, anchor) {
+    clearTimeout(closing);
     box.hidden = false;
-    var at = dot.getBoundingClientRect();
+    var at = anchor.getBoundingClientRect();
     var room = box.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(at.left + at.width / 2 - room.width / 2, innerWidth - room.width - 8)) + 'px';
     box.style.top = (at.top - room.height - 8 >= 8 ? at.top - room.height - 8 : at.bottom + 8) + 'px';
+  }
+  // A part's place in the code: its file and line in the checkout that its flow was walked on, and links that open
+  // it in an editor. The pointer resting on the part opens it, and a click keeps it open, as on a call's dot.
+  function openCode(part) {
+    var place = JSON.parse(part.dataset.code);
+    var box = document.getElementById('carried');
+    box.textContent = '';
+    box.appendChild(piece('span', 'call', part.textContent));
+    box.appendChild(piece('code', '', place.file));
+    box.appendChild(piece('span', 'where', 'as walked, on ' + place.commit +
+      (place.moved ? '. Its checkout is now on ' + place.moved + ', so the line may have moved' : '')));
+    var links = piece('span', 'links', '');
+    place.links.forEach(function (link, index) {
+      if (index) links.appendChild(document.createTextNode(' · '));
+      var open = piece('a', '', link[0]);
+      open.href = link[1];
+      open.target = '_blank';
+      open.rel = 'noopener';
+      links.appendChild(open);
+    });
+    box.appendChild(links);
+    showBeside(box, part);
+  }
+  if (calls) {
+    calls.querySelectorAll('.part[data-code]').forEach(function (part) {
+      part.addEventListener('mouseenter', function () { if (!pinned) openCode(part); });
+      part.addEventListener('mouseleave', closeSoon);
+      part.addEventListener('focus', function () { if (!pinned) openCode(part); });
+      part.addEventListener('blur', function () { if (!pinned) closeBox(); });
+      part.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (pinned === part) return closeBox();
+        openCode(part);
+        pinned = part;
+      });
+    });
   }
   // A click on a screen's name in the box goes to that screen, as a click on its name on the map does: the map
   // scrolls to it, and it is chosen, so only its calls stay lit.
@@ -266,7 +307,14 @@
     });
     return where;
   }
+  // The pointer leaving a dot or a part closes its box a moment later, so it can move onto the box, such as to
+  // click a link. On the box, the box stays.
+  var closing = null;
+  function closeSoon() {
+    if (!pinned) closing = setTimeout(closeBox, 250);
+  }
   function closeBox() {
+    clearTimeout(closing);
     pinned = null;
     var box = document.getElementById('carried');
     if (box) box.hidden = true;
@@ -276,6 +324,8 @@
       if (pinned && !event.target.closest('#carried')) closeBox();
     });
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeBox(); });
+    document.getElementById('carried').addEventListener('mouseenter', function () { clearTimeout(closing); });
+    document.getElementById('carried').addEventListener('mouseleave', closeSoon);
     // The box stands beside its dot, so it closes once the calls scroll away under it.
     document.getElementById('wiring').addEventListener('scroll', closeBox);
     showCarried();

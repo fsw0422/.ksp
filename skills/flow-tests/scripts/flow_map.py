@@ -45,6 +45,7 @@ from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
 from stale import read_changed, stale, without_calls  # noqa: E402
 from walked_code import walked_on  # noqa: E402
+import code_links  # noqa: E402
 
 NO_RUN = {'new': [], 'again': [], 'gone': []}  # what changed when the page is drawn again without a run
 ON_ITS_OWN = argparse.Namespace(parent=None, code=[], changed=None)  # a map that no change's options touch
@@ -66,6 +67,7 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
     saved['title'] = title or saved.get('title') or (parent and load(parent).get('title')) or 'Flow Map'
     changed = take_in(folder, saved, run, every)
     family.remember(folder, saved, run, every, code)
+    code_links.remember(saved, run, code_links.checkouts_of(change.code) if code else [])
     save(folder, saved)
     draw_map(folder, saved, changed, code_notes)
 
@@ -148,7 +150,7 @@ def draw_map(folder, saved, changed, code_notes=()):
     names, flows = [name for name, _ in by_title], [flow for _, flow in by_title]
     starts = join(flows)
     screens = list(each(starts))
-    calls, calls_notes = calls_for(folder, names, flows, starts)
+    calls, calls_notes = calls_for(folder, saved, names, flows, starts)
     tabs = Tabs(folder)
     map_digests.write(folder, saved)
     page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), calls,
@@ -189,7 +191,7 @@ def change_notes(folder, saved, clashing, touched):
     return lines
 
 
-def calls_for(folder, names, flows, starts):
+def calls_for(folder, saved, names, flows, starts):
     """The calls' share of the page, and their lines for the report.
 
     The calls never stop the map. What is wrong in a calls file is left out. And if the calls can't be drawn for a
@@ -197,9 +199,20 @@ def calls_for(folder, names, flows, starts):
     """
     try:
         graph = read_calls(folder, names, flows, starts)
+        place_parts(folder, saved, names, graph)
         return OnPage(graph), graph.notes
     except Exception as error:  # noqa: BLE001 - the map stays, without its calls
         return OnPage(Graph()), [f"The calls can't be drawn: {error}."]
+
+
+def place_parts(folder, saved, names, graph):
+    """Give each part with a file its place in the code: in the checkout of the first flow through it that has one."""
+    places = code_links.Places()
+    for part in graph.parts.values():
+        flows = dict.fromkeys(names[flow] for flow, _ in part.uses)
+        part.place = next((place for name in flows if part.file and
+                           (place := places.of(part.file, part.name, code_links.walked_on(folder, saved, name)))),
+                          None)
 
 
 def report(folder, flows, screens, shown, changed):

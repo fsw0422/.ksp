@@ -327,6 +327,9 @@ body {
 .carried .kind { margin-left: 6px; color: var(--soft); }
 .carried code { display: block; margin-top: 6px; font: inherit; white-space: pre-wrap; }
 .carried .where, .carried .more { display: block; color: var(--soft); }
+.carried .links { display: block; margin-top: 6px; }
+.carried .links a { color: var(--pick); }
+.part[data-code] { cursor: pointer; }
 .carried .to-screen {
   padding: 0;
   border: 0;
