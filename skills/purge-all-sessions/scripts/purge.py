@@ -18,6 +18,7 @@ CODEX = HOME + '/.codex'
 PW = HOME + '/.playwright-chromium-browser'
 DESKTOP = HOME + '/Library/Application Support/Claude'
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+UUID_BYTES = re.compile(UUID.pattern.encode())
 THREAD_COLS = ('thread_id', 'parent_thread_id', 'child_thread_id', 'session_id')
 
 
@@ -148,22 +149,44 @@ def removal_paths(purge):
 
 
 # ---------- Claude: hidden sessions (default) ----------
-def desktop_ids(candidates):
-    """Session ids that Claude Desktop's UI storage still mentions (sidebar)."""
-    hits = set()
-    pat = re.compile(rb'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+def desktop_ids(candidates, tries=5):
+    """Session ids that Claude Desktop's UI storage still mentions (sidebar).
+
+    The app rewrites its LevelDB files while it runs, so one read can miss a file
+    it swapped out. Read again until two whole reads in a row agree, and keep every
+    id any read saw: a missed mention would purge a live session.
+    """
+    seen, last = set(), None
+    for attempt in range(tries):
+        hits, whole = scan_desktop(candidates)
+        seen |= hits
+        if whole and hits == last:
+            return seen
+        last = hits if whole else None
+        if attempt < tries - 1:
+            time.sleep(0.2)
+    print(f'  Claude Desktop storage changed during {tries} reads; kept every id any read saw',
+          file=sys.stderr)
+    return seen
+
+
+def scan_desktop(candidates):
+    """One read of the app's storage: the candidate ids it mentions, and whether
+    every file listed could be read (False when the app removed one meanwhile)."""
+    hits, whole = set(), True
     for sub in ('Local Storage', 'IndexedDB', 'Session Storage', 'claude-code-sessions'):
         for d, _, fs in os.walk(os.path.join(DESKTOP, sub)):
             for f in fs:
                 try:
-                    data = open(os.path.join(d, f), 'rb').read()
-                except Exception:
+                    with open(os.path.join(d, f), 'rb') as fh:
+                        data = fh.read()
+                except FileNotFoundError:
+                    whole = False
                     continue
-                for m in pat.findall(data):
-                    u = m.decode()
-                    if u in candidates:
-                        hits.add(u)
-    return hits
+                except OSError:
+                    continue
+                hits.update(u for u in (m.decode() for m in UUID_BYTES.findall(data)) if u in candidates)
+    return hits, whole
 
 
 def claude_candidates():

@@ -227,6 +227,9 @@ scripts. The tests run on a throwaway home folder.
   A wipe reaches further, so `wipe.py` checks every path against its own
   `ROOTS` list first.
 - `ListAgents` is not the dashboard. `~/.claude/jobs/` is.
+- Claude Desktop rewrites its storage files while it runs, so one read can
+  miss a session it still names. `purge.py` reads until two reads in a row
+  agree, and keeps any id a read saw.
 - Never edit or delete Claude Desktop's session records yourself. Delete
   sessions through the app, then clean their files with `apply`.
 - A Desktop session id (`local_<id>`) and its transcript ids often differ. Go

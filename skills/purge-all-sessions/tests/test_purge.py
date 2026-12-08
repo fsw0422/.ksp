@@ -163,6 +163,30 @@ class PurgeTest(unittest.TestCase):
         self.assertIn('-  (no transcript, leftovers only)', out)
         self.assertEqual(purge.transcript_info(HIDDEN_CLI)['first'], 'fix the login')
 
+    def test_storage_scan_reads_until_two_whole_reads_agree(self):
+        reads = [({'a'}, False), ({'a', 'b'}, True), ({'a', 'b'}, True), ({'c'}, True)]
+        with mock.patch.object(purge, 'scan_desktop', side_effect=reads) as scan, \
+                mock.patch.object(purge.time, 'sleep'):
+            self.assertEqual(purge.desktop_ids({'a', 'b', 'c'}), {'a', 'b'})
+        self.assertEqual(scan.call_count, 3)
+
+    def test_storage_scan_that_never_settles_keeps_every_id_it_saw(self):
+        reads = [({'a'}, True), ({'b'}, True), ({'a'}, True)]
+        with mock.patch.object(purge, 'scan_desktop', side_effect=reads), \
+                mock.patch.object(purge.time, 'sleep'), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(purge.desktop_ids({'a', 'b'}, tries=3), {'a', 'b'})
+        self.assertIn('changed during 3 reads', err.getvalue())
+
+    def test_a_storage_file_that_vanishes_mid_read_makes_the_read_partial(self):
+        storage = self.path('Library/Application Support/Claude/Local Storage/leveldb')
+        os.makedirs(storage)
+        with open(storage + '/000001.log', 'wb') as f:
+            f.write(HIDDEN_CLI.encode())
+        gone = [(storage, [], ['000001.log', '000002.ldb'])]  # 000002.ldb was listed, then removed
+        with mock.patch.object(purge.os, 'walk', side_effect=lambda top: gone if 'Local Storage' in top else []):
+            self.assertEqual(purge.scan_desktop({HIDDEN_CLI}), ({HIDDEN_CLI}, False))
+        self.assertEqual(purge.scan_desktop({HIDDEN_CLI}), ({HIDDEN_CLI}, True))
+
     def test_keep_folder_needs_archived(self):
         with self.assertRaises(SystemExit):
             purge.main(['plan', '--platform', 'claude', '--keep-folder', self.jobhunt])
