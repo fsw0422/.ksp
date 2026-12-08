@@ -142,6 +142,27 @@ class PurgeTest(unittest.TestCase):
         self.assertEqual(self.planned(man, ARCHIVED_CLI), [])
         self.assertIn(self.path(f'.claude/projects/-app/{HIDDEN_CLI}.jsonl'), man['rm'])
 
+    def test_hidden_plan_names_sessions_from_their_transcript_without_history(self):
+        lines = [{'type': 'queue-operation', 'content': 'Say OK'},
+                 {'type': 'user', 'isMeta': True, 'cwd': self.app, 'message': {'content': 'a caveat'}},
+                 {'type': 'user', 'message': {'content': '<command-name>/clear</command-name>'}},
+                 {'type': 'user', 'message': {'content': [{'type': 'text', 'text': 'fix  the\nlogin'}]}},
+                 {'type': 'custom-title', 'customTitle': 'Login fix'}]
+        hidden = self.path(f'.claude/projects/-app/{HIDDEN_CLI}.jsonl')
+        with open(hidden, 'w') as f:
+            f.write(''.join(json.dumps(line) + '\n' for line in lines))
+        os.utime(hidden, (DAY_AGO, DAY_AGO))
+        leftover = 'eeeeeeee-0000-4000-8000-0000000000c1'
+        os.makedirs(self.path(f'.claude/session-env/{leftover}'))
+
+        out = self.run_purge('plan', '--platform', 'claude', '--manifest', self.manifest)
+
+        self.assertIn(f'purge {HIDDEN_CLI[:8]}', out)
+        self.assertIn('~/app  "Login fix"', out)
+        self.assertIn(f'purge {leftover[:8]}', out)
+        self.assertIn('-  (no transcript, leftovers only)', out)
+        self.assertEqual(purge.transcript_info(HIDDEN_CLI)['first'], 'fix the login')
+
     def test_keep_folder_needs_archived(self):
         with self.assertRaises(SystemExit):
             purge.main(['plan', '--platform', 'claude', '--keep-folder', self.jobhunt])

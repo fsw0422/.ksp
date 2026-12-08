@@ -192,6 +192,38 @@ def history_info():
     return hist
 
 
+def transcript_info(u):
+    """Folder, title, and first prompt from a session's own transcript, which
+    history.jsonl may lack, or which may not exist at all."""
+    info = {'project': '', 'title': '', 'first': '', 'transcript': False}
+    for p in glob.glob(f'{CLAUDE}/projects/*/{u}.jsonl'):
+        info['transcript'] = True
+        for _, d in read_jsonl(p):
+            if not d:
+                continue
+            info['project'] = info['project'] or d.get('cwd', '')
+            if d.get('type') == 'custom-title':
+                info['title'] = d.get('customTitle', '')
+            elif not info['first'] and d.get('type') == 'user' and not d.get('isMeta'):
+                info['first'] = prompt_text(d.get('message', {}).get('content'))
+    return info
+
+
+def prompt_text(content):
+    """A user line's typed text. Command and tool output, which start with a tag, count as none."""
+    if isinstance(content, list):
+        content = ' '.join(c.get('text', '') for c in content if isinstance(c, dict) and c.get('type') == 'text')
+    text = ' '.join(content.split()) if isinstance(content, str) else ''
+    return '' if text.startswith('<') else text
+
+
+def described(u, hist):
+    """What the plan shows of a hidden session: history.jsonl first, then its transcript."""
+    h, t = hist.get(u, {}), transcript_info(u)
+    return {'project': h.get('project') or t['project'], 'title': t['title'],
+            'first': h.get('first') or t['first'], 'transcript': t['transcript']}
+
+
 def plan_claude(live_args, also_purge, older_than, min_age):
     cand = claude_candidates()
     keep = Keep()
@@ -214,7 +246,7 @@ def plan_claude(live_args, also_purge, older_than, min_age):
 
     purge = cand - keep.ids
     filt = [{'path': CLAUDE + '/history.jsonl', 'key': 'sessionId', 'ids': sorted(purge)}]
-    info = {u: {'last': last.get(u, 0), **hist.get(u, {'first': '', 'project': ''})} for u in purge}
+    info = {u: {'last': last.get(u, 0), **described(u, hist)} for u in purge}
     return {'purge': purge, 'keep': keep, 'rm': removal_paths(purge), 'filt': filt, 'info': info}
 
 
@@ -226,8 +258,9 @@ def report_hidden(c):
     for u in sorted(c['purge'], key=lambda u: -c['info'][u]['last']):
         i = c['info'][u]
         age = f"{(now - i['last']) / 86400:.0f}d ago" if i['last'] else 'unknown'
-        first = ' '.join(i['first'].split())[:70]
-        print(f"  purge {u[:8]}  {age:>8}  {i['project'] or '-'}  \"{first}\"")
+        name = ' '.join((i['title'] or i['first']).split())[:70]
+        name = f'"{name}"' if name or i['transcript'] else '(no transcript, leftovers only)'
+        print(f"  purge {u[:8]}  {age:>8}  {short(i['project'])}  {name}")
     if c['purge']:
         print('  Purged sessions can no longer be brought back with /claude-restore-session.')
 

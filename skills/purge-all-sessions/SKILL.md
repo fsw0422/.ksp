@@ -88,7 +88,9 @@ wants recently hidden sessions to stay restorable for a while.
    since it signs them out of every site.
 3. **Confirm the delete list.** Show the counts, MB, the kept dashboard rows,
    and the hidden sessions to purge (the plan prints the id, last activity,
-   folder, and first prompt for each). Name any job folder that will be
+   folder, and title or first prompt for each, from `history.jsonl` or else the
+   transcript; a session with no transcript left shows as leftovers only).
+   Name any job folder that will be
    deleted (only with `--also-purge`). For Claude, say the purged sessions can
    no longer be restored with `/claude-restore-session`. Ask once, and wait for yes.
    In Codex only, if the Codex app is running, tell the user to quit it first,
