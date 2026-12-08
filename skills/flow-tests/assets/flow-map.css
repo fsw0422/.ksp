@@ -299,8 +299,10 @@ dialog::backdrop { background: var(--veil); }
 .page .step-card > button { float: right; margin-left: 8px; }
 .page .read div + div { margin-top: 2px; }
 
-/* A rule's sequence, in a dialog: its page as under a tab, without the tab's own frame. */
-#sequence { max-width: 94vw; }
+/* A rule's sequence, in a dialog as wide as the window: its page as under a tab, without the tab's own frame, and
+   its text and lists as wide as its diagrams. */
+#sequence { box-sizing: border-box; width: calc(100vw - 32px); max-width: none; }
+#sequence .page > * { max-width: none; }
 .sequence-sheet { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .sequence-sheet > button { align-self: flex-end; }
 #sequence .page { flex: none; overflow: visible; padding: 0; border: 0; background: none; }

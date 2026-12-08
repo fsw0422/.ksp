@@ -376,7 +376,7 @@ A page names places in the code as `<repository>/<path>:<line>`, such as `client
 
 A page whose first heading starts with spec IDs, as a step's name does, such as `# AUDIO-001, AUDIO-002: Reopening a Class`, is the **sequence page** of those rules. It shows the calls that cross the network for them, as a sequence diagram with the data on each arrow. The [architecture-map](../architecture-map/SKILL.md#sequence-pages) skill writes it from the code, and checks it.
 
-- **It gets no tab.** Each screen that names one of its IDs shows that ID underlined, and a click on the ID opens the page in a dialog. An ID without a sequence page stays plain text, and opens nothing.
+- **It gets no tab.** Each screen that names one of its IDs shows that ID underlined, and a click on the ID opens the page in a dialog as wide as the window. Its text and its lists, such as the "Not drawn:" lines under a diagram, take that whole width, as the diagrams do. An ID without a sequence page stays plain text, and opens nothing.
 - **One page is one path, never all flows at once.** Rules on the same path share a page, and its title names each of them. "All flows" has no sequence of its own.
 - **Everything else is as for any page:** `map_pages.py` draws it, a change's map shows its parent's, it lands with the change, and a comparison lists it with what changed.
 - **The report counts them,** and names each spec ID of the map that has none. A rule that never leaves its screen needs none. It also names an ID that two pages claim, and a page whose IDs no step names:
