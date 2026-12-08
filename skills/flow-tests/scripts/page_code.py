@@ -1,0 +1,200 @@
+"""Where a page's places in the code open: links to VS Code and IntelliJ IDEA, made each time the map is drawn.
+
+`map_pages.py --code client=<checkout>` keeps, in the map folder's page-code.json, the checkout that the pages were
+read from for each repository, and that repository's main checkout. A map that keeps none for a repository, such as
+a change's map that shows its parent's pages, takes its parent's.
+
+A place opens in the kept checkout while that folder is there, and otherwise in the main checkout, such as once a
+reading worktree is removed. A landing gives the parent's map the parent's checkouts, so a squash's worktree never
+shows in it. The line moves from the commit that the page names to the file as it is now, so it points at the same
+code after lines above it changed. Where the editor-links server listens on this machine, the links go through it,
+since the Claude desktop app opens only http links. Otherwise they use the editors' own links.
+"""
+import html
+import json
+import re
+import subprocess
+import urllib.request
+from pathlib import Path
+from urllib.parse import quote
+
+from family import parent_of
+from map_folder import load
+
+FILE = 'page-code.json'
+EDITOR_LINKS = 'http://127.0.0.1:8770'
+SHOWN = re.compile(r'<code class="place" data-place="(?P<place>[^"]+)" title="[^"]*">(?P<text>[^<]*)</code>')
+HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', re.M)
+LINKED = ('<code class="place" data-place="{place}" title="{title}">{text}</code> <span class="editors">'
+          '(<a href="{vscode}">VS Code</a> · <a href="{idea}">IDEA</a>)</span>')
+
+
+def record(folder, given):
+    """Keep each given checkout, by its repository, with its repository's main checkout."""
+    kept = own(folder)
+    for repository, checkout in given:
+        kept[repository] = {'checkout': str(checkout), 'main': str(main_checkout(checkout))}
+    write(folder, kept)
+
+
+def land_code(folder, parent):
+    """Give the parent's map the checkouts that it lacks: for each, the checkout of its branch's parent branch, as
+    the git-worktrees skill records it, or else the main checkout."""
+    theirs = own(parent)
+    for repository, entry in own(folder).items():
+        theirs.setdefault(repository, {'checkout': str(parent_checkout(entry)), 'main': entry['main']})
+    if theirs != own(parent):
+        write(parent, theirs)
+
+
+class Code:
+    """Makes the links of every page of one draw, and asks Git about each file only once."""
+
+    def __init__(self, folder):
+        self.kept = kept_by(folder)
+        self.checkouts = {repository: where for repository, entry in self.kept.items() if (where := present(entry))}
+        self.server = bool(self.checkouts) and listening()
+        self.changes = {}
+
+    def notes(self):
+        """A line for the report: where the places open."""
+        if not self.kept:
+            return []
+        shown = [f'{repository} in {where}' + ('' if str(where) == entry['checkout'] else
+                                               f', since {entry["checkout"]} is gone')
+                 if (where := self.checkouts.get(repository)) else f'{repository} nowhere: its checkouts are gone'
+                 for repository, entry in sorted(self.kept.items())]
+        return [f'Code links open {"; ".join(shown)}.']
+
+    def linked(self, page):
+        """The page's text, with links after each place whose file a checkout holds."""
+        if not self.checkouts:
+            return page['html']
+        return SHOWN.sub(lambda found: self.place(found, page.get('commits', {})), page['html'])
+
+    def place(self, found, commits):
+        place = html.unescape(found['place'])
+        repository, _, rest = place.partition('/')
+        inside, _, named = rest.rpartition(':')
+        checkout = self.checkouts.get(repository)
+        if not checkout or not (checkout / inside).is_file():
+            return found[0]
+        commit = commits.get(repository)
+        line, note = self.line_now(checkout, commit, inside, int(named))
+        path = checkout / inside
+        title = f'{place}\nOpens {path}:{line}' + (f' ({note})' if note else '')
+        return LINKED.format(place=found['place'], title=html.escape(title), text=found['text'],
+                             vscode=html.escape(self.link('vscode', path, line)),
+                             idea=html.escape(self.link('idea', path, line)))
+
+    def line_now(self, checkout, commit, inside, line):
+        """The line's number in the checkout's file as it is now, and a note when it isn't the page's line."""
+        if not commit:
+            return line, ''
+        key = (checkout, commit, inside)
+        if key not in self.changes:
+            self.changes[key] = changes(checkout, commit, inside)
+        if self.changes[key] is None:
+            return line, f"{commit} isn't in this checkout, so the line may have moved"
+        now, changed = moved(self.changes[key], line)
+        if changed:
+            return now, f'line {line} changed since {commit}'
+        return now, '' if now == line else f'line {line} at {commit}'
+
+    def link(self, editor, path, line):
+        if self.server:
+            return f'{EDITOR_LINKS}/{editor}{quote(str(path))}:{line}'
+        if editor == 'vscode':
+            return f'vscode://file{quote(str(path))}:{line}'
+        return f'idea://open?file={quote(str(path), safe="/")}&line={line}'
+
+
+def moved(hunks, line):
+    """Where a line is after the changes, each (old start, old count, new start, new count), and whether its own
+    text changed."""
+    shift = 0
+    for old, old_count, new, new_count in hunks:
+        if old_count == 0:
+            if old >= line:
+                break
+            shift += new_count  # lines added above it
+        elif old + old_count <= line:
+            shift += new_count - old_count  # lines changed or taken out above it
+        elif old <= line:
+            return max(new, 1), True
+        else:
+            break
+    return line + shift, False
+
+
+def changes(checkout, commit, inside):
+    """The changes of one file from the commit to the checkout as it is now, committed or not, or None when Git
+    doesn't have the commit."""
+    found = git(checkout, 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', commit, '--', inside)
+    if found is None:
+        return None
+    return [(int(old), int(old_count or 1), int(new), int(new_count or 1))
+            for old, old_count, new, new_count in HUNK.findall(found)]
+
+
+def kept_by(folder):
+    """The map's own checkouts, and for each repository that it keeps none of, its parent's, and so on."""
+    kept, seen = {}, set()
+    while folder and folder not in seen:
+        seen.add(folder)
+        for repository, entry in own(folder).items():
+            kept.setdefault(repository, entry)
+        folder = parent_of(folder, load(folder))
+    return kept
+
+
+def present(entry):
+    """The kept checkout while its folder is there, or else the main checkout, or None."""
+    for path in (entry['checkout'], entry['main']):
+        if Path(path).is_dir():
+            return Path(path)
+    return None
+
+
+def main_checkout(checkout):
+    common = git(checkout, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+    return Path(common.strip()).parent if common else Path(checkout)
+
+
+def parent_checkout(entry):
+    """The checkout of the branch that the kept checkout's branch was made from, or else the main checkout."""
+    checkout = entry['checkout']
+    branch = (git(checkout, 'branch', '--show-current') or '').strip()
+    above = branch and (git(checkout, 'config', f'branch.{branch}.worktreeParent') or '').strip()
+    listed = (git(checkout, 'worktree', 'list', '--porcelain') or '') if above else ''
+    for block in listed.split('\n\n'):
+        lines = dict(line.split(' ', 1) for line in block.splitlines() if ' ' in line)
+        if lines.get('branch') == f'refs/heads/{above}':
+            return lines['worktree']
+    return entry['main']
+
+
+def own(folder):
+    try:
+        return json.loads((folder / FILE).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def write(folder, kept):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / FILE).write_text(json.dumps(kept, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+def git(checkout, *command):
+    done = subprocess.run(['git', '-C', str(checkout), *command], capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def listening():
+    """Whether the editor-links server answers on this machine. Its /opened page opens nothing."""
+    try:
+        with urllib.request.urlopen(f'{EDITOR_LINKS}/opened?editor=vscode&file=x&line=1', timeout=1) as answer:
+            return b'Opened' in answer.read()
+    except OSError:
+        return False

@@ -261,6 +261,9 @@ dialog::backdrop { background: var(--veil); }
 .page li + li { margin-top: 4px; }
 .page a { color: var(--pick); }
 .page code { font: 12px/1.4 var(--data); overflow-wrap: anywhere; }
+/* A place in the code, such as Main.ts:41, whose whole path is its title, and the links that open it. */
+.page code.place { cursor: help; }
+.page .editors { color: var(--soft); font-size: 12px; white-space: nowrap; }
 .page pre { overflow: auto; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .page blockquote { margin-inline: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--soft); }
 /* A diagram and a table may be wider than the text, and scroll sideways when the page is narrower still. */

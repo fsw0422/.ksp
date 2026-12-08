@@ -1,12 +1,16 @@
 """Draw the pages of a map folder, then the map again: each `pages/<name>.md` gets a tab on the map's page, or, when
 its title starts with spec IDs, opens from the screens that name them.
 
-  uv run --no-project --with markdown-it-py python -I map_pages.py <map folder>
+  uv run --no-project --with markdown-it-py python -I map_pages.py <map folder> [--code <repository>=<checkout>]...
 
 A page is Markdown: headings, text, lists, tables, and Mermaid diagrams in ```mermaid blocks. Its first heading is
 its tab's title. Each diagram is drawn as a picture, by the mermaid-image skill's script, so the map's page still
 loads nothing from the network. HTML inside a page is shown as text.
+
+A place in the code, such as `client/src/api/Main.ts:41`, shows as `Main.ts:41`. With --code, the map keeps the
+checkout of each repository, and each place opens there in VS Code or IntelliJ IDEA, as page_code.py describes.
 """
+import argparse
 import hashlib
 import html
 import json
@@ -22,7 +26,9 @@ from descriptions import rules_of  # noqa: E402
 from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
 from map_folder import one_at_a_time  # noqa: E402
 from map_page import counted, picture_size  # noqa: E402
+from page_code import record  # noqa: E402
 from page_files import FLOWS, FOLDER, NAME, digest, drawn, sources  # noqa: E402
+from page_places import commits_of, shown  # noqa: E402
 
 MERMAID = Path(__file__).resolve().parents[2] / 'mermaid-image' / 'scripts' / 'render.py'
 IMAGE = re.compile(r'!\[[^\]]*\]\(')  # Markdown's image form, which a page shows as a link
@@ -91,6 +97,11 @@ def reader(page):
             return page.diagram(tokens[at].content)
         return plain_block(tokens, at, options, env)
     markdown.add_render_rule('fence', fence)
+    plain_code = markdown.renderer.rules['code_inline']
+
+    def code(_renderer, tokens, at, options, env):
+        return shown(tokens[at].content) or plain_code(tokens, at, options, env)
+    markdown.add_render_rule('code_inline', code)
     markdown.add_render_rule('table_open', lambda *_: '<div class="table"><table>\n')
     markdown.add_render_rule('table_close', lambda *_: '</table></div>\n')
     return markdown
@@ -128,7 +139,8 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
             file.unlink()
     (page.into / 'page.html').write_text(text, encoding='utf-8')
     (page.into / 'page.json').write_text(json.dumps({'title': title, 'rules': rules_of(title),
-                                                     'pictures': page.pictures, 'source': digest(source)},
+                                                     'pictures': page.pictures, 'source': digest(source),
+                                                     'commits': commits_of(source.read_text(encoding='utf-8'))},
                                                     indent=2) + '\n', encoding='utf-8')
     return title, page.diagrams, page.notes
 
@@ -156,16 +168,32 @@ def draw_pages(folder, draw_diagram=mermaid, read_parts=None):
     return [f'Drawn: {" and ".join(drawn)}, with {counted(diagrams, "diagram")}.'] + notes
 
 
+def checkout(text):
+    """`client=../shop-client`: a checkout, by the repository that the pages' places start with."""
+    repository, sign, path = text.partition('=')
+    if not (sign and repository and path and Path(path).is_dir()):
+        raise argparse.ArgumentTypeError(f'give an existing checkout as <repository>=<checkout>, such as '
+                                         f'client=../shop-client, not {text}')
+    return repository, Path(path).resolve()
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    folder = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description='Draw the pages of a map folder, then the map again.')
+    parser.add_argument('map', help='the map folder, which holds pages/<name>.md')
+    parser.add_argument('--code', action='append', default=[], type=checkout, metavar='REPOSITORY=CHECKOUT',
+                        help='a checkout that the pages were read from, by the repository that their places start '
+                             'with, such as client=../shop-client; once for each. The map keeps it, so each place '
+                             'opens in it')
+    args = parser.parse_args()
+    folder = Path(args.map).resolve()
     try:
         import markdown_it  # noqa: F401
     except ImportError:
         sys.exit('The pages are Markdown, which needs markdown-it-py. Run this script as:\n'
                  f'  uv run --no-project --with markdown-it-py python -I {Path(__file__).resolve()} {folder}')
     with one_at_a_time(folder):
+        if args.code:
+            record(folder, args.code)
         for line in draw_pages(folder, read_parts=read_with_mermaid):
             print(line)
         if (folder / 'flows.json').is_file():

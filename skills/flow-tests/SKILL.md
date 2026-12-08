@@ -338,7 +338,7 @@ flowchart TD
 A map can show more than flows. A **page** is a Markdown file in the map folder, `pages/<name>.md`, and the map shows each one in a tab of its own, beside "Flows". The [architecture-map](../architecture-map/SKILL.md) skill writes one, `architecture.md`, from the code. This skill draws each page.
 
 ```sh
-uv run --no-project --with markdown-it-py python -I <this skill's folder>/scripts/map_pages.py <map folder>
+uv run --no-project --with markdown-it-py python -I <this skill's folder>/scripts/map_pages.py <map folder> [--code <repository>=<checkout>]...
 ```
 
 For example (made up):
@@ -361,6 +361,16 @@ Pages: Architecture.
 - **The pages aren't test-run artifacts.** No test run writes or deletes them.
 
 **Why tabs on the map:** the stories and the structure answer one question together: what does this product do, and how. One page keeps them side by side, and one link shares them.
+
+#### A place in the code opens in the editor
+
+A page names places in the code as `<repository>/<path>:<line>`, such as `client/src/settings/SettingsPackage.ts:227`, as the architecture-map skill writes them, with a `| Repository | Commit |` table of the commit each repository was read at. Give `map_pages.py` one `--code` for each repository, the same as for `check_pages.py`, such as `--code client=../client-idle-timeout`. The map then shows each place as its file's name and line, such as `SettingsPackage.ts:227`, with its whole path on hover, and links that open it in VS Code and IDEA.
+
+- **The links go to the checkout that was given,** recorded in the map folder's `page-code.json` with its repository's main checkout. A change's map without one uses its parent's.
+- **The line is the one in that checkout now.** The map reads `git diff` from the page's commit, so lines added above a place move it. When the line itself changed, or the commit isn't in the checkout, the hover says so.
+- **After a squash and merge, the links still open.** The landing gives the parent's map the parent's own checkouts: the worktree of the branch's parent, or else the main checkout. And whenever a recorded worktree is gone, the map links the main checkout, and the report says so. The links are fixed when the map is drawn, so after removing a worktree by hand, draw the map again with `flow_map.py <map folder>`.
+- **When the editor-links server answers** at `http://127.0.0.1:8770` as the map is drawn, the links go through it, so they open from the Claude desktop app too, which drops `vscode://` and `idea://` links. Otherwise they are `vscode://` and `idea://` links.
+- **Without `--code`, and without a parent's record,** a place shows only its short text, with no links.
 
 #### A sequence page opens from its spec ID
 

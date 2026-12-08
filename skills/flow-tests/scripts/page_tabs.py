@@ -5,6 +5,7 @@ A page never stops the map. One that isn't drawn, or that changed since, is told
 """
 import html
 
+from page_code import Code
 from page_files import FLOWS, FOLDER, NAME, digest, read_drawn, sources
 from sequence_pages import Sequences
 
@@ -20,7 +21,7 @@ class Tabs:
     """A map without a drawn page gets none of it: every piece is then empty."""
 
     def __init__(self, folder):
-        self.notes, self.pictures, pages = [], [], {}
+        self.notes, self.pictures, pages, code = [], [], {}, Code(folder)
         for name, source in sources(folder).items():
             shown = f'{FOLDER}/{source.name}'
             if not NAME.fullmatch(name):
@@ -31,10 +32,12 @@ class Tabs:
             elif not (page := read_drawn(folder, name)):
                 self.notes.append(f"{shown} isn't drawn yet, so the map doesn't show it. {DRAW}")
             else:
-                pages[name] = page
+                pages[name] = {**page, 'html': code.linked(page)}
                 self.pictures += page['pictures']
                 if page['source'] != digest(source):
                     self.notes.append(f'{shown} changed since it was drawn, so the map shows the older page. {DRAW}')
+        if pages:
+            self.notes += code.notes()
         self.sequences = Sequences({name: page for name, page in pages.items() if page['rules']})
         pages = {name: page for name, page in pages.items() if not page['rules']}
         self.nav = NAV.format(tabs='\n'.join([tab(FLOWS, 'board', '', 'Flows', True)] + [

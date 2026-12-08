@@ -7,6 +7,7 @@ import shutil
 
 from family import clashes, copy_pictures, mark, parent_of, refresh
 from map_folder import load, pictures_of, save
+from page_code import land_code
 from page_family import land_pages, page_clashes
 from snapshots import before_first
 from walked_code import code_of
@@ -34,6 +35,7 @@ def land(folder, checkouts):
             changed['gone'].append(up['flows'].pop(name)['title'])
             shutil.rmtree(pictures_of(parent, name), ignore_errors=True)
     land_pages(folder, parent, saved, up)
+    land_code(folder, parent)
     take_up(parent, up, saved, before)
     save(parent, up)
     return parent, up, changed

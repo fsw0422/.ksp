@@ -36,8 +36,8 @@ def is_current(folder, name):
 
 
 def read_drawn(folder, name):
-    """What map_pages.py kept of a drawn page: its title, the spec IDs that the title starts with, its pictures, and
-    the digest of the Markdown it drew.
+    """What map_pages.py kept of a drawn page: its title, the spec IDs that the title starts with, its pictures, the
+    digest of the Markdown it drew, and the commit that it names for each repository.
 
     None when the page isn't drawn, or when what was kept can't be read.
     """
@@ -46,6 +46,7 @@ def read_drawn(folder, name):
         text = (drawn(folder, name) / 'page.html').read_text(encoding='utf-8')
         return {'title': str(kept['title']), 'rules': [str(rule) for rule in kept.get('rules', [])],
                 'pictures': [str(picture) for picture in kept['pictures']], 'source': str(kept['source']),
+                'commits': {str(name): str(commit) for name, commit in kept.get('commits', {}).items()},
                 'html': text}
     except (OSError, ValueError, KeyError, TypeError):
         return None

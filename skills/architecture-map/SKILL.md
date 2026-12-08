@@ -51,8 +51,10 @@ It isn't for a design that isn't built yet. That's a decision record, as Spec Wo
 5. **Draw it, and the map,** with flow-tests' script, then [open the map](../flow-tests/SKILL.md#open-the-map-for-the-user):
 
    ```sh
-   uv run --no-project --with markdown-it-py python -I <the flow-tests skill's folder>/scripts/map_pages.py <map folder>
+   uv run --no-project --with markdown-it-py python -I <the flow-tests skill's folder>/scripts/map_pages.py <map folder> --code backend=<checkout> --code frontend=<checkout>...
    ```
+
+   Give the same `--code` values as to the check, so each place opens in VS Code and IDEA, as flow-tests' [A place in the code opens in the editor](../flow-tests/SKILL.md#a-place-in-the-code-opens-in-the-editor) describes.
 
 6. **Tell the user** what the page shows in a few lines, each part that the code didn't show, and each [difference from older pages](#when-the-product-has-older-pages).
 
