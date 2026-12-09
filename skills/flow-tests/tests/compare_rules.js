@@ -89,7 +89,8 @@ const cases = {
     const found = C.runsOf(heads);
     return { rows: found.rows.map((row) => [row.id, row.run.walked || '', (row.commits['shop-e2e'] || {}).commit || '']),
              stands: found.rows[0].ids, repositories: found.repositories, tests: found.tests,
-             ended: C.endedAs(found.rows[1].run.flows), labels: [C.runLabel(heads, 'main'), C.runLabel(heads, 'main-before')] };
+             ended: C.endedAs(found.rows[1].run.flows), labels: [C.runLabel(heads, 'main'), C.runLabel(heads, 'main-before')],
+             tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)] };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".

@@ -419,17 +419,17 @@ A map of a family, such as a parent's map and its changes' maps, has a **Compare
 Compare  [001-initial · head → 001-initial-verify-reminder · head ▾]  [ ] Only what changed  [Branches]
 ```
 
-- **Its button opens a table of runs.** A run is a map as one run left it: a branch's map now, marked "head", or one of its [snapshots](#compare-two-maps). The newest run is on top. Each row says when the run walked, its branch, and how its flows ended, such as "27 passed, 1 failed".
+- **Its button opens a table of runs.** A run is a map as one run left it: a branch's map now, marked "head", or one of its [snapshots](#compare-two-maps). The newest run is on top. Each row says when the run walked and how its flows ended, such as "27 passed, 1 failed". A branch's map now is tagged "head" beside its time. Where the family has more than one branch, each run is tagged with its branch too, such as "main head" or "pause-limit".
 - **Each row names every repository that was involved, with its commit,** one column for each repository, with the commit's subject beside it:
   - **The flow tests' repository,** from `--tests`: the commit that the run walked. A run on changes that weren't committed says so.
   - **The code that the run walked,** from `--code`.
   - **The code that the map's pages were read from,** marked "pages", as each page's `| Repository | Commit |` table names it. A run on a deployed product, such as staging, walked whatever was deployed there, so its row can name only this commit for the code.
 
   ```text
-  Walked             Branch              Flows       shop-e2e (flow tests)             shop-frontend             shop-backend
-  2026-12-09 10:12   pause-limit head    12 passed   4c1d2e9 Limit the pause to an hour 8d41e07 Limit the pause   6ace5c4 Limit the pause
-  2026-12-08 16:57   main head           12 passed   122a64e Pause a lesson            922e403 pages             f44912f pages
-  2026-12-08 14:40   main                11 passed   2cb957d Walk the player           922e403 pages             f44912f pages
+  Walked                              Flows       shop-e2e (flow tests)              shop-frontend             shop-backend
+  2026-12-09 10:12  pause-limit head  12 passed   4c1d2e9 Limit the pause to an hour 8d41e07 Limit the pause   6ace5c4 Limit the pause
+  2026-12-08 16:57  main head         12 passed   122a64e Pause a lesson             922e403 pages             f44912f pages
+  2026-12-08 14:40  main              11 passed   2cb957d Walk the player            922e403 pages             f44912f pages
   ```
 
 - **A snapshot is named by the commit of the flow tests that its run walked,** such as `main · 2cb957d` in the bar, or else by when it walked. The name that it was kept under, such as "before pause landed", shows nowhere. A snapshot of the same run that its branch's map shows now has no row of its own.

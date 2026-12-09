@@ -1,6 +1,7 @@
 /* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
    left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
-   commit, as the map's `run` says. A click on one run, then on another, compares the first with the second. */
+   commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
+   run is tagged with its branch too. A click on one run, then on another, compares the first with the second. */
 (function (C) {
   'use strict';
   var el = C.el;
@@ -45,7 +46,13 @@
       return one === other ? a.order - b.order : one < other ? 1 : -1;
     });
     others = others.filter(function (name) { return tests.indexOf(name) === -1; }).sort();
-    return { rows: rows, repositories: tests.concat(others), tests: tests };
+    return { rows: rows, repositories: tests.concat(others), tests: tests, branches: heads.length };
+  };
+
+  // The tag beside a run's time: "head" for a branch's map now, and its branch where the family has several, such
+  // as "main head" or "pause-limit". Empty for a snapshot of a family with one branch.
+  C.runTag = function (row, branches) {
+    return [branches > 1 ? row.label : '', row.head ? 'head' : ''].filter(Boolean).join(' ');
   };
 
   // A map's name, as the bar shows it: its branch, and "head" or what its snapshot is named by.
@@ -75,7 +82,7 @@
     whole.appendChild(hint);
     var table = el('table', 'runs');
     var titles = table.appendChild(el('thead')).appendChild(el('tr'));
-    ['Walked', 'Branch', 'Flows'].forEach(function (title) { titles.appendChild(el('th', '', title)); });
+    ['Walked', 'Flows'].forEach(function (title) { titles.appendChild(el('th', '', title)); });
     runs.repositories.forEach(function (name) {
       var title = titles.appendChild(el('th', 'repository', name));
       if (runs.tests.indexOf(name) !== -1) title.appendChild(el('span', 'role', 'flow tests'));
@@ -99,9 +106,10 @@
       });
       pick.setAttribute('aria-label', row.label + (row.head ? ' head' : '') + ', walked ' + (row.run.walked || 'at no known time'));
       pick.disabled = Boolean(marks.fixedTo) && holds(row, marks.to);
-      drawn.appendChild(el('td', 'walked')).appendChild(pick);
-      var branch = drawn.appendChild(el('td', 'branch', row.label));
-      if (row.head) branch.appendChild(el('span', 'tag', 'head'));
+      var walked = drawn.appendChild(el('td', 'walked'));
+      walked.appendChild(pick);
+      var tag = C.runTag(row, runs.branches);
+      if (tag) walked.appendChild(el('span', 'tag', tag));
       drawn.appendChild(el('td', 'flows', C.endedAs(row.run.flows)));
       runs.repositories.forEach(function (name) { drawn.appendChild(cell(name, row.commits[name])); });
       row.drawn = drawn;

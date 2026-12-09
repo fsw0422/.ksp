@@ -63,6 +63,9 @@ class CompareRules(unittest.TestCase):
         self.assertEqual((['shop-e2e', 'app'], ['shop-e2e']), (found['repositories'], found['tests']))
         self.assertEqual('1 passed, 1 failed', found['ended'])
 
+    def test_a_run_is_tagged_head_for_a_branch_s_map_now_and_with_its_branch_where_the_family_has_several(self):
+        self.assertEqual([['main head', 'feature head', 'main', 'main'], 'head', ''], self.found['runs']['tags'])
+
     def test_a_snapshot_is_named_by_the_commit_of_the_flow_tests_that_its_run_walked(self):
         self.assertEqual(['main · head', 'main · c3c3c3c'], self.found['runs']['labels'])
 

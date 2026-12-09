@@ -248,7 +248,7 @@ dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
 .runs-dialog .runs td.walked button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
   font-variant-numeric: tabular-nums; cursor: pointer; }
 .runs-dialog .runs td.walked button:disabled { cursor: default; }
-.runs .tag { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--line); font: 600 10.5px/1.6 var(--text); }
+.runs .tag { margin-left: 8px; white-space: nowrap; padding: 0 6px; border-radius: 999px; background: var(--line); font: 600 10.5px/1.6 var(--text); }
 .runs .flows { color: var(--soft); }
 .runs .role { margin-left: 6px; color: var(--soft); font: 10.5px/1.4 var(--text); }
 .runs td.commit { max-width: 19rem; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
