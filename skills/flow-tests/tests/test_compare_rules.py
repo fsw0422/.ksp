@@ -50,22 +50,22 @@ class CompareRules(unittest.TestCase):
         self.assertEqual(self.found['rulePages'], {'AUDIO-001': 'a-open', 'AUDIO-002': 'a-open',
                                                    'AUDIO-003': 'b-pause'})
 
-    def test_the_log_gives_each_commit_the_lane_that_git_s_graph_does(self):
-        found = self.found['graph']
-        self.assertEqual([['c5', 0], ['f1', 1], ['c4', 0], ['g1', 2], ['c3', 0]], found['lanes'])
-        self.assertEqual(3, found['widest'])
+    def test_the_table_lists_each_run_the_newest_first_and_one_from_before_runs_were_kept_last(self):
+        self.assertEqual([['main', '2026-01-03 10:00', 'c5c5c5c5'], ['feature', '2026-01-02 09:00', ''],
+                          ['main-before', '2026-01-01 10:00', 'c3c3c3c3'], ['main-old', '', '']],
+                         self.found['runs']['rows'])
 
-    def test_its_lines_run_from_each_dot_to_its_parents_and_past_the_rows_between(self):
-        # Each line: from lane, to lane, and the lane whose colour it takes. g1 and f1 join c3's dot in lane 0.
-        self.assertEqual([['0 0 0'], ['0 0 0', '1 1 1'], ['0 0 0', '0 2 2', '1 1 1'], ['0 0 0', '1 0 1', '2 0 2'], []],
-                         self.found['graph']['segments'])
+    def test_a_snapshot_of_the_run_that_its_map_shows_now_has_no_row_of_its_own(self):
+        self.assertEqual(['main', 'main-now'], self.found['runs']['stands'])
 
-    def test_each_map_sits_on_its_commit_or_on_one_with_its_tree_and_one_without_either_is_loose(self):
-        found = self.found['graph']
-        self.assertEqual({'c5': ['main head', 'after x landed'], 'f1': ['feature head, with changes not committed'],
-                          'c4': [], 'g1': ['walked before an amend'], 'c3': ['before x landed']}, found['maps'])
-        self.assertEqual(['walked long ago'], found['loose'])
-        self.assertEqual('main · after x landed', found['label'])
+    def test_it_names_each_repository_the_flow_tests_first_and_how_a_run_s_flows_ended(self):
+        found = self.found['runs']
+        self.assertEqual((['shop-e2e', 'app'], ['shop-e2e']), (found['repositories'], found['tests']))
+        self.assertEqual('1 passed, 1 failed', found['ended'])
+
+    def test_a_snapshot_is_named_by_the_commit_of_the_flow_tests_that_its_run_walked(self):
+        self.assertEqual(['main · head', 'main · c3c3c3c'], self.found['runs']['labels'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -35,7 +35,7 @@
     catch (error) { /* a page inside another page may not change its address */ }
   }
 
-  // Two dots picked on the graph. This page's map stays "to", and only "from" changes. Another "to" is another
+  // Two runs picked in the table. This page's map stays "to", and only "from" changes. Another "to" is another
   // map's page, which opens with the "from" picked.
   function pick(from, to) {
     if (to !== family.here) { location.href = to + search(from, state.only) + location.hash; return; }

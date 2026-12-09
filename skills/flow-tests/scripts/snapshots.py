@@ -13,6 +13,7 @@ from datetime import datetime
 
 from map_folder import SCREENS, load, save
 import map_log
+import runs
 import tests_log
 from walked_code import git
 
@@ -66,12 +67,13 @@ def keep(folder, saved, name, commits, log, walked=None):
         if is_snapshot(old.get('folder')):
             shutil.rmtree(folder / old['folder'], ignore_errors=True)
     saved['snapshots'] = saved['snapshots'][:KEEP]
+    runs.fill(folder, saved)
     return where
 
 
 def walked(folder, saved):
     """After a run on a commit of the flow tests with nothing uncommitted, keep the map as it is, named by that
-    commit, so the log can compare it later. Not when the newest snapshot is the same map on the same commit."""
+    commit, so the comparison can pick it later. Not when the newest snapshot is the same map on the same commit."""
     at = saved.get('walked_at')
     if not at or at['dirty']:
         return None

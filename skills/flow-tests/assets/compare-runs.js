@@ -1,0 +1,154 @@
+/* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
+   left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
+   commit, as the map's `run` says. A click on one run, then on another, compares the first with the second. */
+(function (C) {
+  'use strict';
+  var el = C.el;
+  var ROLES = { tests: 'The flow tests that this run walked', code: 'The code that this run walked',
+                pages: "The code that this map's pages were read from" };
+
+  // A map's run, as its map says. A map drawn before maps said so, or one that a published page holds, still says
+  // when its flows were walked, and how they ended.
+  function runOf(map) {
+    if (map.saved.run) return map.saved.run;
+    var flows = Object.keys(map.saved.flows || {}).map(function (name) { return map.saved.flows[name]; });
+    var ended = {};
+    flows.forEach(function (flow) { ended[flow.outcome || 'walked'] = (ended[flow.outcome || 'walked'] || 0) + 1; });
+    return { walked: flows.map(function (flow) { return flow.walked || ''; }).sort().pop() || '', flows: ended,
+             repositories: [] };
+  }
+
+  // The rows, the newest run first, and the repositories that any of them names: the flow tests' first. A snapshot
+  // of the same run as its branch's map, or as a newer snapshot, has no row of its own: that row stands for it too.
+  C.runsOf = function (heads) {
+    var rows = [], tests = [], others = [];
+    heads.forEach(function (head) {
+      var own = {};
+      function add(id, run, isHead) {
+        var key = run && JSON.stringify(run);
+        if (key && own[key]) { own[key].ids.push(id); return; }
+        var row = { id: id, ids: [id], label: head.map.label, head: isHead, run: run || { repositories: [] }, commits: {} };
+        row.run.repositories.forEach(function (repository) {
+          row.commits[repository.name] = repository;
+          var names = repository.role === 'tests' ? tests : others;
+          if (names.indexOf(repository.name) === -1) names.push(repository.name);
+        });
+        if (key) own[key] = row;
+        rows.push(row);
+      }
+      add(head.map.id, runOf(head.map), true);
+      head.snapshots.forEach(function (snapshot) { add(snapshot.id, snapshot.run, false); });
+    });
+    rows.forEach(function (row, at) { row.order = at; });
+    rows.sort(function (a, b) {
+      var one = a.run.walked || '', other = b.run.walked || '';
+      return one === other ? a.order - b.order : one < other ? 1 : -1;
+    });
+    others = others.filter(function (name) { return tests.indexOf(name) === -1; }).sort();
+    return { rows: rows, repositories: tests.concat(others), tests: tests };
+  };
+
+  // A map's name, as the bar shows it: its branch, and "head" or what its snapshot is named by.
+  C.runLabel = function (heads, id) {
+    for (var at = 0; at < heads.length; at++) {
+      var head = heads[at];
+      if (head.map.id === id) return head.map.label + ' · head';
+      for (var older = 0; older < head.snapshots.length; older++) {
+        if (head.snapshots[older].id === id) return head.map.label + ' · ' + head.snapshots[older].when;
+      }
+    }
+    return '';
+  };
+
+  // How a run's flows ended, such as "27 passed, 1 failed". A flow that doesn't say counts as "walked".
+  C.endedAs = function (flows) {
+    var names = Object.keys(flows || {}).sort(function (a, b) { return rank(a) - rank(b) || (a < b ? -1 : 1); });
+    return names.map(function (name) { return flows[name] + ' ' + name; }).join(', ');
+  };
+  function rank(outcome) { return outcome === 'passed' ? 0 : outcome === 'failed' ? 1 : 2; }
+
+  // The table, with "from" and "to" marked. `on.pick(from, to)` gets the two maps clicked; with `marks.fixedTo`,
+  // "to" is this page's map, and one click picks "from".
+  C.drawRuns = function (heads, marks, on) {
+    var runs = C.runsOf(heads), first = null;
+    var whole = el('div', 'runs-view'), hint = el('p', 'hint');
+    whole.appendChild(hint);
+    var table = el('table', 'runs');
+    var titles = table.appendChild(el('thead')).appendChild(el('tr'));
+    ['Walked', 'Branch', 'Flows'].forEach(function (title) { titles.appendChild(el('th', '', title)); });
+    runs.repositories.forEach(function (name) {
+      var title = titles.appendChild(el('th', 'repository', name));
+      if (runs.tests.indexOf(name) !== -1) title.appendChild(el('span', 'role', 'flow tests'));
+    });
+    var body = table.appendChild(el('tbody'));
+    runs.rows.forEach(function (row) { body.appendChild(line(row)); });
+    var scroll = el('div', 'scroll');
+    scroll.appendChild(table);
+    whole.appendChild(scroll);
+    if (runs.rows.some(function (row) { return row.run.repositories.some(function (one) { return one.role === 'pages'; }); })) {
+      whole.appendChild(el('p', 'hint foot', '"pages" marks a commit that the map\'s pages were read from. The run ' +
+        'itself walked the product as it was deployed.'));
+    }
+
+    function line(row) {
+      var drawn = el('tr');
+      drawn.dataset.ids = JSON.stringify(row.ids);
+      var pick = C.button('', row.run.walked || 'Not walked yet', function (event) {
+        event.stopPropagation();
+        clicked(row);
+      });
+      pick.setAttribute('aria-label', row.label + (row.head ? ' head' : '') + ', walked ' + (row.run.walked || 'at no known time'));
+      pick.disabled = Boolean(marks.fixedTo) && holds(row, marks.to);
+      drawn.appendChild(el('td', 'walked')).appendChild(pick);
+      var branch = drawn.appendChild(el('td', 'branch', row.label));
+      if (row.head) branch.appendChild(el('span', 'tag', 'head'));
+      drawn.appendChild(el('td', 'flows', C.endedAs(row.run.flows)));
+      runs.repositories.forEach(function (name) { drawn.appendChild(cell(name, row.commits[name])); });
+      row.drawn = drawn;
+      if (!pick.disabled) drawn.addEventListener('click', function () { clicked(row); });
+      return drawn;
+    }
+    function cell(name, repository) {
+      var drawn = el('td', 'commit');
+      drawn.dataset.repository = name;
+      if (!repository) return drawn;
+      drawn.appendChild(el('code', '', repository.commit.slice(0, 7)));
+      if (repository.dirty) drawn.appendChild(el('span', 'role', 'with changes not committed'));
+      if (repository.role === 'pages') drawn.appendChild(el('span', 'role', 'pages'));
+      if (repository.subject) drawn.appendChild(el('span', 'subject', repository.subject));
+      drawn.title = ROLES[repository.role] + ': ' + name + ' ' + repository.commit +
+        (repository.subject ? ', "' + repository.subject + '"' : '');
+      return drawn;
+    }
+    function holds(row, id) { return row.ids.indexOf(id) !== -1; }
+    function rowOf(id) { return runs.rows.filter(function (row) { return holds(row, id); })[0]; }
+
+    // "from" in amber, "to" in blue, and each commit that differs from the "from" run's stands out.
+    function mark() {
+      var from = first ? rowOf(first) : rowOf(marks.from);
+      runs.rows.forEach(function (row) {
+        row.drawn.classList.toggle('from', row === from);
+        row.drawn.classList.toggle('to', !first && holds(row, marks.to));
+        Array.prototype.forEach.call(row.drawn.querySelectorAll('td.commit'), function (drawn) {
+          var name = drawn.dataset.repository, here = row.commits[name], there = from && from.commits[name];
+          drawn.classList.toggle('differs', Boolean(from && row !== from && (here || there) &&
+                                                    (here && here.commit) !== (there && there.commit)));
+        });
+      });
+      hint.textContent = marks.fixedTo ? 'Click a run to compare it with this map.'
+        : first ? 'From ' + C.runLabel(heads, first) + '. Now click the run to compare it with, or the same run again ' +
+          'to start over. A commit in bold differs from this run\'s.'
+        : (marks.from ? 'Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s. ' : '') +
+          'Click a run for "from", then one for "to".';
+    }
+    function clicked(row) {
+      if (marks.fixedTo) { if (!holds(row, marks.to)) on.pick(row.id, marks.to); return; }
+      if (first === null) first = row.id;
+      else if (holds(row, first)) first = null;
+      else { on.pick(first, holds(row, marks.to) ? marks.to : row.id); return; }
+      mark();
+    }
+    mark();
+    return whole;
+  };
+})(window.FlowCompare = window.FlowCompare || {});

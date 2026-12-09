@@ -38,6 +38,7 @@ from map_page import counted, draw, layout_for  # noqa: E402
 from page_family import page_clashes  # noqa: E402
 from page_tabs import Tabs  # noqa: E402
 from run_pictures import read_run, undrawn_clips  # noqa: E402
+import runs  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
 import tests_log  # noqa: E402
@@ -161,8 +162,8 @@ def draw_map(folder, saved, changed, code_notes=()):
     map_digests.write(folder, saved)
     tests_log.fill(saved)
     snapshots.tie_head(folder, saved)
+    runs.fill(folder, saved)
     save(folder, saved)
-    tests_log.write(folder, saved)
     page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), tabs,
                 embedded(folder, saved))
     (folder / 'index.html').write_text(page, encoding='utf-8')
@@ -227,7 +228,7 @@ def main():
                         help='a checkout that the run walked, once for each, so the map knows which code it saw')
     parser.add_argument('--tests', type=resolved,
                         help="the checkout that holds the flow tests, such as the e2e repository's. The map keeps it, "
-                             'and its log shows that repository\'s commits')
+                             'and the comparison names the commit that each run walked')
     parser.add_argument('--land', action='store_true',
                         help="put a merged change's flows into its parent's map. Needs --code for each of the "
                              "parent's checkouts")

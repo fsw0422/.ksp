@@ -1,16 +1,11 @@
-"""Tests of the log of the flow tests' repository: what a map keeps of the commits it was walked on, the snapshot
-that a walk of a commit keeps, and the log that each draw writes for the comparison."""
+"""Tests of what a map keeps of the commit of the flow tests that it was walked on, the snapshot that a walk of a
+commit keeps, and what the comparison's table says of each run: its repositories, each with its commit."""
 import json
 import subprocess
-import sys
 import unittest
-from pathlib import Path
 
 from test_flow_map import draw, draw_again
 from test_landing import LandingTest, land
-
-sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
-import tests_log  # noqa: E402
 
 WALK_MESSAGE = 'Walk the pause\n\nWhy it changed.\n\nWalked-on: staging-eu02\nWalked-flows: 3 passed\n'
 
@@ -63,21 +58,41 @@ class AWalk(TestsLogTest):
         self.assertTrue(saved(self.a)['walked_at']['dirty'])
         self.assertNotIn('snapshots', saved(self.a))
 
-    def test_each_draw_writes_the_repository_s_log_with_what_each_commit_walked(self):
+    def test_a_run_s_row_names_each_repository_that_was_involved_with_its_commit(self):
         self.walk_with_tests()
 
-        log = json.loads((self.a / tests_log.FILE).read_text(encoding='utf-8'))
-        self.assertEqual(log['repository'], 'shop-e2e')
-        newest, oldest = log['commits']
-        self.assertEqual(newest['commit'], self.head(self.e2e))
-        self.assertEqual(newest['parents'], [oldest['commit']])
-        self.assertEqual(newest['subject'], 'Walk the pause')
-        self.assertEqual(newest['walked'], {'on': 'staging-eu02', 'flows': '3 passed'})
-        self.assertEqual(oldest['walked'], {})
-        self.assertEqual(oldest['parents'], [])
-        self.assertEqual(len(newest['branches']), 1)  # the checkout's branch, as Git named it
+        run = saved(self.a)['run']
+        self.assertEqual(run['flows'], {'walked': 3})  # these flows don't say how they ended
+        self.assertEqual([flow['walked'] for flow in saved(self.a)['flows'].values()].count(run['walked']), 3)
+        tests, code = run['repositories']
+        self.assertEqual(tests, {'name': 'shop-e2e', 'commit': self.head(self.e2e), 'role': 'tests',
+                                 'subject': 'Walk the pause'})
+        self.assertEqual((code['name'], code['role'], code['subject']), ('app-001-initial-pause', 'code', 'Work'))
+        self.assertTrue(self.head(self.code).startswith(code['commit']))
 
-    def test_an_amend_that_adds_the_walk_s_lines_keeps_the_tree_that_the_map_finds_its_commit_by(self):
+    def test_a_snapshot_s_row_says_the_same_as_the_run_that_it_kept(self):
+        self.walk_with_tests()
+
+        self.assertEqual(saved(self.a)['snapshots'][0]['run'], saved(self.a)['run'])
+
+    def test_a_run_on_changes_not_committed_says_so(self):
+        (self.e2e / 'App.kt').write_text('a test not committed yet')
+
+        self.walk_with_tests()
+
+        self.assertTrue(saved(self.a)['run']['repositories'][0]['dirty'])
+
+    def test_a_run_names_the_code_that_its_pages_were_read_from(self):
+        self.walk_with_tests()
+        page = self.a / 'pages' / 'architecture'
+        page.mkdir(parents=True)
+        (page / 'page.json').write_text(json.dumps({'commits': {'server': 'f44912f8933d'}}), encoding='utf-8')
+
+        draw_again(self.a)
+
+        self.assertIn({'name': 'server', 'commit': 'f44912f8933d', 'role': 'pages'}, saved(self.a)['run']['repositories'])
+
+    def test_after_an_amend_that_adds_the_walk_s_lines_the_run_is_on_the_new_commit_with_its_tree(self):
         self.walk_with_tests()
         walked = saved(self.a)['walked_at']
         subprocess.run(['git', '-C', str(self.e2e), '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
@@ -85,19 +100,9 @@ class AWalk(TestsLogTest):
 
         draw_again(self.a)
 
-        newest = json.loads((self.a / tests_log.FILE).read_text(encoding='utf-8'))['commits'][0]
-        self.assertNotEqual(newest['commit'], walked['commit'])
-        self.assertEqual(newest['tree'], walked['tree'])
-        self.assertEqual(newest['walked']['code'], 'app 1234567')
-        self.assertEqual(saved(self.a)['snapshots'][0]['tests_tree'], walked['tree'])
-
-    def test_a_message_from_before_the_fixed_lines_shows_its_walked_line(self):
-        self.commit(self.e2e, 'older walk', 'Walk it\n\nWalked: all 3 flows passed on staging-eu02 at this tree,\n'
-                                            'on 2026-12-08.\n\nCo-Authored-By: Kim <kim@example.com>\n')
-        self.walk_with_tests()
-
-        newest = json.loads((self.a / tests_log.FILE).read_text(encoding='utf-8'))['commits'][0]
-        self.assertEqual(newest['walked'], {'text': 'all 3 flows passed on staging-eu02 at this tree, on 2026-12-08.'})
+        self.assertNotEqual(self.head(self.e2e), walked['commit'])
+        self.assertEqual(saved(self.a)['run']['repositories'][0]['commit'], self.head(self.e2e))
+        self.assertEqual(saved(self.a)['snapshots'][0]['run']['repositories'][0]['commit'], self.head(self.e2e))
 
 
 class ALanding(TestsLogTest):
@@ -132,6 +137,23 @@ class ALanding(TestsLogTest):
         self.assertEqual(after['tests'], self.head(self.e2e))
         self.assertEqual(before['tests'], self.head(self.e2e, 'HEAD^'))  # the commit that the landing came after
         self.assertNotIn('tests', alone)
+
+    def test_a_landing_s_rows_name_the_commit_before_it_and_the_commit_it_landed_as(self):
+        draw_again(self.parent, '--tests', str(self.e2e))
+        before_it = self.head(self.e2e)
+        self.walk_with_tests()
+        self.commit(self.e2e, 'the squash', 'Pause a lesson\n')
+
+        land(self.a, self.code)
+        draw_again(self.parent)  # ties the map from before the landing to the commit before it
+
+        def tests_of(run):
+            return [one['commit'] for one in run['repositories'] if one['role'] == 'tests']
+        up = saved(self.parent)
+        after, before = up['snapshots'][:2]
+        self.assertEqual(tests_of(up['run']), [self.head(self.e2e)])
+        self.assertEqual(tests_of(after['run']), [self.head(self.e2e)])
+        self.assertEqual(tests_of(before['run']), [before_it])
 
 
 if __name__ == '__main__':

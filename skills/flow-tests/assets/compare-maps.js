@@ -65,13 +65,20 @@
     return C.load(id).then(function (map) {
       if (!map) return heads;
       heads.push({ map: map, depth: depth, snapshots: (map.saved.snapshots || []).map(function (snapshot) {
-        return { id: folder(snapshot.folder, id), name: snapshot.name, at: snapshot.at, commits: snapshot.commits || {},
-                 tests: snapshot.tests || '', testsTree: snapshot.tests_tree || '' };
+        return { id: folder(snapshot.folder, id), at: snapshot.at, run: snapshot.run || null, when: named(snapshot) };
       }) });
       return (map.saved.children || []).reduce(function (chain, child) {
         return chain.then(function () { return down(folder(child, id), depth + 1, heads, seen); });
       }, Promise.resolve()).then(function () { return heads; });
     });
+  }
+
+  // What a snapshot is named by: the commit of the flow tests that its run walked, or else when it walked, or else
+  // the name that it was kept under.
+  function named(snapshot) {
+    var run = snapshot.run || { repositories: [] };
+    var tests = run.repositories.filter(function (repository) { return repository.role === 'tests'; })[0];
+    return tests ? tests.commit.slice(0, 7) : run.walked ? 'walked ' + run.walked : snapshot.name;
   }
 
   // Each map's name: its branch's folder, as in flow-map/<branch>/<platform>/, and the platform too where two
@@ -104,7 +111,7 @@
         if (snapshot.id === id) {
           return C.load(id).then(function (map) {
             if (map) map.label = snapshot.label;
-            return map && { map: map, label: snapshot.label, when: snapshot.name };
+            return map && { map: map, label: snapshot.label, when: snapshot.when };
           });
         }
       }

@@ -11,7 +11,7 @@ global.fetch = (address) => {
   const held = files[address];
   return Promise.resolve({ ok: held !== undefined, json: () => Promise.resolve(held), text: () => Promise.resolve('') });
 };
-['compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-graph.js'].forEach((name) => {
+['compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-runs.js'].forEach((name) => {
   vm.runInThisContext(fs.readFileSync(path.join(process.argv[2], name), 'utf8'), { filename: name });
 });
 const C = global.FlowCompare;
@@ -72,29 +72,24 @@ const cases = {
     return Object.fromEntries(Object.entries(found).map(([id, page]) => [id, page.name]));
   },
 
-  // The log of the flow tests' repository: main, a merge of a short branch "g", and a branch "feature" off c3.
-  // main's head and its newest snapshot were walked on c5, and "feature" on f1 with changes not committed. One
-  // snapshot is from before maps kept their commit, and one was walked on a commit that an amend replaced by g1.
-  async graph() {
-    const commit = (name, parents) => ({ commit: name, tree: 't-' + name, parents: parents, subject: name, author: 'Kim', at: '',
-                                         branches: [], walked: {} });
-    const log = { repository: 'shop-e2e', commits: [commit('c5', ['c4']), commit('f1', ['c3']),
-                                                     commit('c4', ['c3', 'g1']), commit('g1', ['c3']), commit('c3', [])] };
-    const shot = (id, name, tests, tree) => ({ id: id, name: name, at: '', commits: {}, tests: tests, testsTree: tree });
+  // The table of runs: main's map now, and its snapshots, and a change's map. main's newest snapshot is the run
+  // that main shows now. One snapshot is from before maps said what their run involved.
+  async runs() {
+    const run = (walked, tests, code) => ({ walked: walked, flows: { passed: 2 }, repositories: [
+      { name: 'shop-e2e', commit: tests, role: 'tests' }, { name: 'app', commit: code, role: 'pages' }] });
+    const shot = (id, made) => ({ id: id, at: '', run: made, when: made ? made.repositories[0].commit.slice(0, 7) : 'kept long ago' });
     const heads = [
-      { map: { id: 'main', label: 'main', saved: { walked_at: { commit: 'c5', dirty: false } } }, depth: 0,
-        snapshots: [shot('main-after', 'after x landed', 'c5'), shot('main-before', 'before x landed', 'c3'),
-                    shot('main-old', 'walked long ago', ''), shot('main-amended', 'walked before an amend', 'gone', 't-g1')] },
-      { map: { id: 'feature', label: 'feature', saved: { walked_at: { commit: 'f1', dirty: true } } }, depth: 1,
-        snapshots: [] },
+      { map: { id: 'main', label: 'main', saved: { run: run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2') } }, depth: 0,
+        snapshots: [shot('main-now', run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2')),
+                    shot('main-before', run('2026-01-01 10:00', 'c3c3c3c3', 'a1a1a1a1')), shot('main-old', null)] },
+      { map: { id: 'feature', label: 'feature', saved: { flows: { one: { walked: '2026-01-02 09:00', outcome: 'passed' },
+                                                                  two: { walked: '2026-01-02 08:00', outcome: 'failed' } } } },
+        depth: 1, snapshots: [] },
     ];
-    const found = C.graphOf(heads, log);
-    const sorted = (segments) => segments.map((one) => one.slice().sort());
-    return { lanes: found.rows.map((row) => [row.commit, row.lane]), widest: found.lanes,
-             maps: Object.fromEntries(found.rows.map((row) => [row.commit, row.maps.map((map) => map.label)])),
-             loose: found.loose.map((map) => map.label),
-             segments: sorted(C.segmentsOf(found.rows)).map((row) => row.map((one) => one.join(' '))),
-             label: C.dotLabel(heads, 'main-after') };
+    const found = C.runsOf(heads);
+    return { rows: found.rows.map((row) => [row.id, row.run.walked || '', (row.commits['shop-e2e'] || {}).commit || '']),
+             stands: found.rows[0].ids, repositories: found.repositories, tests: found.tests,
+             ended: C.endedAs(found.rows[1].run.flows), labels: [C.runLabel(heads, 'main'), C.runLabel(heads, 'main-before')] };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".

@@ -23,29 +23,26 @@
     C.showPicked = function (fromId) {
       from = fromId;
       picked.textContent = '';
-      picked.append(el('b', '', C.dotLabel(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
-                    el('b', '', C.dotLabel(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
+      picked.append(el('b', '', C.runLabel(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
+                    el('b', '', C.runLabel(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
-    picked.addEventListener('click', function () { openGraph(family, from, on); });
+    picked.addEventListener('click', function () { openRuns(family, from, on); });
     document.getElementById('compare-branches').hidden = family.embedded;
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };
-  // The log of the flow tests' repository, with every map of the family on it, in a dialog. A pick closes it.
-  function openGraph(family, from, on) {
-    var sheet = document.getElementById('compare-graph') || document.body.appendChild(el('dialog', 'graph-dialog'));
-    sheet.id = 'compare-graph';
+  // The table of the family's runs, in a dialog. A pick closes it.
+  function openRuns(family, from, on) {
+    var sheet = document.getElementById('compare-runs') || document.body.appendChild(el('dialog', 'runs-dialog'));
+    sheet.id = 'compare-runs';
     sheet.textContent = '';
     var inside = el('div', 'sheet');
-    inside.appendChild(el('h2', '', 'Pick two maps to compare'));
-    var loading = inside.appendChild(el('p', 'hint', 'Reading the log…'));
+    inside.appendChild(el('h2', '', 'Pick two runs to compare'));
+    inside.appendChild(C.drawRuns(family.heads, { from: from, to: family.here, fixedTo: family.embedded }, {
+      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
+    }));
     var buttons = el('div', 'buttons');
-    (family.embedded ? Promise.resolve(null) : C.testsLog(family.heads)).then(function (log) {
-      inside.replaceChild(C.drawGraph(family.heads, log, { from: from, to: family.here, fixedTo: family.embedded }, {
-        pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
-      }), loading);
-    });
     if (from) buttons.appendChild(C.button('', 'Compare nothing', function () { sheet.close(); on.pick('', family.here); }));
     buttons.appendChild(C.button('', 'Close', function () { sheet.close(); }));
     inside.appendChild(buttons);
