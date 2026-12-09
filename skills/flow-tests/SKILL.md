@@ -393,7 +393,7 @@ A page whose first heading starts with spec IDs, as a step's name does, such as 
 
 Under each sequence diagram, the page has a table of its steps, `| Part | Data | Read from |`, with a row for each participant and each numbered message. The map doesn't show that table. It shows the diagram as the SVG that Mermaid drew, and each row opens from the diagram:
 
-- **A click on a message's number, or on its text,** opens a card beside it with the message, its `Data`, and its `Read from`, one place of the code on each line. Words after a place stay on its line, such as `Api.ts:20 send it`. A JSON object or array in its `Data`, such as a walked answer written as `` `{"enabled":true}` ``, shows as a block of its own, pretty-printed, and the "and" or comma that joined it to the words beside it goes.
+- **A click on a message's number, or on its text,** opens a card beside it with the message, its `Data`, and its `Read from`, one place of the code on each line. Words after a place stay on its line, such as `Api.ts:20 send it`. A JSON object or array in its `Data`, such as a walked answer written as `` `{"enabled":true}` ``, shows as a block of its own, pretty-printed, and the "and" or comma that joined it to the words beside it goes. So does one in a bullet point of any page, such as a note under a diagram. An item of a loose list, with blank lines between its items, keeps it in its line, since its paragraph can't hold a block.
 - **A click on a participant's box** opens where it was read from.
 - **Another click on it, a click elsewhere, or Esc closes the card.** In the dialog, the next Esc closes the dialog.
 - **A row that names nothing the diagram shows,** such as message 7 of a diagram of 6, stays under the diagram as a list, and the report names it:

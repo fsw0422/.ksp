@@ -13,8 +13,9 @@ opens row 1, and a click on the box "Web client" opens its row. Each place of a 
 its own, such as `Loader.ts:59` and then `Api.ts:74 send it`.
 """
 import html
-import json
 import re
+
+from json_blocks import AFTER_BLOCK, BEFORE_BLOCK, block, pretty_json
 
 HEAD = ['Part', 'Data', 'Read from']
 ARROW = r'<<-{1,2}>>|-{1,2}>>|-{1,2}>|-{1,2}x|-{1,2}\)'
@@ -23,8 +24,6 @@ PARTICIPANT = re.compile(r'^\s*(?:participant|actor)\s+(\S+?)(?:\s+as\s+(.+?))?\
 AUTONUMBER = re.compile(r'^\s*autonumber(?:\s+(\d+))?(?:\s+(\d+))?\s*$')
 JOINS = re.compile(r'^(?:\s*(?:,|\band\b)\s*)+|(?:\s*(?:,|\band\b)\s*)+$')  # the commas and "and"s between places
 SENTENCE = re.compile(r'(?<=\.)\s+')
-AFTER_BLOCK = re.compile(r'^(?:\s*(?:[,.;]|\band\b)\s*)+')  # what joined a JSON block to the words after it
-BEFORE_BLOCK = re.compile(r'(?:\s*(?:,|\band\b)\s*)+$')  # and to the words before it
 LIST = '<ul class="steps{loose}"{hidden}>\n{items}</ul>\n'
 ITEM = '<li data-part="{part}"><p class="step">{head}</p>{data}<div class="read">{lines}</div></li>\n'
 
@@ -138,7 +137,7 @@ def data_of(data, inline):
     blocks = []
     for at, piece in enumerate(pieces):
         if isinstance(piece, str):
-            blocks.append(f'<pre class="data"><code>{html.escape(piece, quote=False)}</code></pre>')
+            blocks.append(block(piece))
             continue
         text = inline(piece)
         if at > 0:
@@ -148,16 +147,6 @@ def data_of(data, inline):
         if text.strip():
             blocks.append(f'<p class="data">{text.strip()}</p>')
     return ''.join(blocks)
-
-
-def pretty_json(text):
-    """A JSON object or array, two spaces to a level, in its own order. None for anything else."""
-    if not text.strip().startswith(('{', '[')):
-        return None
-    try:
-        return json.dumps(json.loads(text), indent=2, ensure_ascii=False)
-    except ValueError:
-        return None
 
 
 def lines_of(read, inline):

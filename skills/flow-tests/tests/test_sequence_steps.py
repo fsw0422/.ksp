@@ -95,10 +95,26 @@ class ShowingTheSteps(unittest.TestCase):
         step = text[text.index('<li data-part="2">'):]
         step = step[:step.index('</li>')]
         self.assertIn('<p class="data"><code>paid</code>, as saved. Walked, and saved:</p>'
-                      '<pre class="data"><code>{\n  "paid": true,\n  "lines": [\n    1\n  ]\n}</code></pre>'
-                      '<pre class="data"><code>{\n  "paid": false\n}</code></pre>'
+                      '<pre class="json"><code>{\n  "paid": true,\n  "lines": [\n    1\n  ]\n}</code></pre>'
+                      '<pre class="json"><code>{\n  "paid": false\n}</code></pre>'
                       '<p class="data">Walked, and refused:</p>'
-                      '<pre class="data"><code>{\n  "paid": &quot;yes&quot;\n}</code></pre>'.replace('&quot;', '"'), step)
+                      '<pre class="json"><code>{\n  "paid": &quot;yes&quot;\n}</code></pre>'.replace('&quot;', '"'), step)
+
+    def test_a_json_object_in_a_bullet_point_shows_pretty_printed_as_a_block_of_its_own(self):
+        note = ('- **A refused call still turns it on.** After both refused calls, the flows read '
+                '`{"paid": true}` and `{"paid": false}`. Then `{paid}` stays in its line.\n')
+        text, _, _ = draw(PAGE.replace('- **Not drawn:** retries.\n', note))
+        item = text[text.index('<li><strong>A refused call'):]
+        item = item[:item.index('</li>')]
+        self.assertIn('After both refused calls, the flows read'
+                      '<pre class="json"><code>{\n  "paid": true\n}</code></pre>'
+                      '<pre class="json"><code>{\n  "paid": false\n}</code></pre>'
+                      'Then <code>{paid}</code> stays in its line.', item)
+
+    def test_a_loose_list_s_item_keeps_its_json_in_its_line(self):
+        note = '- First `{"paid": true}`\n\n- Second\n'
+        text, _, _ = draw(PAGE.replace('- **Not drawn:** retries.\n', note))
+        self.assertIn('<p>First <code>{&quot;paid&quot;: true}</code></p>', text)
 
     def test_code_that_is_no_json_object_stays_in_its_line(self):
         row = '| 2 | `{paid}` and `[1, 2` and `true` | `server/api/Orders.java:44` |'

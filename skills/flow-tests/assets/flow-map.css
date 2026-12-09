@@ -293,7 +293,8 @@ dialog::backdrop { background: var(--veil); }
 .page .steps { list-style: none; padding: 0; }
 .page .steps li, .page .step-card { padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .page .steps p, .page .step-card p { margin: 0 0 6px; }
-.page pre.data { margin: 0 0 6px; padding: 6px 10px; }  /* a JSON value in a step's data */
+.page pre.json { margin: 0 0 6px; padding: 6px 10px; }  /* a JSON answer, in a step's data or a list item */
+.page li > pre.json { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 4px 0; }
 .page .step-card {
   position: absolute;
   z-index: 5;
