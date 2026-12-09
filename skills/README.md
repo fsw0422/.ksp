@@ -112,6 +112,9 @@ shows their steps and diagrams before and after, and has a table of which
 branch walked which flow.
 Each landing keeps the parent's map as a snapshot to compare with, and draws
 the other branches' maps again.
+After a pull of newer skills, `stale_maps.py` says which maps the skills would
+draw differently, which it draws again from what they keep, and which flows
+need a walk, because the files that make their clips changed.
 
 ### Architecture map
 

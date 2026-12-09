@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
 from descriptions import rules_of  # noqa: E402
+import drawn_with  # noqa: E402
 from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
 from json_blocks import in_lists  # noqa: E402
 from place_lines import one_place_per_line, out_of_paragraphs  # noqa: E402
@@ -237,6 +238,8 @@ def main():
             record(folder, args.code)
         for line in draw_pages(folder, read_parts=read_with_mermaid):
             print(line)
+        if (folder / FOLDER).is_dir():
+            drawn_with.drew_pages(folder)
         if (folder / 'flows.json').is_file():
             from flow_map import draw_again
             draw_again(folder, None)

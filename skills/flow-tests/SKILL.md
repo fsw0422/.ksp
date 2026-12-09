@@ -1,6 +1,6 @@
 ---
 name: flow-tests
-description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, a tab for each page of the map folder, such as the architecture, and each rule's sequence page, which opens from its spec ID. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run. Not for unit tests."
+description: "Shared know-how and scripts for flow tests on any platform: writing a flow test that walks one path of a user story on the app's mock, where each step that shows a rule names its spec ID and says that rule as a description, the pictures a test run leaves (numbered step pictures, flow.json, and a recording of frames and inputs), the rules for recording beside the test, and the scripts that draw each step's clip, the still and moving flow sheets, and one flow map that joins all flows and shows each screen with its spec ID and description, a step with no screen as a box of text, a tab for each page of the map folder, such as the architecture, and each rule's sequence page, which opens from its spec ID. Use together with a platform skill, such as android-device-tests or web-browser-tests, when flow tests are set up, written or run, or when clips, sheets, or the flow map are drawn, or the map is opened, after a run, and after the skills change, such as after a pull, to tell which maps only need drawing again and which flows need walking again. Not for unit tests."
 ---
 
 # Flow Tests
@@ -468,6 +468,64 @@ What keeps a comparison true:
 - **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.
 - **`digests.json`** in each map holds a fingerprint of each picture, flow and drawn page, so the page compares two maps without loading every picture.
 - **A published change's map** holds its parent's flows and pages, without the parent's pictures. Served alone, it still compares itself with its parent: it marks what changed and the words, and shows only its own pictures.
+
+### After the skills change
+
+After the skills change, such as after a pull of commits made on another computer, ask which maps they would draw differently, before walking anything again:
+
+```sh
+python3 -I <this skill's folder>/scripts/stale_maps.py <workspace>/flow-map [--draw]
+```
+
+For example (made up):
+
+```text
+Skills at e5098af, in /Users/kev/.ksp/skills
+
+Draw again: 1 map, from the flows they keep. No walk needed for this.
+  001-initial/android: its map and pages
+    uv run --no-project --with markdown-it-py python -I /Users/kev/.ksp/skills/flow-tests/scripts/map_pages.py /Users/kev/projects/shop/flow-map/001-initial/android
+  The changes:
+    e5098af flow-tests: a list of places in the code shows as bullets
+    ec6a84a flow-tests: a JSON value in a step's data shows pretty-printed
+
+Walk again: 1 flow, walked before a change to what a run records
+  001-initial-pause-limit/android: Pause
+  The changes:
+    6c671b9 flow-tests: a step's clip shows the finger as it lifts
+
+Drawn with the skills as they are: 001-initial-pause-limit/android
+
+To draw them all again: python3 -I /Users/kev/.ksp/skills/flow-tests/scripts/stale_maps.py /Users/kev/projects/shop/flow-map --draw
+```
+
+```mermaid
+flowchart TD
+    Map[Each map in the folder] --> Drawn{Did the files that draw its page or its pages change since it was drawn?}
+    Drawn -->|Yes| Redraw[Draw it again, from the flows it keeps]
+    Drawn -->|No| Fine[Nothing to draw]
+    Map --> Flows[Each flow that this map walked]
+    Flows --> Known{Does the map know which skills walked it?}
+    Known -->|No| Unknown[Can't tell: its next walk records it]
+    Known -->|Yes| Walked{Did the files that make its clips, or the web recorder, change since?}
+    Walked -->|Yes| Walk[Walk it again]
+    Walked -->|No| Kept[Its walk still holds]
+```
+
+- **Each draw stamps the map,** in `drawn-with.json` in its folder: the skills' commit, and a fingerprint of the files that drew its page. `map_pages.py` stamps the pages the same way. A run also stamps each flow that it walked, with the files that made its clips. A landing carries the change's stamps into its parent's map. The stamps are no part of the map's digests, so they never make two maps differ.
+- **The fingerprint is of the files, not of the commit.** So a commit that changed only a `SKILL.md`, or another skill, needs nothing, and a change not committed yet counts too. The files are the script that draws the part and every module beside it that it imports, so a new module counts once a script imports it:
+
+  | Part | Drawn by | Takes |
+  | --- | --- | --- |
+  | The map's page | `flow_map.py`, with the page's `assets/` | `flow_map.py <map folder>` |
+  | Its pages | `map_pages.py` | `map_pages.py <map folder>`, which draws the map too |
+  | A flow's walk | `flow_sheets.py`, with web-browser-tests' recorder in its `assets/` | a walk of that flow. A changed recorder is copied into the tests' repository first |
+- **`--draw` draws each map that needs it again,** parents before their children. It changes no flow and walks nothing. A map that can't be drawn doesn't stop the others: it prints the map's command, to run by hand.
+- **It lists the commits** since the oldest stamp, that touched those files. A stamp from a commit that this checkout doesn't have, such as one not pushed from the other computer, can't be listed, and the report says so.
+- **A map from before the stamps** is drawn again, and its flows are "can't tell". A flow that a change of how a test is written needs walked again shows nowhere here, since that change is in the tests' repository: read the change's commit to tell.
+- **A snapshot in `landed/`** stays as it was kept. Draw one again by hand, as [Compare two maps](#compare-two-maps) says.
+
+**Why ask before walking:** most changes to this skill change how the map is drawn, which a draw from the flows the map keeps takes in within seconds. A walk takes minutes for each flow, and needs the emulator or the test browser.
 
 ### Open the map for the user
 

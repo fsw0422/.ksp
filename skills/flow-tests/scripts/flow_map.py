@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 
 from compare_data import embedded  # noqa: E402
 from descriptions import notes, rules_of  # noqa: E402
+import drawn_with  # noqa: E402
 import family  # noqa: E402
 from landing import land, page_clash_line  # noqa: E402
 import map_digests  # noqa: E402
@@ -74,7 +75,7 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
     if at := tests_log.walked_at(saved):
         saved['walked_at'] = at
     save(folder, saved)
-    draw_map(folder, saved, changed, code_notes)
+    draw_map(folder, saved, changed, code_notes, walked=run)
     if change.code:
         print(f'For the commit of this walk: {map_log.code_line(saved["log"])}')
     if kept := snapshots.walked(folder, saved):
@@ -118,6 +119,7 @@ def land_in_parent(folder, checkouts):
     draw every other change's map on it again, so each shows what landed."""
     up_to_date(family.parent_of(folder, load(folder)))
     parent, up, changed = land(folder, checkouts)
+    drawn_with.carry(folder, parent, load(folder).get('own', {}))
     print(f'Landed in {parent}.')
     draw_map(parent, up, changed)
     kept, new = snapshots.after(parent, folder, checkouts)
@@ -149,8 +151,8 @@ def up_to_date(parent):
             draw_again(parent, None)
 
 
-def draw_map(folder, saved, changed, code_notes=()):
-    """Write the page and the list of its pictures, and report."""
+def draw_map(folder, saved, changed, code_notes=(), walked=()):
+    """Write the page and the list of its pictures, stamp which skills drew it, and report."""
     clashing = family.clashes(folder, saved)
     marked = {name: {**flow, 'name': name, **({'stale': True} if name in clashing else {})}
               for name, flow in saved['flows'].items()}
@@ -167,6 +169,7 @@ def draw_map(folder, saved, changed, code_notes=()):
     page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), tabs,
                 embedded(folder, saved))
     (folder / 'index.html').write_text(page, encoding='utf-8')
+    drawn_with.drew_map(folder, saved['flows'], walked)
     shown = sorted({picture for screen in screens for picture in screen.own.values()} | set(tabs.pictures))
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
     report(folder, flows, len(screens), shown, changed)
