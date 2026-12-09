@@ -55,13 +55,20 @@
     return [branches > 1 ? row.label : '', row.head ? 'head' : ''].filter(Boolean).join(' ');
   };
 
-  // A map's name, as the bar shows it: its branch, and "head" or what its snapshot is named by.
-  C.runLabel = function (heads, id) {
+  // A run's name, as the bar and the comparison show it: the commit of the flow tests that it walked, or else when
+  // it walked, and "(head)" for a branch's map now, such as "2cb957d" or "122a64e (head)". Its branch comes first
+  // where the family has several, such as "pause-limit 4c1d2e9 (head)".
+  C.runName = function (heads, id) {
+    function named(head, run, isHead) {
+      var tests = ((run && run.repositories) || []).filter(function (one) { return one.role === 'tests'; })[0];
+      var at = tests ? tests.commit.slice(0, 7) : run && run.walked ? 'walked ' + run.walked : 'a run kept earlier';
+      return (heads.length > 1 ? head.map.label + ' ' : '') + at + (isHead ? ' (head)' : '');
+    }
     for (var at = 0; at < heads.length; at++) {
       var head = heads[at];
-      if (head.map.id === id) return head.map.label + ' · head';
+      if (head.map.id === id) return named(head, runOf(head.map), true);
       for (var older = 0; older < head.snapshots.length; older++) {
-        if (head.snapshots[older].id === id) return head.map.label + ' · ' + head.snapshots[older].when;
+        if (head.snapshots[older].id === id) return named(head, head.snapshots[older].run, false);
       }
     }
     return '';
@@ -104,7 +111,7 @@
         event.stopPropagation();
         clicked(row);
       });
-      pick.setAttribute('aria-label', row.label + (row.head ? ' head' : '') + ', walked ' + (row.run.walked || 'at no known time'));
+      pick.setAttribute('aria-label', C.runName(heads, row.id) + ', walked ' + (row.run.walked || 'at no known time'));
       pick.disabled = Boolean(marks.fixedTo) && holds(row, marks.to);
       var walked = drawn.appendChild(el('td', 'walked'));
       walked.appendChild(pick);
@@ -144,7 +151,7 @@
         });
       });
       hint.textContent = marks.fixedTo ? 'Click a run to compare it with this map.'
-        : first ? 'From ' + C.runLabel(heads, first) + '. Now click the run to compare it with, or the same run again ' +
+        : first ? 'From ' + C.runName(heads, first) + '. Now click the run to compare it with, or the same run again ' +
           'to start over. A commit in bold differs from this run\'s.'
         : (marks.from ? 'Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s. ' : '') +
           'Click a run for "from", then one for "to".';

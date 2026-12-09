@@ -23,8 +23,8 @@
     C.showPicked = function (fromId) {
       from = fromId;
       picked.textContent = '';
-      picked.append(el('b', '', C.runLabel(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
-                    el('b', '', C.runLabel(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
+      picked.append(el('b', '', C.runName(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
+                    el('b', '', C.runName(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
     picked.addEventListener('click', function () { openRuns(family, from, on); });
@@ -61,8 +61,7 @@
     panel.textContent = '';
     panel.hidden = false;
     var between = el('p', 'between');
-    between.append(el('b', '', shown.from.label), ' ' + shown.from.when, el('span', 'arrow', ' → '),
-                   el('b', '', shown.to.label), ' ' + shown.to.when);
+    between.append(el('b', '', shown.from.name), el('span', 'arrow', ' → '), el('b', '', shown.to.name));
     panel.appendChild(between);
     shown.notes.forEach(function (note) { panel.appendChild(el('p', 'note', note)); });
     if (!shown.flows.some(function (flow) { return flow.status !== 'same'; })) {
@@ -273,7 +272,8 @@
       });
     }
     var line = el('p', 'compare-line');
-    line.append('From ', el('b', '', page.holder.label || 'the other map'), text || compared
+    line.append('From ', el('b', '', C.runName(C.heads || [], page.holder.id) || page.holder.label || 'the other map'),
+                text || compared
       ? ': this map has no sequence page for ' + id + '.' : ": its page for " + id + " couldn't be read.");
     article.insertBefore(line, article.firstChild);
     window.FlowSteps.ready(article);

@@ -66,8 +66,9 @@ class CompareRules(unittest.TestCase):
     def test_a_run_is_tagged_head_for_a_branch_s_map_now_and_with_its_branch_where_the_family_has_several(self):
         self.assertEqual([['main head', 'feature head', 'main', 'main'], 'head', ''], self.found['runs']['tags'])
 
-    def test_a_snapshot_is_named_by_the_commit_of_the_flow_tests_that_its_run_walked(self):
-        self.assertEqual(['main · head', 'main · c3c3c3c'], self.found['runs']['labels'])
+    def test_a_run_is_named_by_the_commit_of_the_flow_tests_that_it_walked_with_its_branch_only_among_several(self):
+        self.assertEqual(['main c5c5c5c (head)', 'main c3c3c3c', 'main a run kept earlier', 'c5c5c5c (head)', 'c3c3c3c'],
+                         self.found['runs']['names'])
 
 
 if __name__ == '__main__':

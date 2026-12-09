@@ -77,7 +77,7 @@ const cases = {
   async runs() {
     const run = (walked, tests, code) => ({ walked: walked, flows: { passed: 2 }, repositories: [
       { name: 'shop-e2e', commit: tests, role: 'tests' }, { name: 'app', commit: code, role: 'pages' }] });
-    const shot = (id, made) => ({ id: id, at: '', run: made, when: made ? made.repositories[0].commit.slice(0, 7) : 'kept long ago' });
+    const shot = (id, made) => ({ id: id, at: '', run: made });
     const heads = [
       { map: { id: 'main', label: 'main', saved: { run: run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2') } }, depth: 0,
         snapshots: [shot('main-now', run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2')),
@@ -89,7 +89,8 @@ const cases = {
     const found = C.runsOf(heads);
     return { rows: found.rows.map((row) => [row.id, row.run.walked || '', (row.commits['shop-e2e'] || {}).commit || '']),
              stands: found.rows[0].ids, repositories: found.repositories, tests: found.tests,
-             ended: C.endedAs(found.rows[1].run.flows), labels: [C.runLabel(heads, 'main'), C.runLabel(heads, 'main-before')],
+             ended: C.endedAs(found.rows[1].run.flows), names: [C.runName(heads, 'main'), C.runName(heads, 'main-before'), C.runName(heads, 'main-old'),
+                     C.runName([heads[0]], 'main'), C.runName([heads[0]], 'main-before')],
              tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)] };
   },
 

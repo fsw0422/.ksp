@@ -26,7 +26,7 @@
     sheet.showModal();
   };
   function side(word, flow, shown) {
-    var where = shown.label + (shown.when ? ', ' + shown.when : '');
+    var where = shown.name;
     return flow ? word + ': ' + where + ', walked ' + flow.walked + '.' : 'Not on ' + where + '.';
   }
 

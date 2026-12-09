@@ -65,20 +65,12 @@
     return C.load(id).then(function (map) {
       if (!map) return heads;
       heads.push({ map: map, depth: depth, snapshots: (map.saved.snapshots || []).map(function (snapshot) {
-        return { id: folder(snapshot.folder, id), at: snapshot.at, run: snapshot.run || null, when: named(snapshot) };
+        return { id: folder(snapshot.folder, id), at: snapshot.at, run: snapshot.run || null };
       }) });
       return (map.saved.children || []).reduce(function (chain, child) {
         return chain.then(function () { return down(folder(child, id), depth + 1, heads, seen); });
       }, Promise.resolve()).then(function () { return heads; });
     });
-  }
-
-  // What a snapshot is named by: the commit of the flow tests that its run walked, or else when it walked, or else
-  // the name that it was kept under.
-  function named(snapshot) {
-    var run = snapshot.run || { repositories: [] };
-    var tests = run.repositories.filter(function (repository) { return repository.role === 'tests'; })[0];
-    return tests ? tests.commit.slice(0, 7) : run.walked ? 'walked ' + run.walked : snapshot.name;
   }
 
   // Each map's name: its branch's folder, as in flow-map/<branch>/<platform>/, and the platform too where two
@@ -101,17 +93,17 @@
     return decodeURIComponent(parts[parts.length - back] || parts[parts.length - 1] || id);
   }
 
-  // A map and its name, as the selectors list it: a branch's head, or one of its snapshots.
+  // A map, its branch's name, and its run's name: a branch's head, or one of its snapshots.
   C.find = function (family, id) {
     for (var at = 0; at < family.heads.length; at++) {
       var head = family.heads[at];
-      if (head.map.id === id) return Promise.resolve({ map: head.map, label: head.map.label, when: 'head' });
+      if (head.map.id === id) return Promise.resolve({ map: head.map, label: head.map.label, name: C.runName(family.heads, id) });
       for (var older = 0; older < head.snapshots.length; older++) {
         var snapshot = head.snapshots[older];
         if (snapshot.id === id) {
           return C.load(id).then(function (map) {
             if (map) map.label = snapshot.label;
-            return map && { map: map, label: snapshot.label, when: snapshot.when };
+            return map && { map: map, label: snapshot.label, name: C.runName(family.heads, id) };
           });
         }
       }

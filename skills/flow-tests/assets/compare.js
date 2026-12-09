@@ -9,6 +9,7 @@
 
   C.family().then(function (found) {
     family = found;
+    C.heads = family ? family.heads : [];
     var choices = family ? family.heads.reduce(function (sum, head) { return sum + 1 + head.snapshots.length; }, 0) : 0;
     if (choices < 2) return;  // a map alone has nothing to compare with
     C.drawBar(family, idOf(state.from), { pick: pick, only: showOnly, branches: branches });
@@ -98,7 +99,7 @@
   }
   function me() {
     return C.find(family, family.here).then(function (found) {
-      return found || C.load(family.here).then(function (map) { return { map: map, label: 'this map', when: '' }; });
+      return found || C.load(family.here).then(function (map) { return { map: map, label: 'this map', name: 'this map' }; });
     });
   }
 
@@ -140,10 +141,10 @@
       page: function (page) { C.openTab(page.name); }
     });
     C.markBoard(result.flows);
-    C.compared = { pages: result.pages, from: result.from.label + ' ' + result.from.when };
+    C.compared = { pages: result.pages, from: result.from.name };
     if (!result.drawnPages) {
       result.drawnPages = true;
-      result.pages.forEach(function (page) { C.showPage(page, page.diff, result.from.label + ' ' + result.from.when); });
+      result.pages.forEach(function (page) { C.showPage(page, page.diff, result.from.name); });
     }
   }
 })(window.FlowCompare = window.FlowCompare || {});
