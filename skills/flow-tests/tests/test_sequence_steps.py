@@ -88,6 +88,23 @@ class ShowingTheSteps(unittest.TestCase):
                                  'The fields: Fields.ts:1'])
         self.assertIn('<li data-part="Web client"><p class="step"><b>Web client</b></p><div class="read">', text)
 
+    def test_a_json_object_in_a_step_s_data_shows_pretty_printed_as_a_block_of_its_own(self):
+        row = ('| 2 | `paid`, as saved. Walked, and saved: `{"paid":true,"lines":[1]}` and `{"paid":false}`. '
+               'Walked, and refused: `{"paid":"yes"}` | `server/api/Orders.java:44` |')
+        text, _, _ = draw(PAGE.replace('| 2 | `paid`, as saved | `server/api/Orders.java:44` |', row))
+        step = text[text.index('<li data-part="2">'):]
+        step = step[:step.index('</li>')]
+        self.assertIn('<p class="data"><code>paid</code>, as saved. Walked, and saved:</p>'
+                      '<pre class="data"><code>{\n  "paid": true,\n  "lines": [\n    1\n  ]\n}</code></pre>'
+                      '<pre class="data"><code>{\n  "paid": false\n}</code></pre>'
+                      '<p class="data">Walked, and refused:</p>'
+                      '<pre class="data"><code>{\n  "paid": &quot;yes&quot;\n}</code></pre>'.replace('&quot;', '"'), step)
+
+    def test_code_that_is_no_json_object_stays_in_its_line(self):
+        row = '| 2 | `{paid}` and `[1, 2` and `true` | `server/api/Orders.java:44` |'
+        text, _, _ = draw(PAGE.replace('| 2 | `paid`, as saved | `server/api/Orders.java:44` |', row))
+        self.assertIn('<p class="data"><code>{paid}</code> and <code>[1, 2</code> and <code>true</code></p>', text)
+
     def test_the_svg_gets_ids_of_its_own(self):
         text, _, _ = draw(PAGE)
         self.assertIn('id="p-shop-001-paying-1-diagram"', text)

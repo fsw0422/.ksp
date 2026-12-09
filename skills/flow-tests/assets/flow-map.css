@@ -293,6 +293,7 @@ dialog::backdrop { background: var(--veil); }
 .page .steps { list-style: none; padding: 0; }
 .page .steps li, .page .step-card { padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .page .steps p, .page .step-card p { margin: 0 0 6px; }
+.page pre.data { margin: 0 0 6px; padding: 6px 10px; }  /* a JSON value in a step's data */
 .page .step-card {
   position: absolute;
   z-index: 5;

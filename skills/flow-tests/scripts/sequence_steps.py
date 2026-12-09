@@ -13,6 +13,7 @@ opens row 1, and a click on the box "Web client" opens its row. Each place of a 
 its own, such as `Loader.ts:59` and then `Api.ts:74 send it`.
 """
 import html
+import json
 import re
 
 HEAD = ['Part', 'Data', 'Read from']
@@ -22,6 +23,8 @@ PARTICIPANT = re.compile(r'^\s*(?:participant|actor)\s+(\S+?)(?:\s+as\s+(.+?))?\
 AUTONUMBER = re.compile(r'^\s*autonumber(?:\s+(\d+))?(?:\s+(\d+))?\s*$')
 JOINS = re.compile(r'^(?:\s*(?:,|\band\b)\s*)+|(?:\s*(?:,|\band\b)\s*)+$')  # the commas and "and"s between places
 SENTENCE = re.compile(r'(?<=\.)\s+')
+AFTER_BLOCK = re.compile(r'^(?:\s*(?:[,.;]|\band\b)\s*)+')  # what joined a JSON block to the words after it
+BEFORE_BLOCK = re.compile(r'(?:\s*(?:,|\band\b)\s*)+$')  # and to the words before it
 LIST = '<ul class="steps{loose}"{hidden}>\n{items}</ul>\n'
 ITEM = '<li data-part="{part}"><p class="step">{head}</p>{data}<div class="read">{lines}</div></li>\n'
 
@@ -121,8 +124,40 @@ def head(name, messages):
 
 
 def data_of(data, inline):
-    text = inline(data.children or []).strip()
-    return f'<p class="data">{text}</p>' if text else ''
+    """A "Data" cell: its words, and each JSON object or array in it, such as a walked answer, as a block of its
+    own, pretty-printed. The commas, stops and "and"s that joined words to such a block go."""
+    pieces = []  # each a JSON block's text, or a run of the cell's other tokens
+    for child in data.children or []:
+        pretty = child.type == 'code_inline' and pretty_json(child.content)
+        if pretty:
+            pieces.append(pretty)
+        elif pieces and isinstance(pieces[-1], list):
+            pieces[-1].append(child)
+        else:
+            pieces.append([child])
+    blocks = []
+    for at, piece in enumerate(pieces):
+        if isinstance(piece, str):
+            blocks.append(f'<pre class="data"><code>{html.escape(piece, quote=False)}</code></pre>')
+            continue
+        text = inline(piece)
+        if at > 0:
+            text = AFTER_BLOCK.sub('', text)
+        if at < len(pieces) - 1:
+            text = BEFORE_BLOCK.sub('', text)
+        if text.strip():
+            blocks.append(f'<p class="data">{text.strip()}</p>')
+    return ''.join(blocks)
+
+
+def pretty_json(text):
+    """A JSON object or array, two spaces to a level, in its own order. None for anything else."""
+    if not text.strip().startswith(('{', '[')):
+        return None
+    try:
+        return json.dumps(json.loads(text), indent=2, ensure_ascii=False)
+    except ValueError:
+        return None
 
 
 def lines_of(read, inline):
