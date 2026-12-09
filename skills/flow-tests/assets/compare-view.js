@@ -252,6 +252,7 @@
     article.appendChild(line);
     article.appendChild(diff.content);
     article.classList.add('compared');
+    window.FlowSteps.ready(article);
     if (tab && diff.changes) tab.appendChild(el('span', 'delta', String(diff.changes)));
   };
   C.clearPages = function () {

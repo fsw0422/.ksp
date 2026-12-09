@@ -107,8 +107,12 @@
   function showSequence(name) {
     var dialog = sequenceDialog();
     dialog.querySelectorAll('.page').forEach(function (page) { page.hidden = page.id !== 'page-' + name; });
-    dialog.showModal();
+    // A spec ID on a sequence page opens another one in the same dialog, which then starts at its top again, as a
+    // new dialog does, with its Close button in focus.
+    if (dialog.open) dialog.querySelector('.sequence-sheet > button').focus();
+    else dialog.showModal();
     dialog.scrollTop = 0;
+    requestAnimationFrame(function () { dialog.scrollTop = 0; });
   }
   window.FlowMap = { sequenceDialog: sequenceDialog, showSequence: showSequence };
 

@@ -24,13 +24,67 @@
     node.setAttribute('data-part', part);
   }
 
+  // A spec ID, and the places where one stays plain text.
+  var ID = /\b[A-Z][A-Z0-9]*-\d+\b/g;
+  var PLAIN = 'code, pre, h1, h2, h3, h4, h5, h6, a, button, svg, .compare-line';
+
   // Each number and box that has a step gets its part. A number also gets a round target, bigger than its digits.
-  // A page that comes later, such as another map's in a comparison, gets them once it is in place.
+  // A page that comes later, such as another map's in a comparison, gets them once it is in place, and its spec IDs
+  // get their openers then too.
   function ready(root) {
     root.querySelectorAll('.page figure.sequence').forEach(readyFigure);
+    var pages = Array.prototype.slice.call(root.querySelectorAll('.page'));
+    if (root.matches && root.matches('.page')) pages.push(root);
+    pages.forEach(linkRules);
   }
   window.FlowSteps = { ready: ready };
   ready(document);
+
+  // A spec ID in a page's text, such as "the path of IDLESET-014", opens that ID's sequence page, when this map has
+  // one. The page's own IDs, IDs in code or headings, and the other map's page in a comparison stay plain text.
+  function sequenceOf(id) {
+    return Array.prototype.find.call(document.querySelectorAll('#sequence .page[data-rules]'), function (page) {
+      return page.dataset.rules.split(' ').indexOf(id) !== -1;
+    });
+  }
+  function linkRules(article) {
+    if (article.id === 'page-elsewhere') return;
+    var own = (article.dataset.rules || '').split(' ');
+    var walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        ID.lastIndex = 0;
+        if (!ID.test(node.nodeValue) || node.parentElement.closest(PLAIN)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    texts.forEach(function (text) { linkText(text, own); });
+  }
+  function linkText(text, own) {
+    var value = text.nodeValue, parts = document.createDocumentFragment(), from = 0, found = false, match;
+    ID.lastIndex = 0;
+    while ((match = ID.exec(value))) {
+      var page = own.indexOf(match[0]) === -1 && sequenceOf(match[0]);
+      if (!page) continue;
+      parts.append(value.slice(from, match.index), opener(match[0], page));
+      from = match.index + match[0].length;
+      found = true;
+    }
+    if (!found) return;
+    parts.append(value.slice(from));
+    text.replaceWith(parts);
+  }
+  function opener(id, page) {
+    var button = document.createElement('button');
+    var title = page.querySelector('h1');
+    button.type = 'button';
+    button.className = 'rule-link';
+    button.dataset.sequence = page.id.slice('page-'.length);
+    button.title = 'Show its sequence' + (title ? ': ' + plain(title) : '');
+    button.textContent = id;
+    return button;
+  }
 
   function readyFigure(figure) {
     if (figure.dataset.ready) return;
@@ -103,6 +157,12 @@
   }
 
   document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('.page .rule-link');
+    if (link) {
+      shut();
+      window.FlowMap.showSequence(link.dataset.sequence);
+      return;
+    }
     var hit = event.target.closest && event.target.closest('figure.sequence .step');
     if (hit) open(hit);
     else if (card && !card.contains(event.target)) shut();

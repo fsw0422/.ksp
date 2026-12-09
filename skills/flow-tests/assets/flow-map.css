@@ -125,6 +125,12 @@ body {
   text-underline-offset: 2px;
 }
 .rule button:hover { text-decoration-style: solid; }
+/* A spec ID in a page's text that has a sequence page opens it too. */
+.page .rule-link {
+  font: inherit; color: var(--pick); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 2px;
+}
+.page .rule-link:hover { text-decoration-style: solid; }
 .name {
   font-size: 12.5px;
   line-height: 1.3;
