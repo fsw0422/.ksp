@@ -295,6 +295,7 @@ dialog::backdrop { background: var(--veil); }
 .page .steps p, .page .step-card p { margin: 0 0 6px; }
 .page pre.json { margin: 0 0 6px; padding: 6px 10px; }  /* a JSON answer, in a step's data or a list item */
 .page li > pre.json { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 4px 0; }
+.page ul.places { margin: 2px 0 4px; padding-left: 18px; list-style: disc; }  /* places in the code that a page lists */
 .page .step-card {
   position: absolute;
   z-index: 5;
@@ -312,6 +313,7 @@ dialog::backdrop { background: var(--veil); }
 #sequence { box-sizing: border-box; width: calc(100vw - 32px); max-width: none; }
 #sequence .page > * { max-width: none; }
 #sequence .page li + li { margin-top: 10px; }  /* a note of several lines stands apart from the next */
+#sequence .page ul.places > li, .page ul.places > li { margin: 1px 0; padding: 0; background: none; border: 0; }  /* one place under the next */
 .sequence-sheet { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .sequence-sheet > button { align-self: flex-end; }
 #sequence .page { flex: none; overflow: visible; padding: 0; border: 0; background: none; }

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 from descriptions import rules_of  # noqa: E402
 from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
 from json_blocks import in_lists  # noqa: E402
-from place_lines import one_place_per_line  # noqa: E402
+from place_lines import one_place_per_line, out_of_paragraphs  # noqa: E402
 from map_folder import one_at_a_time  # noqa: E402
 from map_page import counted, picture_size  # noqa: E402
 from page_code import record  # noqa: E402
@@ -167,8 +167,9 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
     if rules_of(title):  # a sequence page: its notes, one sentence on each line
         one_per_line(tokens)
     in_lists(tokens)  # a JSON answer in a list item, as a block of its own
-    one_place_per_line(tokens)  # a list of places in the code, one on each line
+    one_place_per_line(tokens)  # a list of places in the code, as a bulleted list
     text = markdown.renderer.render(tokens, markdown.options, {})
+    text = out_of_paragraphs(text)  # a paragraph can't hold a list of places
     if read_parts and (reason := keep_parts(page.into, page.sources, read_parts)):
         page.notes.append(f"{page.address}.md: the boxes and arrows of its diagrams can't be read: {reason}. "
                           'A comparison of two maps shows their pictures only.')
