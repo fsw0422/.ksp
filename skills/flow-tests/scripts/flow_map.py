@@ -40,10 +40,11 @@ from page_tabs import Tabs  # noqa: E402
 from run_pictures import read_run, undrawn_clips  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
+import tests_log  # noqa: E402
 from walked_code import walked_on  # noqa: E402
 
 NO_RUN = {'new': [], 'again': [], 'gone': []}  # what changed when the page is drawn again without a run
-ON_ITS_OWN = argparse.Namespace(parent=None, code=[])  # a map that no change's options touch
+ON_ITS_OWN = argparse.Namespace(parent=None, code=[], tests=None)  # a map that no change's options touch
 
 
 def update(pictures, folder, title, every, change=ON_ITS_OWN):
@@ -67,9 +68,16 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
     saved['title'] = title or saved.get('title') or (parent and load(parent).get('title')) or 'Flow Map'
     changed = take_in(folder, saved, run, every)
     family.remember(folder, saved, run, every, code)
-    map_log.record(folder, saved, change.code)
+    map_log.record(saved, change.code)
+    tests_log.remember(saved, change.tests)
+    if at := tests_log.walked_at(saved):
+        saved['walked_at'] = at
     save(folder, saved)
     draw_map(folder, saved, changed, code_notes)
+    if change.code:
+        print(f'For the commit of this walk: {map_log.code_line(saved["log"])}')
+    if kept := snapshots.walked(folder, saved):
+        print(f"Kept the map as it is at {saved['walked_at']['commit'][:7]}, in {kept}")
 
 
 def draw_again(folder, title, change=ON_ITS_OWN):
@@ -87,8 +95,8 @@ def draw_again(folder, title, change=ON_ITS_OWN):
     build_on(folder, saved, change)
     if not saved.get('flows'):
         sys.exit(f'{folder / "flows.json"} keeps no flow, so there is no map to draw again.')
+    tests_log.remember(saved, change.tests)
     folder.mkdir(parents=True, exist_ok=True)
-    map_log.record(folder, saved, [])
     save(folder, saved)
     draw_map(folder, saved, NO_RUN)
 
@@ -151,6 +159,10 @@ def draw_map(folder, saved, changed, code_notes=()):
     screens = list(each(starts))
     tabs = Tabs(folder)
     map_digests.write(folder, saved)
+    tests_log.fill(saved)
+    snapshots.tie_head(folder, saved)
+    save(folder, saved)
+    tests_log.write(folder, saved)
     page = draw(saved.get('title') or 'Flow Map', flows, starts, place(starts), layout_for(folder, screens), tabs,
                 embedded(folder, saved))
     (folder / 'index.html').write_text(page, encoding='utf-8')
@@ -213,6 +225,9 @@ def main():
                         help="the map of the parent change, which this change's map builds on. The map keeps it")
     parser.add_argument('--code', type=resolved, action='append', default=[],
                         help='a checkout that the run walked, once for each, so the map knows which code it saw')
+    parser.add_argument('--tests', type=resolved,
+                        help="the checkout that holds the flow tests, such as the e2e repository's. The map keeps it, "
+                             'and its log shows that repository\'s commits')
     parser.add_argument('--land', action='store_true',
                         help="put a merged change's flows into its parent's map. Needs --code for each of the "
                              "parent's checkouts")
@@ -220,7 +235,7 @@ def main():
     folder = resolved(args.map)
     with one_at_a_time(folder):
         if args.land:
-            if args.pictures or args.all or args.parent or args.title:
+            if args.pictures or args.all or args.parent or args.title or args.tests:
                 parser.error('--land takes only the map folder and --code.')
             if not args.code:
                 parser.error("--land needs --code for each checkout of the parent's code, as merged.")

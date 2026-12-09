@@ -32,17 +32,20 @@
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };
-  // The graph of every map in the family, in a dialog. A pick closes it.
+  // The log of the flow tests' repository, with every map of the family on it, in a dialog. A pick closes it.
   function openGraph(family, from, on) {
     var sheet = document.getElementById('compare-graph') || document.body.appendChild(el('dialog', 'graph-dialog'));
     sheet.id = 'compare-graph';
     sheet.textContent = '';
     var inside = el('div', 'sheet');
     inside.appendChild(el('h2', '', 'Pick two maps to compare'));
-    inside.appendChild(C.drawGraph(family.heads, { from: from, to: family.here, fixedTo: family.embedded }, {
-      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
-    }));
+    var loading = inside.appendChild(el('p', 'hint', 'Reading the log…'));
     var buttons = el('div', 'buttons');
+    (family.embedded ? Promise.resolve(null) : C.testsLog(family.heads)).then(function (log) {
+      inside.replaceChild(C.drawGraph(family.heads, log, { from: from, to: family.here, fixedTo: family.embedded }, {
+        pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
+      }), loading);
+    });
     if (from) buttons.appendChild(C.button('', 'Compare nothing', function () { sheet.close(); on.pick('', family.here); }));
     buttons.appendChild(C.button('', 'Close', function () { sheet.close(); }));
     inside.appendChild(buttons);

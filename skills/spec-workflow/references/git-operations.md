@@ -40,8 +40,10 @@ Create the worktree with the [git-worktrees](../../git-worktrees/SKILL.md) scrip
 Start the branch's own flow map from each map that its parent has, one per platform, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. Name its folder after the branch, with any `/` as `-`, as the worktree's folder is:
 
 ```sh
-python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-initial-pause-limit/android --parent <workspace>/flow-map/001-initial/android
+python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-initial-pause-limit/android --parent <workspace>/flow-map/001-initial/android --tests <workspace>/shop-frontend-001-initial-pause-limit
 ```
+
+`--tests` names the branch's worktree of the repository that holds the flow tests: the frontend's for a story on a mock, or the e2e repository's for a `--from-code` run. The map's log then shows that repository's commits, with each walk on its commit, as [Say what a walk walked](writing-specs.md#say-what-a-walk-walked) describes.
 
 **Why:** each branch's runs then go into its own map, so a run on one branch never replaces or removes another branch's flows.
 

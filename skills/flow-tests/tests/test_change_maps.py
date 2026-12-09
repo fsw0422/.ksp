@@ -85,16 +85,6 @@ class BuildingOnTheParent(ChangeMapTest):
         self.assertIn("This change walked 0 flows and removed 0. From the parent's map,", out)
         self.assertIn(': 3 flows.', out)
 
-    def test_a_change_s_map_keeps_when_it_started_on_its_parent(self):
-        a = self.map_of('001-initial-pause')
-        draw_again(a, '--parent', str(self.parent))
-        since = json.loads((a / 'flows.json').read_text(encoding='utf-8'))['since']
-
-        draw(self.walk('a', 'pause'), a, '--parent', str(self.parent))
-
-        self.assertRegex(since, r'^\d{4}-\d\d-\d\d \d\d:\d\d$')
-        self.assertEqual(since, json.loads((a / 'flows.json').read_text(encoding='utf-8'))['since'])
-
     def test_the_parent_s_published_page_is_not_the_change_s(self):
         (self.parent / 'link.txt').write_text('https://example.com/parent-map\n')
         a = self.map_of('001-initial-pause')

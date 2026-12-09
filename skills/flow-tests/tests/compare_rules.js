@@ -72,23 +72,29 @@ const cases = {
     return Object.fromEntries(Object.entries(found).map(([id, page]) => [id, page.name]));
   },
 
-  // Where the log puts each map: main has two snapshots, from one landing, and two changes. "a" started after the
-  // landing, and has a change of its own with a snapshot. "b" doesn't say when it started.
+  // The log of the flow tests' repository: main, a merge of a short branch "g", and a branch "feature" off c3.
+  // main's head and its newest snapshot were walked on c5, and "feature" on f1 with changes not committed. One
+  // snapshot is from before maps kept their commit, and one was walked on a commit that an amend replaced by g1.
   async graph() {
-    const head = (label, depth, saved, snapshots) => ({ map: { id: label, label: label, saved: saved }, depth: depth,
-                                                         snapshots: snapshots || [] });
-    const shot = (id, name, at) => ({ id: id, name: name, at: at, commits: {} });
-    const found = C.graphOf([
-      head('main', 0, {}, [shot('main-after', 'after x landed', '2026-12-08 20:09'),
-                           shot('main-before', 'before x landed', '2026-12-08 20:09')]),
-      head('a', 1, { since: '2026-12-08 21:00' }),
-      head('a-1', 2, {}, [shot('a-1-old', 'after y landed', '2026-12-08 22:00')]),
-      head('b', 1, {}),
-    ]);
-    return { rows: found.rows.map((row) => row.id),
-             lanes: found.lanes.map((lane) => [lane.parent, lane.fork === undefined ? null : lane.fork, lane.top,
-                                                lane.end]),
-             label: C.dotLabel([head('main', 0, {}, [shot('main-after', 'after x landed', '')])], 'main-after') };
+    const commit = (name, parents) => ({ commit: name, tree: 't-' + name, parents: parents, subject: name, author: 'Kim', at: '',
+                                         branches: [], walked: {} });
+    const log = { repository: 'shop-e2e', commits: [commit('c5', ['c4']), commit('f1', ['c3']),
+                                                     commit('c4', ['c3', 'g1']), commit('g1', ['c3']), commit('c3', [])] };
+    const shot = (id, name, tests, tree) => ({ id: id, name: name, at: '', commits: {}, tests: tests, testsTree: tree });
+    const heads = [
+      { map: { id: 'main', label: 'main', saved: { walked_at: { commit: 'c5', dirty: false } } }, depth: 0,
+        snapshots: [shot('main-after', 'after x landed', 'c5'), shot('main-before', 'before x landed', 'c3'),
+                    shot('main-old', 'walked long ago', ''), shot('main-amended', 'walked before an amend', 'gone', 't-g1')] },
+      { map: { id: 'feature', label: 'feature', saved: { walked_at: { commit: 'f1', dirty: true } } }, depth: 1,
+        snapshots: [] },
+    ];
+    const found = C.graphOf(heads, log);
+    const sorted = (segments) => segments.map((one) => one.slice().sort());
+    return { lanes: found.rows.map((row) => [row.commit, row.lane]), widest: found.lanes,
+             maps: Object.fromEntries(found.rows.map((row) => [row.commit, row.maps.map((map) => map.label)])),
+             loose: found.loose.map((map) => map.label),
+             segments: sorted(C.segmentsOf(found.rows)).map((row) => row.map((one) => one.join(' '))),
+             label: C.dotLabel(heads, 'main-after') };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".

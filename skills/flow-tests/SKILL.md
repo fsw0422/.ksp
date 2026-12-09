@@ -251,7 +251,7 @@ A sheet shows one flow. The **flow map** shows every flow on one page: flows tha
 Draw it as the last step of a run with pictures, after the sheets, with this skill's script, then [open it for the user](#open-the-map-for-the-user). A run that only repeats one test to find a failure needs no map.
 
 ```sh
-python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all] [--code <checkout>]...
+python3 -I <this skill's folder>/scripts/flow_map.py <pictures folder> <map folder> [--title "<Project> Flow Map"] [--all] [--code <checkout>]... [--tests <checkout>]
 ```
 
 For example, a run of two flows, into a map that already held a third (made up):
@@ -265,6 +265,8 @@ The page uses 11 pictures, listed in /Users/kev/projects/shop/flow-map/001-initi
 ```
 
 - **It only draws.** It reads the run's pictures and writes into the map folder. It changes no test, no sheet, and nothing in a repository.
+- **`--tests` names the checkout that holds the flow tests,** such as the e2e repository's or the frontend's, so the [comparison's log](#compare-two-maps) shows that repository's commits. The map keeps it, so it's given once, and a change's map takes its own worktree of that repository. Each run then keeps the commit that it walked, and whether the checkout had changes not committed.
+- **A run with `--code` prints the line for its commit,** such as `For the commit of this walk: Walked-code: client 922e403, server f44912f`. The commit that holds the walk's tests ends its message with it, as Spec Workflow's [Say what a walk walked](../spec-workflow/references/writing-specs.md#say-what-a-walk-walked) describes.
 - **It creates the map, or updates it.** The map folder outlives the runs, so keep it outside the folder that a run cleans, such as `<workspace>/flow-map/<branch>/android/`. Where branches are worked on side by side, give each one its own map, as [A change's map](#a-changes-map) says. It keeps every flow the map has seen, each with a copy of its pictures. A flow that ran again gets its new pictures, and a flow that didn't run stays as it was. `--title` names the page, and the map keeps that name until another `--title` changes it.
 - **With only the map folder, it draws the page again** from the flows it has kept, such as after its parent's map changed: `python3 -I <this skill's folder>/scripts/flow_map.py <map folder>`. It takes in no run, and changes no flow. `--title` still renames the page. `--all` needs a run, so it's refused there.
 - **Keep one map for each platform,** when the workspace has more than one, such as `<workspace>/flow-map/<branch>/android/` and `<workspace>/flow-map/<branch>/web/`. A map draws every picture in the shape of its first one, and flows share a screen while their step names agree from the start, so an Android "Welcome" and a web "Welcome" would be drawn as one screen.
@@ -416,18 +418,20 @@ A map of a family, such as a parent's map and its changes' maps, has a **Compare
 Compare  [001-initial · head → 001-initial-verify-reminder · head ▾]  [ ] Only what changed  [Branches]
 ```
 
-- **Its button opens a log of the family,** as VS Code's or IntelliJ's Git log draws one, to pick the two maps on. Each row is a map: a branch's head, with its branch's tag, or a landed snapshot. Every head is on top, a change's above its parent's, and the snapshots are below, the newest first. Each branch has a line of its own colour on the left, which joins its parent's line at the newest snapshot from before the change started. Its map keeps that time as `since`, from `--parent`. Without it, the line joins below the parent's oldest row.
+- **Its button opens the Git log of the flow tests' repository,** as VS Code's or IntelliJ's Git log draws it: every branch's and tag's commits, the newest first, each in its lane of the graph, with its branches' tags. Each commit shows its subject, author, date and hash, and what its message says it walked, from its `Walked-on`, `Walked-flows` and `Walked-code` lines, or an older message's `Walked:` line.
+- **Each map sits on the commit that its run walked,** as a chip: a branch's head, or a snapshot. When the log no longer has that commit, the map sits on the newest commit with the same tree, such as the one that an amend made when it added the walk's lines to the message. A head with changes that weren't committed says so. A commit without a map is greyed, since there is nothing to compare it with. A map whose commit the log lacks, such as one walked before its map knew `--tests`, is listed below the log.
 
   ```text
-       Map                                  Commits                              Author Date
-    ●  [001-initial-verify-reminder] head   app 4c1d2e9 Remind before the end    Kim    2026-12-09 10:12
-  ● │  [001-initial] head                   app 122a64e Pause a lesson           Lee    2026-12-08 20:05
-  ○─┘  after pause landed                   app 122a64e Pause a lesson           Lee    2026-12-08 20:09
-  ○    before pause landed                                                              2026-12-08 20:09
+        Commit in shop-e2e                         Maps                                Walked                      Hash
+  ●     [pause-limit] Limit the pause to an hour   (pause-limit head)                  staging · 12 passed         4c1d2e9
+  │ ●   [main] Pause a lesson                      (main head) (after pause landed)    staging · 12 passed         122a64e
+  ├─┘
+  ●     Walk the player                            (before pause landed)               staging · 11 passed         2cb957d
+  ○     Set up shop-e2e                                                                                            bc0e45b
   ```
 
-- **The Commits column shows what each map was drawn on,** for each repository: its commit, subject and author, as the map keeps them in `log`. A run with `--code` records the checkouts it walked. A map drawn without one keeps what it has, or else takes the checkouts that its pages were read from. A landing records the checkouts it landed on, in the parent's map and its "after" snapshot. A snapshot from before maps kept a log shows its commits' hashes only.
-- **Click one row for "from", then another for "to".** A click on the same row again starts over. The log marks "from" in amber and "to" in blue, and "Compare nothing" ends the comparison. A page that holds its parent's map, such as a published one, keeps itself as "to", so one click picks "from".
+- **Each draw writes the log** into `tests-log.json`, from the kept checkout, or its repository's main checkout once that's gone. The page shows the newest log that any map of the family wrote.
+- **Click one map for "from", then another for "to".** A click on a commit's row picks its first map. A click on the same map again starts over. The log marks "from" in amber and "to" in blue, and "Compare nothing" ends the comparison. A page that holds its parent's map, such as a published one, keeps itself as "to", so one click picks "from".
 - **The page is always "to".** Picking another "to" opens that map's page, with the "from" picked. The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
 - **A list beside the screens sorts each flow:** added, edited, removed, walked again, and the same. A button opens its steps, "before" beside "after", with the words that changed marked. A removed flow shows in the list only, with its old steps one click away. A step without a screen shows its whole text, wrapped, "before" beside "after".
 - **A spec ID opens its sequence page there too,** in a step's card and in Branches, as on the map: this map's page, or, when only the other map has one, such as a page that the change removed, that map's page, with a line that names its map. An ID without a page stays plain text. A snapshot drawn before sequence pages had IDs to open them shows its IDs as plain text, until it is [drawn again](#compare-two-maps).
@@ -451,7 +455,9 @@ flowchart TD
 
 What keeps a comparison true:
 
-- **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The newest 5 stay. A snapshot shares its pictures with the map as hard links, so it takes little room. The log shows each snapshot as a row on its map's line.
+- **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The "after" snapshot sits on the flow tests' commit that the change landed as, and the "before" one on the commit that the map was walked on before. The newest 20 stay. A snapshot shares its pictures with the map as hard links, so it takes little room.
+- **A run on a commit of the flow tests keeps a snapshot too,** as `landed/<time>-walked-at-<commit>`, when the checkout has no changes that aren't committed. So the log can compare every walked commit later, after the map has moved on. A run that left the map the same as its newest snapshot, on the same commit, keeps none.
+- **A snapshot from before maps kept their commit** gets one when the map is drawn with `--tests`: the commit that it names in that repository, or, for the map from before a landing, the first parent of the landing's commit. A map whose walks are those of its newest snapshot is on that snapshot's commit.
 - **A snapshot can be drawn again with the current skill,** so its page looks like the map's after the skill changed: `map_pages.py <map folder>/landed/<snapshot>`. That writes only its `index.html` and its pages' `page.html` and `page.json`, which are its own copies. Its flows, digests and pictures stay as they were, and so do the map's, which shares those pictures.
 - **After a landing, every other change's map on that parent is drawn again,** and its own children too, so each takes in what the parent got. Until a change's map is drawn again, the page still compares it with its parent's map as it is now, and says that the map was drawn before its parent last changed. A map that can't be drawn again doesn't stop the others: the report says why, with its command, such as `Couldn't draw it again (FileNotFoundError: …). Draw it by hand: flow_map.py <map folder>`. Tell the user, and run the command once the cause is fixed, unless that map's folder was on its way to the Trash.
 - **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.

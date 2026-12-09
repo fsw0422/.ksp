@@ -50,18 +50,22 @@ class CompareRules(unittest.TestCase):
         self.assertEqual(self.found['rulePages'], {'AUDIO-001': 'a-open', 'AUDIO-002': 'a-open',
                                                    'AUDIO-003': 'b-pause'})
 
-    def test_the_log_puts_the_heads_on_top_the_deepest_first_then_the_snapshots_newest_first(self):
+    def test_the_log_gives_each_commit_the_lane_that_git_s_graph_does(self):
         found = self.found['graph']
-        self.assertEqual(['a-1', 'a', 'b', 'main', 'a-1-old', 'main-after', 'main-before'], found['rows'])
+        self.assertEqual([['c5', 0], ['f1', 1], ['c4', 0], ['g1', 2], ['c3', 0]], found['lanes'])
+        self.assertEqual(3, found['widest'])
+
+    def test_its_lines_run_from_each_dot_to_its_parents_and_past_the_rows_between(self):
+        # Each line: from lane, to lane, and the lane whose colour it takes. g1 and f1 join c3's dot in lane 0.
+        self.assertEqual([['0 0 0'], ['0 0 0', '1 1 1'], ['0 0 0', '0 2 2', '1 1 1'], ['0 0 0', '1 0 1', '2 0 2'], []],
+                         self.found['graph']['segments'])
+
+    def test_each_map_sits_on_its_commit_or_on_one_with_its_tree_and_one_without_either_is_loose(self):
+        found = self.found['graph']
+        self.assertEqual({'c5': ['main head', 'after x landed'], 'f1': ['feature head, with changes not committed'],
+                          'c4': [], 'g1': ['walked before an amend'], 'c3': ['before x landed']}, found['maps'])
+        self.assertEqual(['walked long ago'], found['loose'])
         self.assertEqual('main · after x landed', found['label'])
-
-    def test_a_change_s_line_joins_its_parent_s_at_the_newest_snapshot_from_before_it_started(self):
-        # Each lane: its parent, the row where it joins its parent's line, its head's row, and where its line ends.
-        # "a" started after the landing, so it joins at "main-after". "b" doesn't say when, so it joins below main's
-        # oldest row. Nor does "a-1", so it joins below its own oldest row, as "a" has no row that low.
-        self.assertEqual([[None, None, 3, 6.5], [0, 5, 1, 4.5], [1, 4.5, 0, 4], [0, 6.5, 2, 2]],
-                         self.found['graph']['lanes'])
-
 
 if __name__ == '__main__':
     unittest.main()

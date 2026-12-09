@@ -259,6 +259,25 @@ Git doesn't fold: `git merge --squash` only lists the branch's messages one afte
 
 > Example: `initial-retained-audio` has three commits. The first decides "keep the audio for 30 days". The second changes that to "keep it until the learner deletes the Class", because a learner can't tell which Classes they'll want later. The third fixes a test. The squash's message has one record: keep it until the learner deletes the Class. Nothing in it says that the decision was ever another one.
 
+### Say what a walk walked
+
+A commit of flow tests that were walked ends its message with what the walk ran, in fixed lines before its `Co-Authored-By` line. The flow map's [log](../../flow-tests/SKILL.md#compare-two-maps) shows them beside the commit, so its reader sees what each walk ran without opening the message:
+
+```text
+Walked-on: staging-eu02
+Walked-code: client 922e403, server f44912f
+Walked-flows: 28 passed
+```
+
+- **`Walked-on`:** the environment, such as `staging-eu02`, or `this machine`.
+- **`Walked-code`:** the commits of the product that ran, as the map's run prints them: `For the commit of this walk: Walked-code: …`. Leave it out when they aren't known, such as for an environment that doesn't say which version it runs.
+- **`Walked-flows`:** how many flows passed, and how many failed, such as `27 passed, 1 failed`.
+- **They go in the repository that holds the flow tests:** the e2e repository for a `--from-code` run, or the frontend for a story on a mock. Its checkout is the one that the map's run takes as `--tests`.
+- **Commit the tests, walk them, then add the lines** with `git commit --amend -F <file>`, before the commit is pushed. The amend changes only the message, so the commit keeps the tree that was walked, and the map finds its commit by that tree. A walk of changes that aren't committed sits on no commit.
+- **A squash keeps them,** as the newest walk of the branch, since that's what the squashed tree was walked as. Fold them like the rest of the message.
+
+> Example: a change adds two flows to the e2e repository. Its commit is made, the run walks all 30 flows on `staging-eu02`, and the commit is amended to end with `Walked-on: staging-eu02` and `Walked-flows: 30 passed`. The map's log shows "staging-eu02 · 30 passed" on that commit, with the change's map on it.
+
 ### A message on main never changes
 
 - **Once a squash is on `main`, its message is the record.** Never amend it, and never rewrite `main`.
