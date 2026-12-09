@@ -407,7 +407,7 @@ Under each sequence diagram, the page has a table of its steps, `| Part | Data |
   ```
 
 - **The map's page still loads nothing.** The SVG is part of the page, with IDs of its own, so two diagrams never share an arrowhead.
-- **A comparison of two maps keeps each sequence's SVG,** before and after side by side, so a click on a number or a box opens its card there too: the old diagram opens the old step, and the new one the new step. The old SVG's IDs get an end of their own, so the two still share no arrowhead. Under them, the steps line up one by one, as a table's rows do, and a changed step marks its changed words line by line, in its card as well.
+- **A comparison of two maps keeps each sequence's SVG,** before and after side by side, so a click on a number or a box opens its card there too: the old diagram opens the old step, and the new one the new step. The old SVG's IDs get an end of their own, so the two still share no arrowhead. The steps don't show under them, as on the map, since each one opens from its number or box, and a changed step's card marks its changed words line by line. On a page that changed, each number or box whose step was added, changed or removed is ringed in green, amber or red, so the reader sees which to open. A page that was added or removed rings none, since all of its steps were. A row that names nothing the diagram shows still shows under it, as on the map.
 - **A diagram without its SVG,** such as one drawn before, is drawn again. If it still has none, it shows as its picture, with its steps listed under it.
 
 Any other table, such as the commits at the top, or one under a flowchart, shows as a table.

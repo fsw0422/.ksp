@@ -33,9 +33,12 @@
         var node = drawPiece(step, status, got[2], got[3]);
         if (piece.kind === 'tr' || piece.kind === 'li') {
           var wanted = piece.kind === 'tr' ? 'TABLE' : piece.list, kind = piece.kind === 'tr' ? '' : piece.listClass;
-          if (!open || open.tagName !== wanted || open.getAttribute('class') !== kind) {
+          if (!open || open.tagName !== wanted || open.getAttribute('class') !== kind
+              || open.hidden !== Boolean(piece.hidden)) {
             open = document.createElement(wanted);
             if (kind) open.setAttribute('class', kind);  // such as a sequence's steps, which its numbers open
+            open.hidden = Boolean(piece.hidden);  // as on the map: a sequence's steps open from it, not under it
+            if (open.hidden) open.dataset.page = page.status;  // only a changed page rings its changed steps
             content.appendChild(wanted === 'TABLE' ? el('div', 'table') : open);
             if (wanted === 'TABLE') content.lastChild.appendChild(open);
           }
@@ -81,7 +84,8 @@
       } else if (node.matches('ul, ol')) {
         var listClass = (node.getAttribute('class') || '').trim();
         Array.prototype.forEach.call(node.children, function (item) {
-          found.push({ kind: 'li', list: node.tagName, listClass: listClass, node: item, key: 'li|' + plain(item) });
+          found.push({ kind: 'li', list: node.tagName, listClass: listClass, hidden: node.hidden, node: item,
+                       key: 'li|' + plain(item) });
         });
       } else if (node.matches('figure.diagram')) {
         var svg = node.querySelector('svg'), image = node.querySelector('img'), file;

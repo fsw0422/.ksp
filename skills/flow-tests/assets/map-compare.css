@@ -257,3 +257,12 @@ dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
 .runs td.commit .subject { margin-left: 8px; }
 .runs td.commit.differs code { font-weight: 700; color: var(--ink); }
 .runs-dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+/* In a comparison, a sequence's number or box whose step was added, changed or removed is ringed in its color. The
+   diagram is drawn on white in either scheme, so the colors are the light ones. */
+.page .sequence .step.added .step-target { stroke: #17734a; stroke-width: 3px; }
+.page .sequence .step.changed .step-target { stroke: #8a5a00; stroke-width: 3px; }
+.page .sequence .step.removed .step-target { stroke: #b3261e; stroke-width: 3px; }
+.page .sequence g.step.added rect.actor { stroke: #17734a; stroke-width: 3px; }
+.page .sequence g.step.changed rect.actor { stroke: #8a5a00; stroke-width: 3px; }
+.page .sequence g.step.removed rect.actor { stroke: #b3261e; stroke-width: 3px; }

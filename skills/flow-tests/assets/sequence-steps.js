@@ -23,9 +23,15 @@
     });
   }
 
-  function mark(node, part) {
+  function mark(node, part, figure) {
     node.classList.add('step');
     node.setAttribute('data-part', part);
+    // In a comparison of a changed page, the number or box shows how its step changed. On a page that was added or
+    // removed, every step was, so none is ringed.
+    var item = figure && stepOf(figure, part);
+    if (!item || item.parentNode.dataset.page !== 'changed') return;
+    var change = ['added', 'removed', 'changed'].find(function (kind) { return item.classList.contains(kind); });
+    if (change) node.classList.add(change);
   }
 
   // A spec ID, and the places where one stays plain text.
@@ -107,7 +113,7 @@
       number.parentNode.insertBefore(group, number);
       group.appendChild(target);
       group.appendChild(number);
-      mark(group, part);
+      mark(group, part, figure);
     });
     // A message's text opens its number's step, when each message has one line of text, so they pair in order.
     var texts = figure.querySelectorAll('text.messageText');
@@ -119,7 +125,7 @@
     }
     figure.querySelectorAll('text.actor').forEach(function (label) {
       var part = plain(label), box = label.parentNode;
-      if (has(part) && box.tagName.toLowerCase() === 'g') mark(box, part);
+      if (has(part) && box.tagName.toLowerCase() === 'g') mark(box, part, figure);
     });
   }
 
