@@ -22,6 +22,10 @@ A run with pictures goes like this:
 
 The platform only collects. This skill draws. So a web run and an Android run look the same on a sheet and on the map.
 
+**Catch up first.** Before the first walk or draw in a session, draw again each map that older skills drew, with `stale_maps.py --draw` on the workspace's `flow-map` folder, as [After the skills change](#after-the-skills-change) says. It takes seconds and walks nothing. Tell the user what it drew, and name each flow that it says to walk again, but walk it only when the user asks, or when the task walks it anyway.
+
+> Example: on another computer, after a pull of five commits that changed how the map is drawn, the user asks for a walk of Sign in. The check first draws `001-initial/android` and `001-initial-pause-limit/android` again, then the walk goes on.
+
 ## Set up the flow tests
 
 Flow tests live in the frontend repository, beside the screens and the fake that they walk. An API's flow tests live in the backend repository, beside its routes. A product that was built another way has no mock yet: a `--from-code` run writes its flow tests into the e2e repository, also when the product has tests of its own, and they walk the real product, as Spec Workflow's [Spec from code](../spec-workflow/references/spec-from-code.md#the-product-plays-the-mock) describes.
@@ -471,7 +475,7 @@ What keeps a comparison true:
 
 ### After the skills change
 
-After the skills change, such as after a pull of commits made on another computer, ask which maps they would draw differently, before walking anything again:
+After the skills change, such as after a pull of commits made on another computer, ask which maps they would draw differently, before walking anything again. [Catch up first](#flow-tests) runs this at the start of each session's first walk or draw:
 
 ```sh
 python3 -I <this skill's folder>/scripts/stale_maps.py <workspace>/flow-map [--draw]
