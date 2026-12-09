@@ -55,20 +55,20 @@
     return [branches > 1 ? row.label : '', row.head ? 'head' : ''].filter(Boolean).join(' ');
   };
 
-  // A run's name, as the bar and the comparison show it: the commit of the flow tests that it walked, or else when
-  // it walked, and "(head)" for a branch's map now, such as "2cb957d" or "122a64e (head)". Its branch comes first
-  // where the family has several, such as "pause-limit 4c1d2e9 (head)".
+  // A run's name, as the bar and the comparison show it: the date and time that it walked, such as
+  // "2026-12-08 13:04", or else the commit of the flow tests that it walked. Its branch comes first where the family
+  // has several, such as "pause-limit 2026-12-09 10:12".
   C.runName = function (heads, id) {
-    function named(head, run, isHead) {
+    function named(head, run) {
       var tests = ((run && run.repositories) || []).filter(function (one) { return one.role === 'tests'; })[0];
-      var at = tests ? tests.commit.slice(0, 7) : run && run.walked ? 'walked ' + run.walked : 'a run kept earlier';
-      return (heads.length > 1 ? head.map.label + ' ' : '') + at + (isHead ? ' (head)' : '');
+      var at = run && run.walked ? run.walked : tests ? tests.commit.slice(0, 7) : 'a run kept earlier';
+      return (heads.length > 1 ? head.map.label + ' ' : '') + at;
     }
     for (var at = 0; at < heads.length; at++) {
       var head = heads[at];
-      if (head.map.id === id) return named(head, runOf(head.map), true);
+      if (head.map.id === id) return named(head, runOf(head.map));
       for (var older = 0; older < head.snapshots.length; older++) {
-        if (head.snapshots[older].id === id) return named(head, head.snapshots[older].run, false);
+        if (head.snapshots[older].id === id) return named(head, head.snapshots[older].run);
       }
     }
     return '';
