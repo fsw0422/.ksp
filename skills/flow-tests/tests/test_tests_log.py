@@ -138,6 +138,21 @@ class ALanding(TestsLogTest):
         self.assertEqual(before['tests'], self.head(self.e2e, 'HEAD^'))  # the commit that the landing came after
         self.assertNotIn('tests', alone)
 
+    def test_a_snapshot_that_names_the_worktree_of_the_flow_tests_is_tied_to_its_commit(self):
+        self.commit(self.e2e, 'the squash', 'Pause a lesson\n')
+        worktree = self.root / 'shop-e2e-001-initial'
+        subprocess.run(['git', '-C', str(self.e2e), 'worktree', 'add', '-q', str(worktree), '-b', '001-initial'],
+                       check=True)
+        up = saved(self.parent)
+        # A landing names each checkout by its folder, so a worktree's folder, not the repository's name.
+        up['snapshots'] = [{'folder': 'landed/x-after', 'name': 'after pause landed', 'at': '',
+                            'commits': {worktree.name: self.head(self.e2e)[:7]}}]
+        (self.parent / 'flows.json').write_text(json.dumps(up), encoding='utf-8')
+
+        draw_again(self.parent, '--tests', str(worktree))
+
+        self.assertEqual(saved(self.parent)['snapshots'][0]['tests'], self.head(self.e2e))
+
     def test_a_landing_s_rows_name_the_commit_before_it_and_the_commit_it_landed_as(self):
         draw_again(self.parent, '--tests', str(self.e2e))
         before_it = self.head(self.e2e)

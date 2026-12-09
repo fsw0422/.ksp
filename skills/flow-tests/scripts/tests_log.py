@@ -49,7 +49,9 @@ def fill(saved):
         return
     name, shots = repository_of(checkout), saved.get('snapshots', [])
     for shot in shots:
-        if not shot.get('tests') and (named := shot.get('commits', {}).get(name)):
+        # A landing names each checkout by its folder: the repository's name, or a worktree's, such as shop-e2e-main.
+        commits = shot.get('commits', {})
+        if not shot.get('tests') and (named := commits.get(name) or commits.get(checkout.name)):
             shot['tests'] = git(checkout, 'rev-parse', '--verify', '--quiet', f'{named}^{{commit}}') or None
     for newer, shot in zip(shots, shots[1:]):
         if (not shot.get('tests') and newer.get('tests') and shot['name'].startswith('before ')
