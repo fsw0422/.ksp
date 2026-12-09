@@ -103,6 +103,14 @@ class OpeningAPlace(FlowMapTest):
         self.assertIn('>Main.ts:2</code>', self.page())
         self.assertIsNone(self.link())
 
+    def test_a_snapshot_s_places_open_in_the_checkouts_of_the_map_that_it_was_kept_from(self):
+        page_code.record(self.map, [('app', self.app)])
+        kept = self.map / 'landed' / 'x'
+        kept.mkdir(parents=True)
+        (kept / 'flows.json').write_text('{"flows": {}, "snapshot": {"of": "../.."}}', encoding='utf-8')
+
+        self.assertEqual(page_code.kept_by(kept)['app']['checkout'], str(self.app))
+
     def test_a_place_opens_its_line_in_the_kept_checkout(self):
         page_code.record(self.map, [('app', self.app)])
 

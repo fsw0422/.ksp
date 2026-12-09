@@ -2,7 +2,8 @@
 
 `map_pages.py --code client=<checkout>` keeps, in the map folder's page-code.json, the checkout that the pages were
 read from for each repository, and that repository's main checkout. A map that keeps none for a repository, such as
-a change's map that shows its parent's pages, takes its parent's.
+a change's map that shows its parent's pages, takes its parent's, and a snapshot those of the map
+that it was kept from.
 
 A place opens in the kept checkout while that folder is there, and otherwise in the main checkout, such as once a
 reading worktree is removed. A landing gives the parent's map the parent's checkouts, so a squash's worktree never
@@ -138,14 +139,22 @@ def changes(checkout, commit, inside):
 
 
 def kept_by(folder):
-    """The map's own checkouts, and for each repository that it keeps none of, its parent's, and so on."""
+    """The map's own checkouts, and for each repository that it keeps none of, its parent's, and so on. A snapshot
+    takes those of the map that it was kept from."""
     kept, seen = {}, set()
     while folder and folder not in seen:
         seen.add(folder)
         for repository, entry in own(folder).items():
             kept.setdefault(repository, entry)
-        folder = parent_of(folder, load(folder))
+        saved = load(folder)
+        folder = parent_of(folder, saved) or kept_from(folder, saved)
     return kept
+
+
+def kept_from(folder, saved):
+    """The map that a snapshot was kept from, or None for a map that is no snapshot."""
+    of = (saved.get('snapshot') or {}).get('of')
+    return (folder / of).resolve() if of else None
 
 
 def present(entry):

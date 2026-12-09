@@ -17,7 +17,7 @@
 
   // What shows under a page's tab, and a line on what changed. Resolves to {content, says, changes}.
   C.pageDiff = function (page) {
-    var loads = [page.was ? C.pageText(page.was) : '', page.now ? C.pageText(page.now) : '',
+    var loads = [page.was ? C.shownText(page.was) : '', page.now ? C.shownText(page.now) : '',
                  page.was ? C.pageParts(page.was) : {}, page.now ? C.pageParts(page.now) : {}];
     return Promise.all(loads).then(function (got) {
       var before = pieces(page.was, got[0] || ''), after = pieces(page.now, got[1] || '');
@@ -63,7 +63,11 @@
     if (!page) return [];
     var holder = new DOMParser().parseFromString('<div>' + text + '</div>', 'text/html').body.firstChild;
     var found = [];
-    function plain(node) { return node.textContent.replace(/\s+/g, ' ').trim(); }
+    function plain(node) {  // its words, without the links to the code, which one map may have and the other not
+      var words = node.cloneNode(true);
+      if (words.querySelectorAll) words.querySelectorAll('.editors').forEach(function (links) { links.remove(); });
+      return words.textContent.replace(/\s+/g, ' ').trim();
+    }
     Array.prototype.forEach.call(holder.children, function (node) {
       if (node.matches('.table')) {
         node.querySelectorAll('tr').forEach(function (row) {

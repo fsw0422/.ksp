@@ -201,6 +201,22 @@
     if (page.holder.pages) return Promise.resolve((page.holder.pages[page.name] || {}).html || '');
     return C.text(C.at(page.holder, 'pages/' + page.name + '/page.html'));
   };
+  // A drawn page's text as its map's page shows it, with the links to the code that its map drew. A page that its
+  // map's page doesn't hold, or a map whose page can't be read, gives the drawn text.
+  var shown = {};
+  C.shownText = function (page) {
+    if (page.holder.pages) return C.pageText(page);
+    var id = page.holder.id;
+    if (!shown[id]) {
+      shown[id] = C.text(C.at(page.holder, 'index.html')).then(function (text) {
+        return text && new DOMParser().parseFromString(text, 'text/html');
+      });
+    }
+    return shown[id].then(function (drawn) {
+      var article = drawn && drawn.getElementById('page-' + page.name);
+      return article ? article.innerHTML : C.pageText(page);
+    });
+  };
   C.pageParts = function (page) {
     if (page.holder.pages) return Promise.resolve((page.holder.pages[page.name] || {}).parts || {});
     return json(C.at(page.holder, 'pages/' + page.name + '/parts.json')).then(function (parts) { return parts || {}; });

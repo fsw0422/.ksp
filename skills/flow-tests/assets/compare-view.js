@@ -213,6 +213,7 @@
   // another "from" gives the IDs their openers again.
   var ID = /\b[A-Z][A-Z0-9]*-\d+\b/g;
   C.linkBoardRules = function (rules) {
+    C.boardRules = rules;
     document.querySelectorAll('#map .rule button.elsewhere').forEach(function (button) {
       button.replaceWith(document.createTextNode(button.textContent));
     });
@@ -243,40 +244,71 @@
       return page.dataset.rules.split(' ').indexOf(id) !== -1;
     });
   }
+  // In a comparison, `C.compared` holds its pages, each with the line that says what changed, as C.showPage shows it.
   C.openRule = function (id, page) {
     var own = ownPage(id);
-    if (own) window.FlowMap.showSequence(own.id.slice('page-'.length));
-    else C.pageText(page).then(function (text) { showElsewhere(id, page, text); });
+    if (own) { window.FlowMap.showSequence(own.id.slice('page-'.length)); return; }
+    var compared = C.compared && C.compared.pages.filter(function (one) { return one.name === page.name; })[0];
+    Promise.all([C.shownText(page), compared ? C.pageDiff(compared) : null]).then(function (got) {
+      showElsewhere(id, page, got[0], got[1] && { diff: got[1], from: C.compared.from });
+    });
   };
-  function showElsewhere(id, page, text) {
+  function showElsewhere(id, page, text, compared) {
     var sheet = window.FlowMap.sequenceDialog().querySelector('.sequence-sheet');
     var article = document.getElementById('page-elsewhere') || sheet.appendChild(el('article', 'page'));
     article.id = 'page-elsewhere';
-    article.innerHTML = text || '';
-    // Its pictures are the other map's.
-    article.querySelectorAll('img[src]').forEach(function (image) {
-      image.src = C.at(page.holder, image.getAttribute('src'));
-    });
-    article.querySelectorAll('[data-picture]').forEach(function (figure) {
-      figure.dataset.picture = C.at(page.holder, figure.dataset.picture);
-    });
+    article.classList.toggle('compared', Boolean(compared));
+    if (compared) {
+      article.textContent = '';
+      article.appendChild(changedLine(compared.from, compared.diff));
+      article.appendChild(compared.diff.content);  // its pictures are already the other map's
+    } else {
+      article.innerHTML = text || '';
+      // Its pictures are the other map's.
+      article.querySelectorAll('img[src]').forEach(function (image) {
+        image.src = C.at(page.holder, image.getAttribute('src'));
+      });
+      article.querySelectorAll('[data-picture]').forEach(function (figure) {
+        figure.dataset.picture = C.at(page.holder, figure.dataset.picture);
+      });
+    }
     var line = el('p', 'compare-line');
-    line.append('From ', el('b', '', page.holder.label || 'the other map'), text
+    line.append('From ', el('b', '', page.holder.label || 'the other map'), text || compared
       ? ': this map has no sequence page for ' + id + '.' : ": its page for " + id + " couldn't be read.");
     article.insertBefore(line, article.firstChild);
     window.FlowSteps.ready(article);
+    C.linkPageRules(article, C.boardRules || {});
     window.FlowMap.showSequence('elsewhere');
   }
+  function changedLine(fromLabel, diff) {
+    var line = el('p', 'compare-line');
+    line.append('Compared with ', el('b', '', fromLabel), ': ' + ({ same: 'nothing changed on this page',
+      'a new page': 'a new page, which it doesn\'t have', removed: 'this page was removed' }[diff.says] || diff.says) + '.');
+    return line;
+  }
+
+  // The spec IDs in the text of another map's page open their pages, as they do on the screens. IDs in code, in a
+  // heading or in a link stay plain text, as on this map's own pages.
+  var PLAIN = 'code, pre, h1, h2, h3, h4, h5, h6, a, button, svg, .compare-line';
+  C.linkPageRules = function (article, rules) {
+    var opens = C.ruleOpener(rules), texts = [];
+    var walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        ID.lastIndex = 0;
+        return ID.test(node.nodeValue) && !node.parentElement.closest(PLAIN) ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_REJECT;
+      }
+    });
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    texts.forEach(function (text) { linkText(text, opens); });
+  };
 
   C.showPage = function (page, diff, fromLabel) {
     var tab = tabOf(page.name), article = document.getElementById('page-' + page.name);
     if (!article) return;
     if (!(page.name in originals)) originals[page.name] = article.innerHTML;
-    var line = el('p', 'compare-line');
-    line.append('Compared with ', el('b', '', fromLabel), ': ' + ({ same: 'nothing changed on this page',
-      'a new page': 'a new page, which it doesn\'t have', removed: 'this page was removed' }[diff.says] || diff.says) + '.');
     article.textContent = '';
-    article.appendChild(line);
+    article.appendChild(changedLine(fromLabel, diff));
     article.appendChild(diff.content);
     article.classList.add('compared');
     window.FlowSteps.ready(article);

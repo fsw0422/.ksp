@@ -62,6 +62,7 @@
     C.hidePanel();
     C.progress('');
     var fromId = idOf(state.from);
+    C.compared = null;
     linkBoard(fromId);
     document.documentElement.classList.toggle('comparing', Boolean(fromId));
     if (!fromId) return;
@@ -139,6 +140,7 @@
       page: function (page) { C.openTab(page.name); }
     });
     C.markBoard(result.flows);
+    C.compared = { pages: result.pages, from: result.from.label + ' ' + result.from.when };
     if (!result.drawnPages) {
       result.drawnPages = true;
       result.pages.forEach(function (page) { C.showPage(page, page.diff, result.from.label + ' ' + result.from.when); });
