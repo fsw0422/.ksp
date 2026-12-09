@@ -16,6 +16,7 @@ import html
 import re
 
 from json_blocks import AFTER_BLOCK, BEFORE_BLOCK, block, pretty_json
+from place_lines import broken
 
 HEAD = ['Part', 'Data', 'Read from']
 ARROW = r'<<-{1,2}>>|-{1,2}>>|-{1,2}>|-{1,2}x|-{1,2}\)'
@@ -126,7 +127,7 @@ def data_of(data, inline):
     """A "Data" cell: its words, and each JSON object or array in it, such as a walked answer, as a block of its
     own, pretty-printed. The commas, stops and "and"s that joined words to such a block go."""
     pieces = []  # each a JSON block's text, or a run of the cell's other tokens
-    for child in data.children or []:
+    for child in broken(data.children or []):
         pretty = child.type == 'code_inline' and pretty_json(child.content)
         if pretty:
             pieces.append(pretty)
