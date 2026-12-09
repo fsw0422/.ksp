@@ -14,37 +14,41 @@
   C.drawBar = function (family, from, on) {
     var group = document.getElementById('compare');
     group.hidden = false;
-    group.innerHTML = '<label for="compare-from">Compare</label><select id="compare-from" autocomplete="off"></select>' +
-      '<span aria-hidden="true">→</span><select id="compare-to" aria-label="with" autocomplete="off"></select>' +
+    group.innerHTML = '<label for="compare-pick">Compare</label>' +
+      '<button type="button" id="compare-pick" class="picked" aria-haspopup="dialog"></button>' +
       '<label class="only"><input type="checkbox" id="compare-only"> Only what changed</label>' +
       '<button type="button" id="compare-branches">Branches</button>' +
       '<span id="compare-progress" class="progress" role="status"></span>';
-    var fromList = document.getElementById('compare-from'), toList = document.getElementById('compare-to');
-    fromList.appendChild(new Option('nothing', ''));
-    [fromList, toList].forEach(function (choices) {
-      family.heads.forEach(function (head) {
-        var branch = document.createElement('optgroup');
-        branch.label = '  '.repeat(head.depth) + head.map.label;
-        branch.appendChild(new Option(head.map.label + ' · head', head.map.id));
-        head.snapshots.forEach(function (snapshot) { branch.appendChild(new Option(snapshotLabel(snapshot), snapshot.id)); });
-        choices.appendChild(branch);
-      });
-    });
-    Array.prototype.forEach.call(fromList.options, function (option) { option.disabled = option.value === family.here; });
-    fromList.value = from;
-    toList.value = family.here;
-    toList.disabled = family.embedded;
+    var picked = document.getElementById('compare-pick');
+    C.showPicked = function (fromId) {
+      from = fromId;
+      picked.textContent = '';
+      picked.append(el('b', '', C.dotLabel(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
+                    el('b', '', C.dotLabel(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
+    };
+    C.showPicked(from);
+    picked.addEventListener('click', function () { openGraph(family, from, on); });
     document.getElementById('compare-branches').hidden = family.embedded;
-    fromList.addEventListener('change', function () { on.from(fromList.value); });
-    toList.addEventListener('change', function () { on.to(toList.value); });
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };
-  function snapshotLabel(snapshot) {
-    var commits = Object.keys(snapshot.commits).map(function (repository) {
-      return repository + ' ' + snapshot.commits[repository];
-    }).join(', ');
-    return [snapshot.label, snapshot.name, commits, snapshot.at.slice(0, 10)].filter(Boolean).join(' · ');
+  // The graph of every map in the family, in a dialog. A pick closes it.
+  function openGraph(family, from, on) {
+    var sheet = document.getElementById('compare-graph') || document.body.appendChild(el('dialog', 'graph-dialog'));
+    sheet.id = 'compare-graph';
+    sheet.textContent = '';
+    var inside = el('div', 'sheet');
+    inside.appendChild(el('h2', '', 'Pick two maps to compare'));
+    inside.appendChild(C.drawGraph(family.heads, { from: from, to: family.here, fixedTo: family.embedded }, {
+      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
+    }));
+    var buttons = el('div', 'buttons');
+    if (from) buttons.appendChild(C.button('', 'Compare nothing', function () { sheet.close(); on.pick('', family.here); }));
+    buttons.appendChild(C.button('', 'Close', function () { sheet.close(); }));
+    inside.appendChild(buttons);
+    sheet.appendChild(inside);
+    sheet.onclick = function (event) { if (event.target === sheet) sheet.close(); };
+    sheet.showModal();
   }
   C.progress = function (text) { document.getElementById('compare-progress').textContent = text; };
 

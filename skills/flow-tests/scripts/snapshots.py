@@ -15,7 +15,7 @@ from walked_code import git
 
 FOLDER = 'landed'
 KEEP = 5  # the newest snapshots that a map keeps
-FAMILY = ('parent', 'children', 'snapshots', 'own', 'gone', 'pages_brought', 'pages_own',
+FAMILY = ('parent', 'since', 'children', 'snapshots', 'own', 'gone', 'pages_brought', 'pages_own',
           'pages_gone')  # what ties a map to others, which a frozen copy doesn't have
 LEFT_OUT = {FOLDER, 'link.txt'}
 

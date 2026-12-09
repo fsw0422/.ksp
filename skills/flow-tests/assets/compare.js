@@ -11,7 +11,7 @@
     family = found;
     var choices = family ? family.heads.reduce(function (sum, head) { return sum + 1 + head.snapshots.length; }, 0) : 0;
     if (choices < 2) return;  // a map alone has nothing to compare with
-    C.drawBar(family, idOf(state.from), { from: pickFrom, to: pickTo, only: showOnly, branches: branches });
+    C.drawBar(family, idOf(state.from), { pick: pick, only: showOnly, branches: branches });
     document.documentElement.classList.toggle('only-changed', state.only);
     document.getElementById('compare-only').checked = state.only;
     compare();
@@ -35,11 +35,14 @@
     catch (error) { /* a page inside another page may not change its address */ }
   }
 
-  function pickFrom(id) { state.from = placeOf(id); remember(); compare(); }
-  // Another "to" is another map's page: it opens with the same "from". Picking the "from" side swaps the two.
-  function pickTo(id) {
-    var from = idOf(state.from) === id ? family.here : idOf(state.from);
-    location.href = id + search(from, state.only) + location.hash;
+  // Two dots picked on the graph. This page's map stays "to", and only "from" changes. Another "to" is another
+  // map's page, which opens with the "from" picked.
+  function pick(from, to) {
+    if (to !== family.here) { location.href = to + search(from, state.only) + location.hash; return; }
+    state.from = placeOf(from);
+    remember();
+    C.showPicked(from);
+    compare();
   }
   function showOnly(on) { state.only = on; remember(); document.documentElement.classList.toggle('only-changed', on); }
   function branches() {

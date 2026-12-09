@@ -23,7 +23,7 @@
 /* The bar */
 .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .compare > label:first-child { color: var(--soft); }
-.compare select, .compare button, .changes .steps {
+.compare button, .changes .steps {
   font: inherit;
   color: var(--ink);
   background: var(--card);
@@ -31,7 +31,9 @@
   border-radius: 6px;
   padding: 4px 9px;
 }
-.compare select { max-width: 17rem; min-width: 0; }
+.compare .picked { max-width: 40rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare .picked b { font-weight: 600; }
+.compare .picked .arrow, .compare .picked .open { color: var(--soft); }
 .compare button, .changes .steps { cursor: pointer; }
 .compare .only { display: flex; align-items: center; gap: 5px; margin-left: 6px; }
 .compare .progress { color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -228,3 +230,25 @@ del { background: var(--removed-soft); color: var(--removed); border-radius: 3px
 .branches-view .cell.new { color: var(--added); font-weight: 600; }
 .branches-view .cell.removed { color: var(--removed); font-weight: 600; }
 .branches-view .cell.has, .branches-view .cell.parent { color: var(--soft); }
+
+/* The graph that picks the two maps: a line for each branch, a dot for each of its maps */
+dialog.graph-dialog { max-width: min(96vw, 1500px); }
+.graph-view .hint { margin: 0 0 10px; color: var(--soft); }
+.graph-view .scroll { max-height: 68vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--board); }
+.graph { position: relative; min-width: 100%; }
+.graph svg { position: absolute; inset: 0; }
+.graph path { fill: none; stroke: var(--arrow); stroke-width: 2; }
+.graph .lane { position: absolute; left: 12px; width: 126px; font: 600 12.5px/18px var(--text); color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph .dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; padding: 0; border-radius: 50%;
+  border: 2px solid var(--arrow); background: var(--card); cursor: pointer; }
+.graph .dot.head { background: var(--arrow); }
+.graph .dot:hover:not(:disabled), .graph .dot:focus-visible { outline: 3px solid var(--pick); outline-offset: 2px; }
+.graph .dot.from { border-color: var(--edited); background: var(--edited); box-shadow: 0 0 0 4px var(--edited-soft); }
+.graph .dot.to { border-color: var(--pick); background: var(--pick); box-shadow: 0 0 0 4px rgb(31 79 209 / 0.25); }
+.graph .dot:disabled { cursor: default; }
+.graph .says { position: absolute; width: 160px; text-align: center; font: 11.5px/1.35 var(--text); color: var(--soft);
+  pointer-events: none; }
+.graph .says b { display: block; color: var(--ink); font-weight: 600; }
+.graph .says span { display: block; font-family: var(--data); font-size: 10.5px; }
+.graph-dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }

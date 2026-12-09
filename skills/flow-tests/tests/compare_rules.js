@@ -11,7 +11,7 @@ global.fetch = (address) => {
   const held = files[address];
   return Promise.resolve({ ok: held !== undefined, json: () => Promise.resolve(held), text: () => Promise.resolve('') });
 };
-['compare-diff.js', 'compare-maps.js', 'compare-flows.js'].forEach((name) => {
+['compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-graph.js'].forEach((name) => {
   vm.runInThisContext(fs.readFileSync(path.join(process.argv[2], name), 'utf8'), { filename: name });
 });
 const C = global.FlowCompare;
@@ -70,6 +70,25 @@ const cases = {
                              'b-pause': { name: 'b-pause', title: 'AUDIO-003: Pausing' } } };
     const found = C.rulePages([here, there, null]);
     return Object.fromEntries(Object.entries(found).map(([id, page]) => [id, page.name]));
+  },
+
+  // Where the graph puts each map: main has two snapshots, from one landing, and two changes. "a" started after the
+  // landing, and has a change of its own with a snapshot. "b" doesn't say when it started.
+  async graph() {
+    const head = (label, depth, saved, snapshots) => ({ map: { id: label, label: label, saved: saved }, depth: depth,
+                                                         snapshots: snapshots || [] });
+    const shot = (id, name, at) => ({ id: id, name: name, at: at, commits: {} });
+    const found = C.graphOf([
+      head('main', 0, {}, [shot('main-after', 'after x landed', '2026-12-08 20:09'),
+                           shot('main-before', 'before x landed', '2026-12-08 20:09')]),
+      head('a', 1, { since: '2026-12-08 21:00' }),
+      head('a-1', 2, {}, [shot('a-1-old', 'after y landed', '2026-12-08 22:00')]),
+      head('b', 1, {}),
+    ]);
+    return { columns: found.columns,
+             dots: Object.fromEntries(found.dots.map((dot) => [dot.id, [dot.lane, dot.column]])),
+             lanes: found.lanes.map((lane) => [lane.parent, lane.fork === undefined ? null : lane.fork]),
+             label: C.dotLabel([head('main', 0, {}, [shot('main-after', 'after x landed', '')])], 'main-after') };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".

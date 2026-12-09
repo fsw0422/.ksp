@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+from datetime import datetime
 
 from map_folder import load, pictures_of
 from page_family import bring_pages
@@ -18,7 +19,10 @@ def parent_of(folder, saved):
 
 
 def set_parent(folder, saved, parent):
-    """Make the parent's map the one that this map builds on. Only a new map, or one that has a parent, takes one."""
+    """Make the parent's map the one that this map builds on. Only a new map, or one that has a parent, takes one.
+
+    A new parent also sets `since`, the time the map started on it.
+    """
     if not (parent / 'flows.json').is_file():
         raise SystemExit(f'{parent} has no flows.json, so it is no map to build on.')
     if parent == folder or folder in ancestors(parent):
@@ -26,7 +30,10 @@ def set_parent(folder, saved, parent):
     if saved['flows'] and not saved.get('parent'):
         raise SystemExit(f'{folder} already keeps flows of its own, so it cannot take a parent. '
                          "Give the change's map a new folder.")
-    saved['parent'] = os.path.relpath(parent, folder)
+    place = os.path.relpath(parent, folder)
+    if saved.get('parent') != place:  # when it started on this parent, so the compare graph can draw where it forks
+        saved['since'] = f'{datetime.now():%Y-%m-%d %H:%M}'
+    saved['parent'] = place
 
 
 def ancestors(folder):

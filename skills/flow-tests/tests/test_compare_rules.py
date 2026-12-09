@@ -50,6 +50,18 @@ class CompareRules(unittest.TestCase):
         self.assertEqual(self.found['rulePages'], {'AUDIO-001': 'a-open', 'AUDIO-002': 'a-open',
                                                    'AUDIO-003': 'b-pause'})
 
+    def test_the_graph_puts_each_snapshot_in_its_own_column_by_time_and_every_head_in_the_last(self):
+        found = self.found['graph']
+        self.assertEqual(4, found['columns'])
+        self.assertEqual({'main-before': [0, 0], 'main-after': [0, 1], 'a-1-old': [2, 2],
+                          'main': [0, 3], 'a': [1, 3], 'a-1': [2, 3], 'b': [3, 3]}, found['dots'])
+        self.assertEqual('main · after x landed', found['label'])
+
+    def test_a_change_leaves_its_parent_s_line_after_the_last_dot_from_before_it_started(self):
+        # "a" started after the landing. "b" doesn't say when, so it leaves before the parent's first dot. Nor does
+        # "a-1", whose own snapshot is older than its parent's first dot, so it leaves before that snapshot.
+        self.assertEqual([[None, None], [0, 1.5], [1, 1.5], [0, -0.5]], self.found['graph']['lanes'])
+
 
 if __name__ == '__main__':
     unittest.main()

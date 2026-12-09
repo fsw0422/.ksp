@@ -413,10 +413,22 @@ Any other table, such as the commits at the top, or one under a flowchart, shows
 A map of a family, such as a parent's map and its changes' maps, has a **Compare** bar: "from" → "to". It shows what changed between two maps, such as between the parent's map and a change's map, or between the parent's map now and as it was before a change landed. The bar shows only where there is another map to compare with.
 
 ```text
-Compare  [001-initial · head ▾] → [001-initial-verify-reminder · head ▾]  [ ] Only what changed  [Branches]
+Compare  [001-initial · head → 001-initial-verify-reminder · head ▾]  [ ] Only what changed  [Branches]
 ```
 
-- **The page is always "to".** Picking another "to" opens that map's page, with the same "from". The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
+- **Its button opens a graph of the family,** to pick the two maps on. Each branch's map is a line, and each of its maps is a dot: a landed snapshot, with its time and commits, or its head, in the last column. A change's line leaves its parent's line where the change started, which its map keeps as `since` from `--parent`. A map from before `since` leaves before the parent's first dot.
+
+  ```text
+  001-initial                  ○───────────────────○─────────────────────┬───────● head
+                               before pause        after pause           │
+                               landed              landed                │
+                               12-08 20:09         12-08 20:09           │
+                                                   app 122a64e           │
+  001-initial-verify-reminder                                            └───────● head
+  ```
+
+- **Click one dot for "from", then another for "to".** A click on the same dot again starts over. The graph marks "from" in amber and "to" in blue, and "Compare nothing" ends the comparison. A page that holds its parent's map, such as a published one, keeps itself as "to", so one click picks "from".
+- **The page is always "to".** Picking another "to" opens that map's page, with the "from" picked. The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
 - **A list beside the screens sorts each flow:** added, edited, removed, walked again, and the same. A button opens its steps, "before" beside "after", with the words that changed marked. A removed flow shows in the list only, with its old steps one click away. A step without a screen shows its whole text, wrapped, "before" beside "after".
 - **A spec ID opens its sequence page there too,** in a step's card and in Branches, as on the map: this map's page, or, when only the other map has one, such as a page that the change removed, that map's page, with a line that names its map. An ID without a page stays plain text. A snapshot drawn before sequence pages had IDs to open them shows its IDs as plain text, until it is [drawn again](#compare-two-maps).
 - **The screens show it too:** a flow that the change added or edited is marked on the map, and "Only what changed" fades the rest.
@@ -439,7 +451,7 @@ flowchart TD
 
 What keeps a comparison true:
 
-- **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The newest 5 stay. A snapshot shares its pictures with the map as hard links, so it takes little room. The "from" selector lists each snapshot under its map.
+- **Each `--land` keeps the parent's map as a snapshot,** in `landed/<time>-after-<change>-landed/`, named by the commits of its `--code` checkouts. The first landing also keeps the map from before it, as `…-before-<change>-landed`. The newest 5 stay. A snapshot shares its pictures with the map as hard links, so it takes little room. The graph shows each snapshot as a dot on its map's line.
 - **A snapshot can be drawn again with the current skill,** so its page looks like the map's after the skill changed: `map_pages.py <map folder>/landed/<snapshot>`. That writes only its `index.html` and its pages' `page.html` and `page.json`, which are its own copies. Its flows, digests and pictures stay as they were, and so do the map's, which shares those pictures.
 - **After a landing, every other change's map on that parent is drawn again,** and its own children too, so each takes in what the parent got. Until a change's map is drawn again, the page still compares it with its parent's map as it is now, and says that the map was drawn before its parent last changed. A map that can't be drawn again doesn't stop the others: the report says why, with its command, such as `Couldn't draw it again (FileNotFoundError: …). Draw it by hand: flow_map.py <map folder>`. Tell the user, and run the command once the cause is fixed, unless that map's folder was on its way to the Trash.
 - **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.
