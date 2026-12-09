@@ -62,6 +62,7 @@
     C.hidePanel();
     C.progress('');
     var fromId = idOf(state.from);
+    linkBoard(fromId);
     document.documentElement.classList.toggle('comparing', Boolean(fromId));
     if (!fromId) return;
     C.progress('Comparing…');
@@ -84,6 +85,15 @@
     }).catch(function (error) {  // a file that the page can't read mustn't leave the bar on "Comparing…"
       if (current === shown) C.progress('The comparison stopped: ' + error.message);
     });
+  }
+  // The spec IDs on the screens that this map has no sequence page for open the page of the "from" map, or else
+  // of the family's maps, the first map first.
+  function linkBoard(fromId) {
+    var from = fromId ? C.find(family, fromId).then(function (found) { return found && C.view(found.map); })
+      : Promise.resolve(null);
+    Promise.all([from].concat(family.heads.map(function (head) { return C.view(head.map); }))).then(function (views) {
+      C.linkBoardRules(C.rulePages(views));
+    }).catch(function () { /* a map that the page can't read leaves its IDs as they are */ });
   }
   function me() {
     return C.find(family, family.here).then(function (found) {

@@ -208,6 +208,36 @@
       return button;
     };
   };
+  // A spec ID on a screen that this map has no sequence page for, such as on a snapshot kept before its map had
+  // sequence pages, opens another map's page, as C.ruleOpener does. `rules` comes from C.rulePages. A pick of
+  // another "from" gives the IDs their openers again.
+  var ID = /\b[A-Z][A-Z0-9]*-\d+\b/g;
+  C.linkBoardRules = function (rules) {
+    document.querySelectorAll('#map .rule button.elsewhere').forEach(function (button) {
+      button.replaceWith(document.createTextNode(button.textContent));
+    });
+    var opens = C.ruleOpener(rules);
+    document.querySelectorAll('#map .rule').forEach(function (rule) {
+      rule.normalize();
+      Array.prototype.filter.call(rule.childNodes, function (node) { return node.nodeType === Node.TEXT_NODE; })
+        .forEach(function (text) { linkText(text, opens); });
+    });
+  };
+  function linkText(text, opens) {
+    var value = text.nodeValue, parts = document.createDocumentFragment(), from = 0, found = false, match;
+    ID.lastIndex = 0;
+    while ((match = ID.exec(value))) {
+      var button = opens(match[0]);
+      if (!button) continue;
+      button.classList.add('elsewhere');
+      parts.append(value.slice(from, match.index), button);
+      from = match.index + match[0].length;
+      found = true;
+    }
+    if (!found) return;
+    parts.append(value.slice(from));
+    text.replaceWith(parts);
+  }
   function ownPage(id) {
     return Array.prototype.find.call(document.querySelectorAll('#sequence .page[data-rules]'), function (page) {
       return page.dataset.rules.split(' ').indexOf(id) !== -1;
