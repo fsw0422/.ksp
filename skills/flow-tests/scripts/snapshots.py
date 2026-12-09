@@ -11,6 +11,7 @@ import shutil
 from datetime import datetime
 
 from map_folder import SCREENS, load, save
+import map_log
 from walked_code import git
 
 FOLDER = 'landed'
@@ -24,7 +25,7 @@ def before_first(parent, change):
     """Before a map's first landing, keep it as it was, so that landing can be compared too."""
     up = load(parent)
     if not up.get('snapshots'):
-        keep(parent, up, f'before {name_of(change)} landed', {})
+        keep(parent, up, f'before {name_of(change)} landed', {}, up.get('log', {}))
         save(parent, up)
 
 
@@ -35,12 +36,13 @@ def after(parent, change, checkouts):
     newest = (up.get('snapshots') or [{}])[0].get('folder')
     if is_snapshot(newest) and same(parent / 'digests.json', parent / newest / 'digests.json'):
         return parent / newest, False
-    where = keep(parent, up, f'after {name_of(change)} landed', commits_of(checkouts))
+    up['log'] = map_log.log_of(checkouts)  # the parent's map is on the landed commits now
+    where = keep(parent, up, f'after {name_of(change)} landed', commits_of(checkouts), up['log'])
     save(parent, up)
     return parent / where, True
 
 
-def keep(folder, saved, name, commits):
+def keep(folder, saved, name, commits, log):
     """Copy the map into a snapshot, list it in `saved`, and let the oldest go past KEEP. Return its place."""
     now = datetime.now()
     stamp, number = f'{FOLDER}/{now:%Y-%m-%d-%H%M%S}-{slug(name)}', 1
@@ -49,7 +51,7 @@ def keep(folder, saved, name, commits):
         number += 1
         where = f'{stamp}-{number}'
     copy(folder, folder / where)
-    told = {'name': name, 'at': f'{now:%Y-%m-%d %H:%M}', 'commits': commits}
+    told = {'name': name, 'at': f'{now:%Y-%m-%d %H:%M}', 'commits': commits, 'log': log}
     frozen = {key: value for key, value in saved.items() if key not in FAMILY}
     save(folder / where, {**frozen, 'snapshot': {'of': os.path.relpath(folder, folder / where), **told}})
     saved['snapshots'] = [{'folder': where, **told}] + saved.get('snapshots', [])

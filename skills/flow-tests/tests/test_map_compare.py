@@ -166,6 +166,20 @@ class Snapshots(LandingTest):
         self.assertEqual(self.walked(before), {'pause': 'parent', 'player': 'parent', 'login': 'parent'})
         self.assertIn(f"Kept the parent's map as it is now, in {after}", out)
 
+    def test_each_map_keeps_the_commits_it_was_drawn_on_for_the_log(self):
+        self.walk_all()
+        walked = saved(self.a)['log']
+        land(self.a, self.code)
+
+        after, before = saved(self.parent)['snapshots']
+        commit = {'commit': self.short(self.code), 'subject': 'Work', 'author': 'Test'}
+        self.assertEqual({name: {key: value[key] for key in commit} for name, value in walked.items()},
+                         {'app-001-initial-pause': commit})
+        self.assertEqual(after['log'], saved(self.parent)['log'])
+        self.assertEqual(after['log']['app-001-initial-pause']['commit'], self.short(self.code))
+        self.assertRegex(after['log']['app-001-initial-pause']['at'], r'^\d{4}-\d\d-\d\d \d\d:\d\d$')
+        self.assertEqual(before['log'], {})  # the parent's map was never drawn on known code
+
     def test_a_snapshot_is_a_map_of_its_own_with_no_family(self):
         self.walk_all()
         land(self.a, self.code)
@@ -220,7 +234,7 @@ class Snapshots(LandingTest):
     def test_a_map_keeps_its_newest_snapshots_only(self):
         up = load(self.parent)
         for number in range(snapshots.KEEP + 2):
-            snapshots.keep(self.parent, up, f'landing {number}', {})
+            snapshots.keep(self.parent, up, f'landing {number}', {}, {})
 
         kept = [snapshot['name'] for snapshot in up['snapshots']]
         self.assertEqual(kept, [f'landing {number}' for number in range(snapshots.KEEP + 1, 1, -1)])

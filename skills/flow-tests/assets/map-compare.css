@@ -231,24 +231,36 @@ del { background: var(--removed-soft); color: var(--removed); border-radius: 3px
 .branches-view .cell.removed { color: var(--removed); font-weight: 600; }
 .branches-view .cell.has, .branches-view .cell.parent { color: var(--soft); }
 
-/* The graph that picks the two maps: a line for each branch, a dot for each of its maps */
-dialog.graph-dialog { max-width: min(96vw, 1500px); }
+/* The log that picks the two maps, as a Git log: a row for each map, each branch's line on the left */
+dialog.graph-dialog { width: min(96vw, 1500px); max-width: none; }
 .graph-view .hint { margin: 0 0 10px; color: var(--soft); }
 .graph-view .scroll { max-height: 68vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--board); }
-.graph { position: relative; min-width: 100%; }
-.graph svg { position: absolute; inset: 0; }
-.graph path { fill: none; stroke: var(--arrow); stroke-width: 2; }
-.graph .lane { position: absolute; left: 12px; width: 126px; font: 600 12.5px/18px var(--text); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.graph .dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; padding: 0; border-radius: 50%;
-  border: 2px solid var(--arrow); background: var(--card); cursor: pointer; }
-.graph .dot.head { background: var(--arrow); }
-.graph .dot:hover:not(:disabled), .graph .dot:focus-visible { outline: 3px solid var(--pick); outline-offset: 2px; }
-.graph .dot.from { border-color: var(--edited); background: var(--edited); box-shadow: 0 0 0 4px var(--edited-soft); }
-.graph .dot.to { border-color: var(--pick); background: var(--pick); box-shadow: 0 0 0 4px rgb(31 79 209 / 0.25); }
-.graph .dot:disabled { cursor: default; }
-.graph .says { position: absolute; width: 160px; text-align: center; font: 11.5px/1.35 var(--text); color: var(--soft);
-  pointer-events: none; }
-.graph .says b { display: block; color: var(--ink); font-weight: 600; }
-.graph .says span { display: block; font-family: var(--data); font-size: 10.5px; }
+.log { --columns: var(--graph) minmax(200px, 1.1fr) minmax(260px, 2fr) minmax(110px, 0.5fr) 128px; min-width: 860px; }
+.log .titles, .log .row { display: grid; grid-template-columns: var(--columns); align-items: center; column-gap: 12px; }
+.log .titles { position: sticky; top: 0; z-index: 3; padding: 6px 12px 6px 0; background: var(--card);
+  border-bottom: 1px solid var(--line); font: 600 11.5px/1.4 var(--text); color: var(--soft); }
+.log .rows { position: relative; }
+.log .lines { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
+.log .lines path { fill: none; stroke-width: 2; }
+.graph-dialog .log .row { width: 100%; height: 30px; margin: 0; padding: 0 12px 0 0; border: 0; border-radius: 0;
+  background: transparent; text-align: left; font: 12.5px/30px var(--text); color: var(--ink); cursor: pointer; }
+.graph-dialog .log .row:hover:not(:disabled) { background: var(--card); }
+.graph-dialog .log .row:focus-visible { outline: 2px solid var(--pick); outline-offset: -2px; }
+.graph-dialog .log .row:disabled { cursor: default; }
+.log .row.from { background: var(--edited-soft); }
+.log .row.to { background: rgb(31 79 209 / 0.18); }
+.log .row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log .row .graph { position: relative; height: 30px; overflow: visible; }
+.log .dot { position: absolute; top: 50%; z-index: 2; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box;
+  border-radius: 50%; border: 2px solid var(--lane); background: var(--board); }
+.log .dot.head { background: var(--lane); }
+.log .row.from .dot { box-shadow: 0 0 0 3px var(--edited); }
+.log .row.to .dot { box-shadow: 0 0 0 3px var(--pick); }
+.log .branch { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--line);
+  font: 600 11px/18px var(--text); color: var(--ink); vertical-align: 1px; }
+.log .commit + .commit::before { content: " · "; color: var(--soft); }
+.log .repository { color: var(--soft); }
+.log .commits code { font: 11.5px var(--data); color: var(--pick); }
+.log .author, .log .date { color: var(--soft); }
+.log .date { font-variant-numeric: tabular-nums; }
 .graph-dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }

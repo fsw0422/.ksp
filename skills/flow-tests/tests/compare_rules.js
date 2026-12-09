@@ -72,7 +72,7 @@ const cases = {
     return Object.fromEntries(Object.entries(found).map(([id, page]) => [id, page.name]));
   },
 
-  // Where the graph puts each map: main has two snapshots, from one landing, and two changes. "a" started after the
+  // Where the log puts each map: main has two snapshots, from one landing, and two changes. "a" started after the
   // landing, and has a change of its own with a snapshot. "b" doesn't say when it started.
   async graph() {
     const head = (label, depth, saved, snapshots) => ({ map: { id: label, label: label, saved: saved }, depth: depth,
@@ -85,9 +85,9 @@ const cases = {
       head('a-1', 2, {}, [shot('a-1-old', 'after y landed', '2026-12-08 22:00')]),
       head('b', 1, {}),
     ]);
-    return { columns: found.columns,
-             dots: Object.fromEntries(found.dots.map((dot) => [dot.id, [dot.lane, dot.column]])),
-             lanes: found.lanes.map((lane) => [lane.parent, lane.fork === undefined ? null : lane.fork]),
+    return { rows: found.rows.map((row) => row.id),
+             lanes: found.lanes.map((lane) => [lane.parent, lane.fork === undefined ? null : lane.fork, lane.top,
+                                                lane.end]),
              label: C.dotLabel([head('main', 0, {}, [shot('main-after', 'after x landed', '')])], 'main-after') };
   },
 

@@ -33,6 +33,7 @@ from landing import land, page_clash_line  # noqa: E402
 import map_digests  # noqa: E402
 from map_folder import load, one_at_a_time, save, take_in  # noqa: E402
 import map_kin  # noqa: E402
+import map_log  # noqa: E402
 from map_page import counted, draw, layout_for  # noqa: E402
 from page_family import page_clashes  # noqa: E402
 from page_tabs import Tabs  # noqa: E402
@@ -66,6 +67,7 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
     saved['title'] = title or saved.get('title') or (parent and load(parent).get('title')) or 'Flow Map'
     changed = take_in(folder, saved, run, every)
     family.remember(folder, saved, run, every, code)
+    map_log.record(folder, saved, change.code)
     save(folder, saved)
     draw_map(folder, saved, changed, code_notes)
 
@@ -86,6 +88,7 @@ def draw_again(folder, title, change=ON_ITS_OWN):
     if not saved.get('flows'):
         sys.exit(f'{folder / "flows.json"} keeps no flow, so there is no map to draw again.')
     folder.mkdir(parents=True, exist_ok=True)
+    map_log.record(folder, saved, [])
     save(folder, saved)
     draw_map(folder, saved, NO_RUN)
 
