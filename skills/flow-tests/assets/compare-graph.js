@@ -66,7 +66,7 @@
     function y(lane) { return TOP + lane * ROW; }
     var box = el('div', 'graph');
     box.style.width = (x(graph.columns - 1) + STEP) + 'px';
-    box.style.height = (y(graph.lanes.length - 1) + ROW - 20) + 'px';  // room for the last line's labels
+    box.style.height = (y(graph.lanes.length - 1) + ROW) + 'px';  // room for the last line's labels, up to 4 lines
     var lines = document.createElementNS(SVG, 'svg');
     lines.setAttribute('width', box.style.width.slice(0, -2));
     lines.setAttribute('height', box.style.height.slice(0, -2));
