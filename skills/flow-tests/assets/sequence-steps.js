@@ -8,15 +8,19 @@
 
   function plain(node) { return node.textContent.replace(/\s+/g, ' ').trim(); }
 
-  // The list of steps that the page drew after the diagram.
+  // The list of steps that the page drew after the diagram. In a comparison, a changed diagram's old and new SVG
+  // stand side by side, and their steps follow the pair.
   function stepsOf(figure) {
-    var node = figure.nextElementSibling;
+    var node = (figure.closest('.diagram-diff') || figure).nextElementSibling;
     while (node && !(node.matches('ul.steps') && !node.classList.contains('loose'))) node = node.nextElementSibling;
     return node;
   }
+  // In a comparison, the old SVG opens no step that only the new one has, and the new SVG none that was removed.
   function stepOf(figure, part) {
-    var steps = stepsOf(figure);
-    return steps && Array.prototype.find.call(steps.children, function (item) { return item.dataset.part === part; });
+    var steps = stepsOf(figure), other = figure.dataset.side === 'was' ? 'added' : 'removed';
+    return steps && Array.prototype.find.call(steps.children, function (item) {
+      return item.dataset.part === part && !item.classList.contains(other);
+    });
   }
 
   function mark(node, part) {

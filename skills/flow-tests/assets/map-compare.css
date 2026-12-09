@@ -193,8 +193,8 @@ del { background: var(--removed-soft); color: var(--removed); border-radius: 3px
 .page.compared tr.removed > * { background: var(--removed-soft); text-decoration: line-through; }
 .page.compared tr.removed > :first-child { box-shadow: inset 4px 0 0 var(--removed); }
 .page.compared tr.changed > :first-child { box-shadow: inset 4px 0 0 var(--edited); }
-.page.compared figure.diagram.added { border: 2px solid var(--added); text-decoration: none; }
-.page.compared figure.diagram.removed { border: 2px solid var(--removed); opacity: 0.7; }
+.page.compared figure.diagram.added { border: 2px solid var(--added); background: #fff; text-decoration: none; }  /* an SVG shows through */
+.page.compared figure.diagram.removed { border: 2px solid var(--removed); background: #fff; opacity: 0.7; }
 .page .diagram-diff {
   max-width: 100%;
   display: flex;
@@ -209,6 +209,7 @@ del { background: var(--removed-soft); color: var(--removed); border-radius: 3px
 }
 .page .diagram-diff .diagram { margin: 0; }
 .page .diagram-diff .diagram img { height: auto; max-width: min(100%, 420px); }
+.page .diagram-diff .diagram.sequence { max-width: 100%; overflow-x: auto; }  /* its SVG at its own size, so its words stay readable */
 .page .diagram-diff .side { margin-bottom: 4px; font: 600 11px/1.2 var(--data); letter-spacing: 0.04em; text-transform: uppercase; color: #56607f; }
 .page .diagram-diff .parts { flex: 1 1 14rem; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .only-changed .page.compared > .same:not(h1, h2, h3, .compare-line), .only-changed .page.compared tr.same:not(.head), .only-changed .page.compared li.same { display: none; }

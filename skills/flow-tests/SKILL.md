@@ -402,7 +402,8 @@ Under each sequence diagram, the page has a table of its steps, `| Part | Data |
   pages/audio-001-reopening-a-class.md: diagram 1 shows no 7, so that row shows under it. Name each row as a box or a message number of the diagram.
   ```
 
-- **The map's page still loads nothing.** The SVG is part of the page, with IDs of its own, so two diagrams never share an arrowhead. A comparison of two maps still shows each diagram's picture, and lines up the steps one by one, as it does a table's rows.
+- **The map's page still loads nothing.** The SVG is part of the page, with IDs of its own, so two diagrams never share an arrowhead.
+- **A comparison of two maps keeps each sequence's SVG,** before and after side by side, so a click on a number or a box opens its card there too: the old diagram opens the old step, and the new one the new step. The old SVG's IDs get an end of their own, so the two still share no arrowhead. Under them, the steps line up one by one, as a table's rows do, and a changed step marks its changed words line by line, in its card as well.
 - **A diagram without its SVG,** such as one drawn before, is drawn again. If it still has none, it shows as its picture, with its steps listed under it.
 
 Any other table, such as the commits at the top, or one under a flowchart, shows as a table.

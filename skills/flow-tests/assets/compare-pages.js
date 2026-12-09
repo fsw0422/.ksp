@@ -1,6 +1,7 @@
 /* Pages, compared: a page is added, removed, changed, or the same. A changed page shows under its tab with what was
    added, removed or changed in place: a paragraph, a list item or a table row with its changed words marked, and a
-   changed diagram as its old and new picture side by side, with the boxes and arrows it added or removed. */
+   changed diagram as its old and new picture side by side, with the boxes and arrows it added or removed. A sequence
+   diagram stays its SVG on both sides, so its numbers and boxes still open their steps. */
 (function (C) {
   'use strict';
   var el = C.el;
@@ -20,7 +21,7 @@
     var loads = [page.was ? C.shownText(page.was) : '', page.now ? C.shownText(page.now) : '',
                  page.was ? C.pageParts(page.was) : {}, page.now ? C.pageParts(page.now) : {}];
     return Promise.all(loads).then(function (got) {
-      var before = pieces(page.was, got[0] || ''), after = pieces(page.now, got[1] || '');
+      var before = pieces(page.was, got[0] || '', 'was'), after = pieces(page.now, got[1] || '', 'now');
       var steps = page.status === 'same' ? after.map(function (piece) { return { was: piece, now: piece }; })
         : pairUp(C.align(before, after, function (a, b) { return a.key === b.key; }));
       var counts = { added: 0, removed: 0, changed: 0 };
@@ -31,9 +32,10 @@
         if (status !== 'same') counts[status]++;
         var node = drawPiece(step, status, got[2], got[3]);
         if (piece.kind === 'tr' || piece.kind === 'li') {
-          var wanted = piece.kind === 'tr' ? 'TABLE' : piece.list;
-          if (!open || open.tagName !== wanted) {
+          var wanted = piece.kind === 'tr' ? 'TABLE' : piece.list, kind = piece.kind === 'tr' ? '' : piece.listClass;
+          if (!open || open.tagName !== wanted || open.getAttribute('class') !== kind) {
             open = document.createElement(wanted);
+            if (kind) open.setAttribute('class', kind);  // such as a sequence's steps, which its numbers open
             content.appendChild(wanted === 'TABLE' ? el('div', 'table') : open);
             if (wanted === 'TABLE') content.lastChild.appendChild(open);
           }
@@ -58,8 +60,9 @@
     });
   };
 
-  // A page's text as pieces to line up: each table row, list item, diagram and block on its own.
-  function pieces(page, text) {
+  // A page's text as pieces to line up: each table row, list item, diagram and block on its own. `side` is 'was' or
+  // 'now', for the map that the page comes from.
+  function pieces(page, text, side) {
     if (!page) return [];
     var holder = new DOMParser().parseFromString('<div>' + text + '</div>', 'text/html').body.firstChild;
     var found = [];
@@ -76,23 +79,21 @@
                        first: cells[0] });
         });
       } else if (node.matches('ul, ol')) {
+        var listClass = (node.getAttribute('class') || '').trim();
         Array.prototype.forEach.call(node.children, function (item) {
-          found.push({ kind: 'li', list: node.tagName, node: item, key: 'li|' + plain(item) });
+          found.push({ kind: 'li', list: node.tagName, listClass: listClass, node: item, key: 'li|' + plain(item) });
         });
       } else if (node.matches('figure.diagram')) {
-        var svg = node.querySelector('svg');
-        if (svg && node.dataset.picture) {  // a sequence diagram with steps shows its SVG, and compares its picture
-          var drawn = document.createElement('img');
-          drawn.setAttribute('src', node.dataset.picture);
-          drawn.setAttribute('alt', node.getAttribute('aria-label') || 'Diagram');
-          ['width', 'height'].forEach(function (side) {  // the picture is drawn at twice the SVG's size
-            if (svg.getAttribute(side)) drawn.setAttribute(side, svg.getAttribute(side));
-          });
-          svg.replaceWith(drawn);
+        var svg = node.querySelector('svg'), image = node.querySelector('img'), file;
+        if (svg && node.dataset.picture) {  // a sequence diagram with steps: its SVG shows, and its picture is compared
+          file = node.dataset.picture;
+          node.dataset.picture = C.at(page.holder, file);
+          node.dataset.side = side;
+          if (side === 'was') ownIds(svg, 'was');
+        } else {
+          file = image ? image.getAttribute('src') : '';
+          if (image) placePicture(page.holder, image, file);
         }
-        var image = node.querySelector('img');
-        var file = image ? image.getAttribute('src') : '';
-        if (image) placePicture(page.holder, image, file);
         found.push({ kind: 'diagram', node: node, file: file.split('/').pop(), key: 'diagram|' + (file || plain(node)) });
       } else {
         found.push({ kind: 'block', tag: node.tagName, node: node, key: node.tagName + '|' + plain(node) });
@@ -100,6 +101,27 @@
     });
     return found;
   }
+  // The same page of two maps draws its SVGs with the same IDs. The old side's get an end of their own, so two
+  // diagrams never share an arrowhead.
+  function ownIds(svg, end) {
+    var ids = {};
+    svg.querySelectorAll('[id]').forEach(function (node) { ids[node.id] = true; });
+    if (svg.id) ids[svg.id] = true;
+    var named = function (id) { return ids[id] ? id + '-' + end : id; };
+    svg.querySelectorAll('*').forEach(function (node) {
+      Array.prototype.forEach.call(node.attributes, function (attribute) {
+        var value = attribute.value.replace(/url\(#([^)]+)\)/g, function (all, id) { return 'url(#' + named(id) + ')'; });
+        if (/^#/.test(value) && /href$/.test(attribute.name)) value = '#' + named(value.slice(1));
+        if (value !== attribute.value) node.setAttribute(attribute.name, value);
+      });
+    });
+    svg.querySelectorAll('style').forEach(function (style) {
+      style.textContent = style.textContent.replace(/#([\w-]+)/g, function (all, id) { return '#' + named(id); });
+    });
+    svg.querySelectorAll('[id]').forEach(function (node) { node.id = named(node.id); });
+    svg.id = named(svg.id);
+  }
+
   // A diagram's picture comes from the map that holds the page. A page that holds no pictures of the other map
   // says so in its place.
   function placePicture(holder, image, file) {
@@ -145,7 +167,7 @@
     if (status === 'changed' && piece.kind === 'diagram') {
       node = el('div', 'diagram-diff');
       [['Before', step.was], ['After', step.now]].forEach(function (side) {
-        var figure = side[1].node.cloneNode(true);
+        var figure = side[1].node.cloneNode(true);  // a sequence's says its side, so it opens that side's steps
         figure.insertBefore(el('figcaption', 'side', side[0]), figure.firstChild);
         node.appendChild(figure);
       });
@@ -159,6 +181,9 @@
         changed.appendChild(C.wordDiff(old ? old.textContent : '', cell.textContent));
         node.appendChild(changed);
       });
+    } else if (status === 'changed' && piece.kind === 'li' && step.now.node.dataset.part) {
+      node = linesDiff(step.was.node, step.now.node);  // a sequence's step, which a number opens as a card
+      node.dataset.part = step.now.node.dataset.part;
     } else if (status === 'changed') {
       node = document.createElement(piece.node.tagName);
       node.appendChild(C.wordDiff(step.was.node.textContent, step.now.node.textContent));
@@ -169,6 +194,33 @@
     if (piece.kind === 'tr' && piece.head) node.classList.add('head');
     return node;
   }
+
+  // A changed step of a sequence, line by line: its message, its data, and each place it was read from. A line that
+  // stayed the same keeps its links to the code.
+  function linesDiff(was, now) {
+    var node = document.createElement(now.tagName);
+    if (now.getAttribute('class')) node.setAttribute('class', now.getAttribute('class'));
+    Array.prototype.forEach.call(now.children, function (line, at) {
+      var old = was.children[at];
+      if (old && old.textContent === line.textContent) { node.appendChild(line.cloneNode(true)); return; }
+      if (old && old.tagName === line.tagName && line.children.length && old.children.length &&
+          Array.prototype.every.call(line.children, isLine)) {
+        node.appendChild(linesDiff(old, line));
+        return;
+      }
+      var changed = document.createElement(line.tagName);
+      if (line.getAttribute('class')) changed.setAttribute('class', line.getAttribute('class'));
+      changed.appendChild(C.wordDiff(old ? old.textContent : '', line.textContent));
+      node.appendChild(changed);
+    });
+    Array.prototype.slice.call(was.children, now.children.length).forEach(function (line) {  // lines it lost
+      var gone = document.createElement(line.tagName);
+      gone.appendChild(C.wordDiff(line.textContent, ''));
+      node.appendChild(gone);
+    });
+    return node;
+  }
+  function isLine(node) { return /^(DIV|P)$/.test(node.tagName); }
 
   // The boxes, arrows, participants and messages that a changed diagram added or removed.
   function partsList(before, after) {
