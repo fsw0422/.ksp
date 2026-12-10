@@ -222,7 +222,7 @@ def main():
                         help='the folder where the run left its step pictures, one folder for each flow. '
                              'Leave it out to draw the page again without a run')
     parser.add_argument('map', help='the folder that keeps the map, which outlives the runs')
-    parser.add_argument('--title', help="the page's title, such as 'Shop Flow Map'. The map keeps it once it is set.")
+    parser.add_argument('--title', help="the page's title, named after the product, such as 'Shop Flow Map'. The map keeps it once it is set.")
     parser.add_argument('--all', action='store_true',
                         help='the run walked every flow, so a flow that it did not walk leaves the map')
     parser.add_argument('--parent', type=resolved,
