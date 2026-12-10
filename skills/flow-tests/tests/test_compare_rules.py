@@ -66,6 +66,9 @@ class CompareRules(unittest.TestCase):
     def test_a_run_is_tagged_head_for_a_branch_s_map_now_and_with_its_branch_where_the_family_has_several(self):
         self.assertEqual([['main head', 'feature head', 'main', 'main'], 'head', ''], self.found['runs']['tags'])
 
+    def test_the_bar_shows_branches_only_for_a_family_of_several_branches_that_the_page_can_read(self):
+        self.assertEqual([True, False, False], self.found['runs']['branchesButton'])
+
     def test_a_run_is_named_by_the_date_and_time_that_it_walked_with_its_branch_only_among_several(self):
         self.assertEqual(['main 2026-01-03 10:00', 'main 2026-01-01 10:00', 'main a run kept earlier', '2026-01-03 10:00',
                           '2026-01-01 10:00'], self.found['runs']['names'])

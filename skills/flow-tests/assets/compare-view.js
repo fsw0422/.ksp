@@ -30,7 +30,7 @@
     };
     C.showPicked(from);
     picked.addEventListener('click', function () { openRuns(family, from, on); });
-    document.getElementById('compare-branches').hidden = family.embedded;
+    document.getElementById('compare-branches').hidden = !C.hasBranches(family);
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };

@@ -93,6 +93,10 @@
     return decodeURIComponent(parts[parts.length - back] || parts[parts.length - 1] || id);
   }
 
+  // Whether the bar shows Branches: only for a family of several branches' maps, since one branch walked every flow
+  // and wrote every page. A page that holds its parent's map, such as a published one, can't read the other maps.
+  C.hasBranches = function (family) { return !family.embedded && family.heads.length > 1; };
+
   // A map, its branch's name, and its run's name: a branch's head, or one of its snapshots.
   C.find = function (family, id) {
     for (var at = 0; at < family.heads.length; at++) {

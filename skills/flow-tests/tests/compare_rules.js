@@ -91,7 +91,9 @@ const cases = {
              stands: found.rows[0].ids, repositories: found.repositories, tests: found.tests,
              ended: C.endedAs(found.rows[1].run.flows), names: [C.runName(heads, 'main'), C.runName(heads, 'main-before'), C.runName(heads, 'main-old'),
                      C.runName([heads[0]], 'main'), C.runName([heads[0]], 'main-before')],
-             tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)] };
+             tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)],
+             branchesButton: [C.hasBranches({ heads: heads, embedded: false }), C.hasBranches({ heads: [heads[0]], embedded: false }),
+                              C.hasBranches({ heads: heads, embedded: true })] };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".
