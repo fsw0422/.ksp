@@ -1,6 +1,6 @@
 ---
 name: git-worktrees
-description: "Create, sync and remove git worktrees with one script. It puts each worktree beside the repository's main checkout as `<repo folder>-<branch>`, copies the `.env` and IntelliJ's untracked project files, keeps VS Code's `.code-workspace` file and IntelliJ's multi-project workspace in step, keeps every branch on its parent's head with its copy on the remote current, and deletes a merged branch here and on the remote once that loses no work and closes no open pull request. Use it whenever you create or remove a git worktree, and whenever a branch that has children gets new commits (a merge, a commit, a pull, or a rebase), in any repository and from any skill, such as Spec Workflow, instead of Claude Code's own worktree features (`EnterWorktree` with a name, a subagent's `isolation: worktree`, `use_worktree`, or `claude --worktree`)."
+description: "Create, sync and remove git worktrees with one script. It puts each worktree beside the repository's main checkout as `<repo folder>-<branch>`, copies the `.env` and IntelliJ's untracked project files, keeps VS Code's `.code-workspace` file and IntelliJ's multi-project workspace in step, keeps every branch on its parent's head with its copy on the remote current, and deletes a merged branch here and on the remote once that loses no work and closes no open pull request. One piece of work that spans several repositories, the e2e repository included, gets the same branch name in each. Use it whenever you create or remove a git worktree, and whenever a branch that has children gets new commits (a merge, a commit, a pull, or a rebase), in any repository and from any skill, such as Spec Workflow, instead of Claude Code's own worktree features (`EnterWorktree` with a name, a subagent's `isolation: worktree`, `use_worktree`, or `claude --worktree`)."
 ---
 
 # Git Worktrees
@@ -66,6 +66,28 @@ The script does six more things:
    IntelliJ watches that file, so new entries show up in its Project view at once. It loads their modules and builds at its next start, which for many new entries can take a while, or right away with **Load Project**.
 
 To work in the new worktree in Claude Code, call `EnterWorktree` with its `path`. Claude Code asks the user first, because the folder is outside `.claude/worktrees/`.
+
+### One piece of work across repositories
+
+When one piece of work spans several repositories, give every repository's worktree the same branch name. That includes the e2e repository, the one that holds the tests that walk the product, whenever the work writes or runs tests there. Each branch starts from its own repository's default branch, whether that's `main` or `master`: the two count as the same root, so the name doesn't change.
+
+For example, a walk of the idle session timeout that reads `client` and `server` and writes its flow tests in `authn-e2e`:
+
+```bash
+python3 <this skill's folder>/scripts/worktree.py add client idle-timeout-read --from master
+python3 <this skill's folder>/scripts/worktree.py add server idle-timeout-read --from master
+python3 <this skill's folder>/scripts/worktree.py add authn-e2e idle-timeout-read --from main
+```
+
+```text
+client-idle-timeout-read/
+server-idle-timeout-read/
+authn-e2e-idle-timeout-read/
+```
+
+A repository that the work doesn't involve gets no worktree. Never leave out the e2e repository because it isn't product code: tests that change on its default branch, with no branch of their own, can't be reviewed or squashed like the rest of the work.
+
+**Why:** the same name in every repository shows at a glance which worktrees belong together, and every record of the work, such as a flow map's table of runs, then names one branch for all of them.
 
 ## Keep children on their parent's head
 

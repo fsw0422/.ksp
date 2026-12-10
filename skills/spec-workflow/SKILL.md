@@ -346,6 +346,8 @@ workspace/
 
 Existing prefixes such as `001-initial` stay in the name. New roots need no number or category. A change in one repository needs no empty branch in the others; record why they're unaffected.
 
+The e2e repository is a repository of the family whenever the change writes or walks flow tests in it, as every `--from-code` run does, so it gets a worktree with the same name. Each repository's root is its own default branch, `main` or `master`, and the family's name stays the same in both, as git-worktrees' [One piece of work across repositories](../git-worktrees/SKILL.md#one-piece-of-work-across-repositories) says. For example, a `--from-code` run named `idle-timeout-read` works in `client-idle-timeout-read`, `server-idle-timeout-read` and `authn-e2e-idle-timeout-read`, never in `authn-e2e` on `main`.
+
 Names help you find things, but they never decide merge or rebase targets. Record exact repository paths, branches, parents, and parent SHAs in the work record. Priority changes and new parent commits don't change names. If the actual parent changes, rename the family across its repositories before more review or merge.
 
 ### Write commit subjects
