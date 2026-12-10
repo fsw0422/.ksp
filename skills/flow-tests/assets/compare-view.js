@@ -24,8 +24,8 @@
       from = fromId;
       picked.textContent = '';
       var here = el('b', '', C.runName(family.heads, family.here) || 'this map');
-      // With nothing compared, the button names the run that this page shows, alone.
-      if (!from) picked.append(here, el('span', 'arrow', ', nothing compared'), el('span', 'open', ' ▾'));
+      // With nothing compared, the button names only the run that this page shows.
+      if (!from) picked.append(here, el('span', 'open', ' ▾'));
       else picked.append(el('b', '', C.runName(family.heads, from)), el('span', 'arrow', ' → '), here, el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
