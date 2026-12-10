@@ -1,7 +1,8 @@
 /* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
    left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
    commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
-   run is tagged with its branch too. A click on one run, then on another, compares the first with the second. Its
+   run is tagged with its branch too. A snapshot is tagged with the name that it was kept under, such as "after pause
+   landed", and a row that stands for a snapshot of the same run carries that name too. A click on one run, then on another, compares the first with the second. Its
    "Open" button, or a double-click on its row, opens that run alone, with nothing compared. */
 (function (C) {
   'use strict';
@@ -26,10 +27,11 @@
     var rows = [], tests = [], others = [];
     heads.forEach(function (head) {
       var own = {};
-      function add(id, run, isHead) {
+      function add(id, run, isHead, name) {
         var key = run && JSON.stringify(run);
-        if (key && own[key]) { own[key].ids.push(id); return; }
-        var row = { id: id, ids: [id], label: head.map.label, head: isHead, run: run || { repositories: [] }, commits: {} };
+        if (key && own[key]) { own[key].ids.push(id); if (name) own[key].names.push(name); return; }
+        var row = { id: id, ids: [id], names: name ? [name] : [], label: head.map.label, head: isHead,
+                    run: run || { repositories: [] }, commits: {} };
         row.run.repositories.forEach(function (repository) {
           row.commits[repository.name] = repository;
           var names = repository.role === 'tests' ? tests : others;
@@ -39,7 +41,7 @@
         rows.push(row);
       }
       add(head.map.id, runOf(head.map), true);
-      head.snapshots.forEach(function (snapshot) { add(snapshot.id, snapshot.run, false); });
+      head.snapshots.forEach(function (snapshot) { add(snapshot.id, snapshot.run, false, snapshot.name); });
     });
     rows.forEach(function (row, at) { row.order = at; });
     rows.sort(function (a, b) {
@@ -119,6 +121,7 @@
       walked.appendChild(pick);
       var tag = C.runTag(row, runs.branches);
       if (tag) walked.appendChild(el('span', 'tag', tag));
+      row.names.forEach(function (name) { walked.appendChild(el('span', 'tag kept', name)); });
       if (!marks.fixedTo) {
         var open = walked.appendChild(C.button('open', 'Open', function (event) {
           event.stopPropagation();

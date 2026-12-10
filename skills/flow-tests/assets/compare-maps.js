@@ -65,7 +65,7 @@
     return C.load(id).then(function (map) {
       if (!map) return heads;
       heads.push({ map: map, depth: depth, snapshots: (map.saved.snapshots || []).map(function (snapshot) {
-        return { id: folder(snapshot.folder, id), at: snapshot.at, run: snapshot.run || null };
+        return { id: folder(snapshot.folder, id), at: snapshot.at, run: snapshot.run || null, name: snapshot.name || '' };
       }) });
       return (map.saved.children || []).reduce(function (chain, child) {
         return chain.then(function () { return down(folder(child, id), depth + 1, heads, seen); });
