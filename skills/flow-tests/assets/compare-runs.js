@@ -67,20 +67,33 @@
   // "2026-12-08 13:04", or else the commit of the flow tests that it walked. Its branch comes first where the family
   // has several, such as "pause-limit 2026-12-09 10:12".
   C.runName = function (heads, id) {
-    function named(head, run) {
-      var tests = ((run && run.repositories) || []).filter(function (one) { return one.role === 'tests'; })[0];
-      var at = run && run.walked ? run.walked : tests ? tests.commit.slice(0, 7) : 'a run kept earlier';
-      return (heads.length > 1 ? head.map.label + ' ' : '') + at;
-    }
+    var found = runFound(heads, id);
+    if (!found) return '';
+    var tests = ((found.run && found.run.repositories) || []).filter(function (one) { return one.role === 'tests'; })[0];
+    var at = found.run && found.run.walked ? found.run.walked : tests ? tests.commit.slice(0, 7) : 'a run kept earlier';
+    return (heads.length > 1 ? found.head.map.label + ' ' : '') + at;
+  };
+
+  // Where each side of a comparison walked, as the bar shows it beside each run's name, such as
+  // ["staging-eu02", "dev01-eu01"]: only where both sides name where, and those differ. Two runs in the same place,
+  // or one that doesn't say, such as a run on a mock, show none, since then the place tells nothing apart.
+  C.barPlaces = function (heads, fromId, toId) {
+    var from = C.runPlaces((runFound(heads, fromId) || {}).run);
+    var to = C.runPlaces((runFound(heads, toId) || {}).run);
+    return from && to && from !== to ? [from, to] : ['', ''];
+  };
+
+  // The map or snapshot with this id, with its branch's head, or null.
+  function runFound(heads, id) {
     for (var at = 0; at < heads.length; at++) {
       var head = heads[at];
-      if (head.map.id === id) return named(head, runOf(head.map));
+      if (head.map.id === id) return { head: head, run: runOf(head.map) };
       for (var older = 0; older < head.snapshots.length; older++) {
-        if (head.snapshots[older].id === id) return named(head, head.snapshots[older].run);
+        if (head.snapshots[older].id === id) return { head: head, run: head.snapshots[older].run };
       }
     }
-    return '';
-  };
+    return null;
+  }
 
   // How a run's flows ended, such as "27 passed, 1 failed". A flow that doesn't say counts as "walked".
   C.endedAs = function (flows) {

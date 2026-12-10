@@ -69,6 +69,10 @@ class CompareRules(unittest.TestCase):
     def test_a_run_is_tagged_with_where_its_flows_were_walked_and_not_one_that_names_no_environment(self):
         self.assertEqual(['production, staging', '', 'staging', ''], self.found['runs']['places'])
 
+    def test_the_bar_names_where_each_side_walked_only_when_both_say_and_they_differ(self):
+        self.assertEqual([['staging', 'production, staging'], ['', ''], ['', ''], ['', '']],
+                         self.found['runs']['barPlaces'])
+
     def test_a_snapshot_is_tagged_with_the_name_it_was_kept_under_also_on_the_row_that_stands_for_it(self):
         self.assertEqual([['after feature landed'], [], ['before feature landed'], []], self.found['runs']['kept'])
 

@@ -25,10 +25,13 @@
       picked.textContent = '';
       var here = el('b', '', C.runName(family.heads, family.here) || 'this map');
       // With nothing compared, the button names only the run that this page shows.
-      if (!from) picked.append(here, el('span', 'open', ' ▾'));
-      else picked.append(el('b', '', C.runName(family.heads, from)), el('span', 'arrow', ' → '), here, el('span', 'open', ' ▾'));
+      if (!from) return picked.append(here, el('span', 'open', ' ▾'));
+      var places = C.barPlaces(family.heads, from, family.here);
+      picked.append(el('b', '', C.runName(family.heads, from)), placeTag(places[0]), el('span', 'arrow', ' → '), here,
+                    placeTag(places[1]), el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
+    function placeTag(where) { return where ? el('span', 'place', ' ' + where) : ''; }
     picked.addEventListener('click', function () { openRuns(family, from, on); });
     document.getElementById('compare-branches').hidden = !C.hasBranches(family);
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });

@@ -95,6 +95,8 @@ const cases = {
              tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)],
              kept: found.rows.map((row) => row.names),
              places: found.rows.map((row) => C.runPlaces(row.run)),
+             barPlaces: [C.barPlaces(heads, 'main-before', 'main'), C.barPlaces(heads, 'main-now', 'main'),
+                         C.barPlaces(heads, 'main-old', 'main'), C.barPlaces(heads, 'feature', 'main')],
              branchesButton: [C.hasBranches({ heads: heads, embedded: false }), C.hasBranches({ heads: [heads[0]], embedded: false }),
                               C.hasBranches({ heads: heads, embedded: true })] };
   },
