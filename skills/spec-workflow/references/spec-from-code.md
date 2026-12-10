@@ -45,7 +45,7 @@ A run always does the same thing: it reads the code at some commits, walks the p
 | Kind of run | The commits under test | The e2e repository's worktree | Afterwards |
 | --- | --- | --- | --- |
 | **The default branches:** the first run of a scope, and each catch-up after it | The ones that the environment already runs | Named after the run, from the default branch | Lands once the user accepts it. The map keeps its newest 5 runs |
-| **A change:** the user's own work in progress | The change's worktrees, and the default branch of every repository that it doesn't touch | The change's name, as [Name the branch and folder](../SKILL.md#name-the-branch-and-folder) says | Lands with the change. Then the worktrees and the change's map are removed, as for any change |
+| **A change:** the user's own work in progress | The change's worktrees, and the default branch of every repository that it doesn't touch | The change's name, as [Name the branch and folder](../SKILL.md#name-the-branch-and-folder) says | Lands once it was walked: with the change, or after its merge where the test environment had to run the merge first. Then the worktrees and the change's map are removed, as for any change |
 | **A pull request:** someone else's work, to see its flow on the screens | The pull request's branch, checked out here as a worktree, as if it were the user's change | The pull request's branch name | Lands if the pull request is merged. Otherwise everything is removed when the review is done |
 | **Two points in time:** how a scope changed, such as between 6 months ago and now | Each repository's commit at each point | One for each point, named after it, such as `main-2026-06` | Never lands. Each point's map stays until the user asks to remove it |
 
@@ -53,14 +53,17 @@ A run always does the same thing: it reads the code at some commits, walks the p
 flowchart TD
     Run[A run] --> Deployed{Does an environment already run the commits under test?}
     Deployed -->|Yes: the default branches| Order[Production's sandbox, then a test environment, then this machine]
-    Deployed -->|No: a change, a pull request, a point in time| Composable{Is there a long-running environment that runs a branch's services beside the others, and is it practical to use?}
+    Deployed -->|No: a change, a pull request, a point in time| Composable{Is there a test environment that runs a branch's services beside the others, and is it practical to use?}
     Composable -->|Yes| Deploy[Deploy the services there, and walk at its address]
-    Composable -->|No| Local[This machine, best effort]
+    Composable -->|No| Kind{Is it the user's own change, in a product with a test environment?}
+    Kind -->|Yes| After[Merge, then walk in the test environment once it runs the merge]
+    Kind -->|No| Local[This machine, best effort]
 ```
 
 - **The default branches walk where [Choose where to walk](#choose-where-to-walk) says:** production's sandbox, then a test environment, then this machine.
 - **A catch-up runs only when the user asks for one.** No pull, commit, or landing starts one. An active repository gets many commits a day, and a walk of each tells the user little: the user picks the moment.
-- **A change, a pull request, and a point in time walk where their commits run,** as [Walk a change where its commits run](project-setup.md#walk-a-change-where-its-commits-run) says: first in a long-running environment that can run a branch's services beside the others, and route a walk to them, and otherwise on this machine, best effort. Never in production's sandbox or a shared test environment, which run other commits.
+- **A change, a pull request, and a point in time walk where their commits run,** as [Walk a change where its commits run](project-setup.md#walk-a-change-where-its-commits-run) says. First in a test environment that can run a branch's services beside the others, and route a walk to them, before any merge. Without one, the user's own change is merged and then walked in the test environment, once that runs the merge. With no test environment, and for a pull request or a point in time, it's this machine, best effort. Never in production, which runs a change only once it's released.
+- **Each run says where it walked.** The flow map tags its row with the environment, such as "staging", so a walk before a merge and a catch-up after it can be told apart.
 - **Each of them rebuilds only what its commits changed,** as [Rebuild only what changed](#rebuild-only-what-changed) says: the flows that the changed files serve, and a new flow for new code that a user can reach.
 - **A pull request is a change that someone else wrote.** Make a worktree of its branch in each repository that it touches, and of the e2e repository under the same name, with the [git-worktrees](../../git-worktrees/SKILL.md) skill. Then run as for a change, and show the map compared with the default branch's. The run changes nothing in the pull request, and posts nothing there without the user's OK.
 - **Two points in time are two runs, compared.**
@@ -397,7 +400,7 @@ Each story also shows what its rules send across the network. For the rules of e
 
 The first run of a scope walks all of it. A later run walks only what changed since. In a change's worktree, that's what the change itself did, whether it's committed yet or not.
 
-A **catch-up** is a later run on the default branches: pull each repository to its newest commit, then walk on an environment that runs those commits. It runs only when the user asks for one, never by itself after a pull, a commit, or a landing. Each catch-up draws into the default branch's map, which keeps its newest 5 runs to compare.
+A **catch-up** is a later run on the default branches: pull each repository to its newest commit, then walk on an environment that runs those commits. It runs only when the user asks for one, never by itself after a pull, a commit, or a landing. Each catch-up draws into the default branch's map, which keeps its newest 5 runs to compare. After a change lands, its worktrees are gone, so a catch-up is also how its flows are walked where users have them, such as in production's sandbox once the release is out.
 
 ```mermaid
 flowchart TD

@@ -276,7 +276,7 @@ Walked-flows: 28 passed
 - **Commit the tests, walk them, then add the lines** with `git commit --amend -F <file>`, before the commit is pushed. The amend changes only the message, so the commit keeps the tree that was walked, and the map's run moves to the new commit by that tree. A walk of changes that aren't committed sits on no commit.
 - **A squash keeps them,** as the newest walk of the branch, since that's what the squashed tree was walked as. Fold them like the rest of the message.
 
-> Example: a change adds two flows to the e2e repository. Its commit is made, the run walks all 30 flows on `staging-eu02`, and the commit is amended to end with `Walked-on: staging-eu02` and `Walked-flows: 30 passed`. The map's table of runs names that commit on the run's row.
+> Example: a change adds two flows to the e2e repository. Its commit is made, the run walks all 30 flows on `staging-eu02`, and the commit is amended to end with `Walked-on: staging-eu02` and `Walked-flows: 30 passed`. The map's table of runs names that commit on the run's row, tagged "staging-eu02".
 
 ### A message on main never changes
 

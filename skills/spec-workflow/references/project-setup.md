@@ -85,7 +85,7 @@ flowchart TD
 - **A walk is a flow test's:** in a test browser or on an emulator, never on a person's phone. It runs where [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox, in a test environment, or on this machine.
 - **Its flow tests walk only the real product,** and only for a story that has no mock yet. A story that is decided on a mock has its flow tests in the frontend repository, and no change waits for a walk of the real product.
 - **A change to a story without a mock goes through `--from-code` too:** a run in the change's worktrees, which include a worktree of this repository with the change's name, as [Name the branch and folder](../SKILL.md#name-the-branch-and-folder) says. It rebuilds the flows that the change's code serves, and walks the real product [where the change's commits run](#walk-a-change-where-its-commits-run). Someone else's pull request is walked the same way, as if it were the user's change.
-- **Its branch lands with the change, and not before.** Until then, the default branch keeps saying what the merged product does. After the landing, the change's worktrees and its map are removed, as for any change. A pull request that is closed without a merge leaves nothing here.
+- **Its branch lands once its flows were walked on the change's code:** with the change where the walk came before the merge, and after the merge where a test environment had to run it first. Until then, the default branch keeps saying what the merged product does. After the landing, the change's worktrees and its map are removed, as for any change. A pull request that is closed without a merge leaves nothing here.
 - **A story gets a mock only when the user asks for one,** such as to decide new screens before anything is built. That change starts by writing the story's part of the contract and its fake, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
 - **A catch-up on the default branches runs only when the user asks.** After pulling the product's repositories to their newest commits, it walks again on an environment that runs them, as [Rebuild only what changed](spec-from-code.md#rebuild-only-what-changed) says, and draws the walk into the default branch's map. The map keeps its newest 5 runs to compare, as flow-tests' [Compare two maps](../../flow-tests/SKILL.md#compare-two-maps) says. A flow that fails after a catch-up is a finding: the product changed, so the story changes with the user's OK, or the product has a bug.
 - **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API aren't backend tests: they call the running product from outside, so they live here.
@@ -115,32 +115,44 @@ A new e2e repository can walk in all three environments from its first day, even
 - **Each flow test names the environments that it may run in,** and the command runs only those. A path that production's sandbox doesn't cover never names production, so no run can walk it there by mistake.
 - **The command refuses production** until its entry holds the sandbox that the user accepted.
 - **A helper that makes test data refuses to run in production.** There, a flow test uses only what the sandbox holds. In a test environment and on this machine, it makes what it needs on the way.
-- **A run notes where it walked:** the environment, and the commit of each service there, read from the product, such as from a version route. On this machine, that's each worktree's commit. The notes stay with the run's pictures.
+- **A run notes where it walked:** the environment, and the commit of each service there, read from the product, such as from a version route. On this machine, that's each worktree's commit. The notes stay with the run's pictures, as `walk.json`, and the flow map tags the run with its `environment`.
 - **The scripts' own tests replace every start and every address with a stub,** so testing them starts nothing, and walks nothing anywhere.
 
 > Example: a shop's e2e repository is set up before the launch, with one entry, `local`. Its checkout tests name `local` only. After the launch, the user accepts a sandbox, production gets its entry, and the cart and address tests add `production` to their names. The declined-card test adds `staging`, and never `production`.
 
 ### Walk a change where its commits run
 
-A change's flow tests are only true of the change's code. So a walk of a change runs only where the environment runs the commits under test. The same holds for someone's pull request, and for a point in time:
+A change's flow tests are only true of the change's code. So a walk of a change runs only where the environment runs the change's commits. This is the base order:
 
 ```mermaid
 flowchart TD
-    Walk[A walk of a change, a pull request, or a point in time] --> Composable{Is there a long-running environment that runs a branch's services beside the others?}
-    Composable -->|Yes, and it is practical to use| Deploy[Deploy the change's services there, and route the walk to them]
-    Composable -->|No, or not practical| Local{Does the product start on this machine?}
-    Local -->|All of it, or the part that the change touches| Here[Start the change's worktree of each repository, and the default branch of every other]
+    Walk[A walk of a change] --> Test{Is there a long-running test environment, such as staging?}
+    Test -->|Yes| Composable{Can it run a branch's services beside the others, and is that practical?}
+    Composable -->|Yes| Before[Deploy the change's services there, walk, then merge]
+    Composable -->|No| After[Merge, wait until the environment runs the merge, then walk there]
+    Test -->|No, or the project prefers this machine| Local{Does the product start on this machine?}
+    Local -->|All of it, or the part that the change touches| Here[Start the change's worktrees here, walk, then merge]
     Local -->|No| Read[Read it from the code, and say so]
 ```
 
-- **A composable environment comes first:** a long-running one, such as staging, where a branch's version of a service runs beside the merged ones, and a walk is routed to it, such as by a header. Its file in `environments/` says how to deploy a branch's service there, and how to route a walk to it. Deploy there with the user's OK.
-- **Fall back to this machine when there is none, or it isn't practical,** such as when a deploy takes an hour, or the change's service can't run there. Here it's best effort: start what starts, say which service couldn't, and read what depends on it from the code.
-- **The change's name finds the code.** For each repository, the walk takes `<repo>-<change>` where that worktree exists, and the main checkout on its default branch otherwise. So a change that touches one service runs that service from its worktree, and the rest as merged.
-- **The walk checks the commits first.** It reads the commit of each service from the environment, as a run's notes do, and compares it with the change's worktrees. Where they differ, it refuses, and names each service and both commits.
-- **Production's sandbox and a shared test environment are never the place.** They run merged code, so the check refuses a change there. That order is for a run on the default branches only.
+- **Only the repositories that the change touches have a worktree.** Every other service runs as the environment has it: the version that a test environment runs, or the main checkout on its default branch on this machine. So a change that touches one service runs that service from its worktree, and the rest as they are.
+- **A composable test environment comes first:** a long-running one, such as staging, where a branch's version of a service runs beside the others, and a walk is routed to it, such as by a header. Its file in `environments/` says how to deploy a branch's service there, and how to route a walk to it. Walk there before the merge, and merge once the walk looks good.
+  - **A deploy runs commits that are pushed and built.** Push the change's branch and deploy it, each with the user's OK, and wait for its build.
+  - **A part that can't run there may run from its worktree on this machine,** against that environment, such as a frontend.
+  - **Remove what was deployed** once the change has landed, or the walk is given up.
+- **Without one, a test environment walks the change after its merge.** It runs one version of each service, so the change is merged first, as any change is, and walked once the environment runs the merge. The e2e repository's worktree and the change's map stay until then. What that walk finds is a finding against merged code, and its fix is a new change.
+- **Without a test environment, this machine takes its place,** before the merge. The same holds where the project prefers this machine. Here it's best effort: start what starts, say which service couldn't, and read what depends on it from the code.
+- **The walk checks the commits first, of the services that the change touches.** It reads the commit of each from the environment, as a run's notes do. Before the merge, that must be the head of the change's worktree. After the merge, it must hold the merge. Otherwise the walk refuses, and names each service and both commits. Every other service is only noted, since a test environment can run an older version than the default branch.
+- **Production is never the place for a change.** It runs the change only once it's released, and its sandbox is for a run on the default branches.
+- **After the landing, a catch-up shows the change where users have it.** The change's worktrees are gone by then, so this is a run on the default branches, as [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox where there is one, and otherwise in the test environment, best effort. It runs only when the user asks. Say after a landing that one is due, and start none.
+- **A pull request and a point in time are never merged for a walk.** They walk in a composable test environment, or else on this machine, best effort. Without both, a pull request waits for its merge, and a point in time is read from the code.
+- **Each run says where it walked.** The walk's command writes `walk.json` beside the run's pictures, and the flow map tags the run's row with its `environment`, such as "staging", as flow-tests' [table of runs](../../flow-tests/SKILL.md#compare-two-maps) shows.
 
-> Example: a change named `pause-limit` touches the backend only. Staging can run a branch's backend beside the merged one, so the run deploys `backend-pause-limit` there, and `./run.sh test staging pause-limit` walks the change's flow tests from `shop-e2e-pause-limit`, routed to that backend. Without the deploy, the same command refuses: staging runs the backend at `6ace5c4`, and the change is at `8d41e07`.
+> Example: a change named `pause-limit` touches the backend only. Staging can run a branch's backend beside the merged one, so the run pushes and deploys `backend-pause-limit` there, and `./run.sh test staging pause-limit` walks the change's flow tests from `shop-e2e-pause-limit`, routed to that backend. Without the deploy, the same command refuses: staging runs the backend at `6ace5c4`, and the change is at `8d41e07`. The walk looks good, so the change merges, and its row on the map is tagged "staging".
 
-> Example: the same change in a product whose test environment runs one version of each service. `./run.sh test local pause-limit` starts `backend-pause-limit` and the web app from `frontend` on `main`. The payment service doesn't start on this machine, so the run says so, and reads the two flows that pay from the code.
+> Example: the same change in a product whose staging runs one version of each service. The backend's change is reviewed and merged. Once staging runs the merge, `./run.sh test staging pause-limit` walks from `shop-e2e-pause-limit`, and the e2e repository's branch lands. A week later the release is out, the user asks for a catch-up, and the pause flows walk again in production's sandbox: the newest row is tagged "production, staging".
 
+> Example: the same change in a product with no test environment. `./run.sh test local pause-limit` starts `backend-pause-limit` and the web app from `frontend` on `main`. The payment service doesn't start on this machine, so the run says so, and reads the two flows that pay from the code.
+
+**Why a base, and not one rule:** every project releases its own way. One can deploy a branch in a minute, another only merged code, a third nothing before a release. So follow this order as far as the project allows. Where the project needs another one, ask the user, and write what differs in the environment's file.
 **Why from the first day:** an e2e repository that can only start things here has to be rebuilt once a product goes live, and by then every flow test assumes that it may make data and reach every service directly.
