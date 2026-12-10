@@ -1,7 +1,7 @@
 """Draw one map of the flows that flow tests walked: each screen once, with an arrow to each next one.
 
   python3 flow_map.py <pictures folder> <map folder> [--parent <map>] [--code <checkout>]... [--title <title>] [--all]
-  python3 flow_map.py <map folder> [--parent <map>] [--title <title>]
+  python3 flow_map.py <map folder> [--parent <map>] [--title <title>] [--walked-in <environment>]
   python3 flow_map.py <map folder> --land --code <checkout> [--code <checkout>]...
 
 The pictures folder is where a test run left its step pictures, in one folder for each flow. The map
@@ -39,6 +39,7 @@ from map_page import counted, draw, layout_for  # noqa: E402
 from page_family import page_clashes  # noqa: E402
 from page_tabs import Tabs  # noqa: E402
 from run_pictures import read_run, undrawn_clips  # noqa: E402
+from walked_in import note as walked_in_note  # noqa: E402
 import runs  # noqa: E402
 from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
@@ -82,7 +83,7 @@ def update(pictures, folder, title, every, change=ON_ITS_OWN):
         print(f"Kept the map as it is at {saved['walked_at']['commit'][:7]}, in {kept}")
 
 
-def draw_again(folder, title, change=ON_ITS_OWN):
+def draw_again(folder, title, change=ON_ITS_OWN, walked_in=None):
     """Draw the page again from the flows that the map has kept, and from its parent's map. No run is taken in.
 
     A new change's map can start here, with only its parent's flows.
@@ -98,6 +99,10 @@ def draw_again(folder, title, change=ON_ITS_OWN):
     if not saved.get('flows'):
         sys.exit(f'{folder / "flows.json"} keeps no flow, so there is no map to draw again.')
     tests_log.remember(saved, change.tests)
+    if walked_in:
+        count = walked_in_note(folder, saved, walked_in)
+        print(f'Walked in {walked_in}: noted on {counted(count, "flow")} that named no environment, '
+              'in the map and its snapshots.')
     folder.mkdir(parents=True, exist_ok=True)
     save(folder, saved)
     draw_map(folder, saved, NO_RUN)
@@ -232,6 +237,9 @@ def main():
     parser.add_argument('--tests', type=resolved,
                         help="the checkout that holds the flow tests, such as the e2e repository's. The map keeps it, "
                              'and the comparison names the commit that each run walked')
+    parser.add_argument('--walked-in', metavar='ENVIRONMENT',
+                        help='where the kept runs walked, for runs taken in before a walk noted it in walk.json, '
+                             'such as staging. A flow that names its environment keeps it. Only without a run')
     parser.add_argument('--land', action='store_true',
                         help="put a merged change's flows into its parent's map. Needs --code for each of the "
                              "parent's checkouts")
@@ -239,18 +247,20 @@ def main():
     folder = resolved(args.map)
     with one_at_a_time(folder):
         if args.land:
-            if args.pictures or args.all or args.parent or args.title or args.tests:
+            if args.pictures or args.all or args.parent or args.title or args.tests or args.walked_in:
                 parser.error('--land takes only the map folder and --code.')
             if not args.code:
                 parser.error("--land needs --code for each checkout of the parent's code, as merged.")
             land_in_parent(folder, args.code)
+        elif args.pictures and args.walked_in:
+            parser.error("--walked-in is only for the runs that the map kept: a run's walk.json says where it walked.")
         elif args.pictures:
             update(resolved(args.pictures), folder, args.title, args.all, args)
         elif args.all or args.code:
             parser.error(f'{"--all" if args.all else "--code"} needs a run: '
                          'give the pictures folder before the map folder.')
         else:
-            draw_again(folder, args.title, args)
+            draw_again(folder, args.title, args, args.walked_in)
 
 
 def resolved(path):

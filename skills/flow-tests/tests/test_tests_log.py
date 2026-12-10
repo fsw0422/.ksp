@@ -91,6 +91,33 @@ class AWalk(TestsLogTest):
         self.assertEqual(saved(self.a)['run']['environments'], [])
         self.assertNotIn('environment', saved(self.a)['flows']['pause'])
 
+    def test_walked_in_notes_where_the_kept_runs_walked_in_the_map_and_its_snapshots(self):
+        self.walk_with_tests()
+
+        out = draw_again(self.a, '--walked-in', 'staging-eu02')
+
+        self.assertIn('Walked in staging-eu02: noted on ', out)
+        self.assertEqual(saved(self.a)['run']['environments'], ['staging-eu02'])
+        self.assertEqual(saved(self.a)['snapshots'][0]['run']['environments'], ['staging-eu02'])
+        snapshot = self.a / saved(self.a)['snapshots'][0]['folder']
+        self.assertEqual({flow['environment'] for flow in saved(snapshot)['flows'].values()}, {'staging-eu02'})
+
+    def test_walked_in_keeps_the_environment_that_a_run_noted_itself(self):
+        earlier = self.walk('a', 'pause', 'player', 'login')
+        (earlier / 'walk.json').write_text(json.dumps({'environment': 'production'}), encoding='utf-8')
+        draw(earlier, self.a, '--all', '--parent', str(self.parent))
+
+        draw_again(self.a, '--walked-in', 'staging')
+
+        self.assertEqual({flow['environment'] for flow in saved(self.a)['flows'].values()}, {'production'})
+
+    def test_walked_in_is_refused_with_a_run_whose_walk_json_says_where(self):
+        pictures = self.walk('a', 'pause')
+
+        out = draw(pictures, self.a, '--walked-in', 'staging', fails=True)
+
+        self.assertIn("--walked-in is only for the runs that the map kept", out)
+
     def test_a_snapshot_s_row_says_the_same_as_the_run_that_it_kept(self):
         self.walk_with_tests()
 

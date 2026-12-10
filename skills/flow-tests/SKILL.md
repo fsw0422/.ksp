@@ -436,6 +436,14 @@ Compare  [001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-0
 
 - **Its button opens a table of runs.** A run is a map as one run left it: a branch's map now, marked "head", or one of its [snapshots](#compare-two-maps). The newest run is on top. Each row says when the run walked and how its flows ended, such as "27 passed, 1 failed". A branch's map now is tagged "head" beside its time. Where the family has more than one branch, each run is tagged with its branch too, such as "main head" or "pause-limit".
 - **A second tag names where the run's flows were walked,** as each run's `walk.json` said, such as "staging". A map whose flows were walked in several environments names each, the newest walk's first: "production, staging" after a catch-up in production's sandbox that walked some of the flows. A run on a mock has no such tag.
+
+  A run taken in before its walk wrote `walk.json` has no tag either. Where it's known where those runs walked, such as when the e2e repository had only one environment then, say so once, and the map notes it on each flow that names none, in the map and in its snapshots:
+
+  ```bash
+  python3 -I <this skill's folder>/scripts/flow_map.py <map folder> --walked-in staging-eu02
+  ```
+
+  Note a parent's map before its change's maps, since a change's map takes its parent's flows. A flow that names its environment keeps it, and a new run's `walk.json` always says where it walked, so `--walked-in` takes no pictures folder.
 - **Each row names every repository that was involved, with its commit,** one column for each repository, with the commit's subject beside it:
   - **The flow tests' repository,** from `--tests`: the commit that the run walked. A run on changes that weren't committed says so.
   - **The code that the run walked,** from `--code`.
