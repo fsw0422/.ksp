@@ -144,23 +144,19 @@ class DrawingTextSteps(FlowMapTest):
         self.assertIn('<img src="screens/test-sign-in/01-welcome.png" alt="" loading="lazy" width="170" height="378">',
                       self.figure('Welcome'))
 
-    def test_the_large_view_has_a_place_for_the_whole_text_and_the_page_says_so(self):
+    def test_the_large_view_has_a_place_for_the_whole_text(self):
         tell_texts(self.pictures, 'test-classes', {'The classes': KNOWN})
 
         draw(self.pictures, self.map)
 
         self.assertIn('<img alt="">\n<pre class="text"></pre>\n', self.page())
-        self.assertIn('Click a picture to see it larger, where its clip can pause and step a frame at a time. '
-                      'Clips sets how fast the clips play. A step without a screen shows its text. '
-                      'Click it to read all of it.</p>', self.page())
         self.assertIn("closer.querySelector('.text').textContent = text ? text.textContent : ''", self.page())
 
-    def test_a_map_without_a_text_step_says_nothing_of_texts(self):
+    def test_a_map_without_a_text_step_shows_no_text(self):
         walk(self.pictures, 'test-sign-in', ['welcome'])
 
         draw(self.pictures, self.map)
 
-        self.assertIn('Clips sets how fast the clips play.</p>', self.page())
         self.assertNotIn('class="picture text"', self.page())
         self.assertNotIn('<code>', self.page())
 

@@ -65,7 +65,6 @@ PAGE = '''<meta charset="utf-8">
 <aside class="changes" id="changes" aria-label="What changed" hidden></aside>
 <div class="stage">
 <main class="board" id="board" tabindex="0" aria-label="The map. It scrolls both ways.">
-<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger, where its clip can pause and step a frame at a time. Clips sets how fast the clips play.{more}</p>
 <div class="map" id="map" data-width="{width}" data-height="{height}" style="width:{width}px;height:{height}px">
 <svg class="arrows" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">
 <defs>
@@ -93,8 +92,6 @@ PAGE = '''<meta charset="utf-8">
 {sequences}{compare}<script>
 {script}</script>
 '''
-TEXT_HINT = ' A step without a screen shows its text. Click it to read all of it.'
-SEQUENCE_HINT = ' Click an underlined spec ID to see its sequence: the calls that cross the network for that rule.'
 
 
 class Layout:
@@ -167,8 +164,6 @@ def draw(title, flows, starts, rows, layout, tabs, compare=''):
         script=''.join((ASSETS / name).read_text(encoding='utf-8') for name in SCRIPTS), compare=compare,
         options='\n'.join(option(number, flow) for number, flow in enumerate(flows)),
         tabs=tabs.nav, pages=tabs.panels, sequences=sequences.dialog,
-        more=(TEXT_HINT if any(not screen.picture for screen in screens) else '')
-        + (SEQUENCE_HINT if sequences.of else ''),
         width=width, height=height,
         arrows='\n'.join(arrow(screen, follower, layout) for screen in screens for follower in screen.next.values()),
         screens='\n'.join(figure(screen, flows, layout, sequences) for screen in screens))

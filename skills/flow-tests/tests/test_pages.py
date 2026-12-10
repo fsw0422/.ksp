@@ -258,7 +258,6 @@ class SequencePages(FlowMapTest):
                       '<span class="name">Player, loading</span>', page)
         self.assertIn(f'<span class="rule">{self.OPENER.format("reopen-a-class", title, "AUDIO-002")}, AUDIO-003</span>'
                       '<span class="name">Player, ready to play</span>', page)
-        self.assertIn('Click an underlined spec ID to see its sequence', page)
         self.assertEqual(out.splitlines()[-1], "Sequence pages: 1, for 2 of the map's 3 spec IDs. "
                                                'Without one: AUDIO-003.')
 
@@ -270,7 +269,6 @@ class SequencePages(FlowMapTest):
         page = self.page()
         self.assertNotIn('<dialog id="sequence"', page)
         self.assertNotIn('data-sequence=', markup(page))
-        self.assertNotIn('Click an underlined spec ID', page)
         self.assertIn('<span class="rule">AUDIO-002, AUDIO-003</span>', page)
         self.assertEqual(out.splitlines()[-1], 'Pages: Architecture.')
 
