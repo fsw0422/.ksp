@@ -98,7 +98,7 @@
     var table = el('table', 'runs');
     var titles = table.appendChild(el('thead')).appendChild(el('tr'));
     var kept = runs.rows.some(function (row) { return row.names.length; });  // a family with no snapshot name has no column
-    (kept ? ['Kept as', 'Walked', 'Flows'] : ['Walked', 'Flows']).forEach(function (title) {
+    (kept ? ['Note', 'Walked', 'Flows'] : ['Walked', 'Flows']).forEach(function (title) {
       titles.appendChild(el('th', '', title));
     });
     runs.repositories.forEach(function (name) {
