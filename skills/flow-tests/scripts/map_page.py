@@ -11,7 +11,7 @@ from screen_tree import each
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
 STYLES = 'flow-map.css', 'map-compare.css'
 # The page's script: the map's own, then the comparison's, whose files share one object and need this order.
-SCRIPTS = ('flow-map.js', 'sequence-steps.js', 'compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-pages.js',
+SCRIPTS = ('flow-map.js', 'clip-player.js', 'sequence-steps.js', 'compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-pages.js',
            'compare-branches.js', 'compare-runs.js', 'compare-view.js', 'compare-steps.js', 'compare.js')
 BOX = 320, 378              # the most room a picture takes: a phone screen fills its height, a browser window its width
 PHONE = 1080, 2400          # the shape to draw when no picture gives its own, such as a made-up picture
@@ -57,7 +57,7 @@ PAGE = '''<meta charset="utf-8">
 <aside class="changes" id="changes" aria-label="What changed" hidden></aside>
 <div class="stage">
 <main class="board" id="board" tabindex="0" aria-label="The map. It scrolls both ways.">
-<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger.{more}</p>
+<p class="hint">Flows that start with the same steps share those screens, and an arrow leaves the screen where they part. A flow's name stands under its last screen. A screen that flows share plays the clip of the flow walked last, which runs on to that flow's next screen. Pick a flow in the list to see its own clips, with what it did on each screen. Click a picture to see it larger, where its clip can pause, step a frame at a time, and play slower.{more}</p>
 <div class="map" id="map" data-width="{width}" data-height="{height}" style="width:{width}px;height:{height}px">
 <svg class="arrows" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">
 <defs>

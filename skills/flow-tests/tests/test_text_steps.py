@@ -150,7 +150,8 @@ class DrawingTextSteps(FlowMapTest):
         draw(self.pictures, self.map)
 
         self.assertIn('<img alt="">\n<pre class="text"></pre>\n', self.page())
-        self.assertIn('Click a picture to see it larger. A step without a screen shows its text. '
+        self.assertIn('Click a picture to see it larger, where its clip can pause, step a frame at a time, and play slower. '
+                      'A step without a screen shows its text. '
                       'Click it to read all of it.</p>', self.page())
         self.assertIn("closer.querySelector('.text').textContent = text ? text.textContent : ''", self.page())
 
@@ -159,7 +160,7 @@ class DrawingTextSteps(FlowMapTest):
 
         draw(self.pictures, self.map)
 
-        self.assertIn('Click a picture to see it larger.</p>', self.page())
+        self.assertIn('and play slower.</p>', self.page())
         self.assertNotIn('class="picture text"', self.page())
         self.assertNotIn('<code>', self.page())
 

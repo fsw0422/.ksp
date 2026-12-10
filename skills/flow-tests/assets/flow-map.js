@@ -130,6 +130,7 @@
     closer.querySelector('.description').textContent = screen.dataset.description || '';
     closer.querySelector('img').hidden = !image;
     if (image) closer.querySelector('img').src = image.src;
+    if (window.ClipPlayer) window.ClipPlayer.show(image ? image.src : '');  // a clip gets Pause, frame steps and speeds
     closer.querySelector('.text').textContent = text ? text.textContent : '';
     list(closer.querySelector('ul'), screen.dataset.flows.trim().split(' ').map(function (number) {
       var option = flow.options[Number(number) + 1];
@@ -146,7 +147,7 @@
     });
   }
   closer.addEventListener('click', function (event) {
-    if (!event.target.closest('.sheet') || event.target.closest('button')) closer.close();
+    if (!event.target.closest('.sheet') || event.target.closest('.sheet > button')) closer.close();  // not the player's
   });
   closer.querySelector('.text').tabIndex = 0;  // so the keyboard can scroll a long text
 

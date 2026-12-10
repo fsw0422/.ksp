@@ -1,7 +1,8 @@
 /* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
    left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
    commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
-   run is tagged with its branch too. A click on one run, then on another, compares the first with the second. */
+   run is tagged with its branch too. A click on one run, then on another, compares the first with the second. Its
+   "Open" button, or a double-click on its row, opens that run alone, with nothing compared. */
 (function (C) {
   'use strict';
   var el = C.el;
@@ -81,8 +82,9 @@
   };
   function rank(outcome) { return outcome === 'passed' ? 0 : outcome === 'failed' ? 1 : 2; }
 
-  // The table, with "from" and "to" marked. `on.pick(from, to)` gets the two maps clicked; with `marks.fixedTo`,
-  // "to" is this page's map, and one click picks "from".
+  // The table, with "from" and "to" marked. `on.pick(from, to)` gets the two maps clicked, and `on.open(id)` the map
+  // to see alone. With `marks.fixedTo`, "to" is this page's map, one click picks "from", and no run opens alone: such
+  // a page holds no other map's page.
   C.drawRuns = function (heads, marks, on) {
     var runs = C.runsOf(heads), first = null;
     var whole = el('div', 'runs-view'), hint = el('p', 'hint');
@@ -117,6 +119,14 @@
       walked.appendChild(pick);
       var tag = C.runTag(row, runs.branches);
       if (tag) walked.appendChild(el('span', 'tag', tag));
+      if (!marks.fixedTo) {
+        var open = walked.appendChild(C.button('open', 'Open', function (event) {
+          event.stopPropagation();
+          on.open(row.id);
+        }));
+        open.setAttribute('aria-label', 'Open ' + C.runName(heads, row.id) + ' alone, with nothing compared');
+        drawn.addEventListener('dblclick', function () { on.open(row.id); });
+      }
       drawn.appendChild(el('td', 'flows', C.endedAs(row.run.flows)));
       runs.repositories.forEach(function (name) { drawn.appendChild(cell(name, row.commits[name])); });
       row.drawn = drawn;
@@ -154,7 +164,7 @@
         : first ? 'From ' + C.runName(heads, first) + '. Now click the run to compare it with, or the same run again ' +
           'to start over. A commit in bold differs from this run\'s.'
         : (marks.from ? 'Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s. ' : '') +
-          'Click a run for "from", then one for "to".';
+          'Click a run for "from", then one for "to". To see one run alone, click its Open, or double-click it.';
     }
     function clicked(row) {
       if (marks.fixedTo) { if (!holds(row, marks.to)) on.pick(row.id, marks.to); return; }

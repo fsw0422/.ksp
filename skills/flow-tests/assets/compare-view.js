@@ -23,8 +23,10 @@
     C.showPicked = function (fromId) {
       from = fromId;
       picked.textContent = '';
-      picked.append(el('b', '', C.runName(family.heads, from) || 'nothing'), el('span', 'arrow', ' → '),
-                    el('b', '', C.runName(family.heads, family.here) || 'this map'), el('span', 'open', ' ▾'));
+      var here = el('b', '', C.runName(family.heads, family.here) || 'this map');
+      // With nothing compared, the button names the run that this page shows, alone.
+      if (!from) picked.append(here, el('span', 'arrow', ', nothing compared'), el('span', 'open', ' ▾'));
+      else picked.append(el('b', '', C.runName(family.heads, from)), el('span', 'arrow', ' → '), here, el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
     picked.addEventListener('click', function () { openRuns(family, from, on); });
@@ -32,15 +34,17 @@
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };
-  // The table of the family's runs, in a dialog. A pick closes it.
+  // The table of the family's runs, in a dialog. A pick closes it. A run opened alone is a pick of nothing for
+  // "from" and that run for "to".
   function openRuns(family, from, on) {
     var sheet = document.getElementById('compare-runs') || document.body.appendChild(el('dialog', 'runs-dialog'));
     sheet.id = 'compare-runs';
     sheet.textContent = '';
     var inside = el('div', 'sheet');
-    inside.appendChild(el('h2', '', 'Pick two runs to compare'));
+    inside.appendChild(el('h2', '', family.embedded ? 'Pick a run to compare' : 'Open a run, or pick two to compare'));
     inside.appendChild(C.drawRuns(family.heads, { from: from, to: family.here, fixedTo: family.embedded }, {
-      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); }
+      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); },
+      open: function (id) { sheet.close(); on.pick('', id); }
     }));
     var buttons = el('div', 'buttons');
     if (from) buttons.appendChild(C.button('', 'Compare nothing', function () { sheet.close(); on.pick('', family.here); }));

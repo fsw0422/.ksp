@@ -233,6 +233,16 @@ dialog::backdrop { background: var(--veil); }
   overflow-wrap: anywhere;
 }
 .sheet button { align-self: flex-end; }
+/* A clip in the large view, drawn a frame at a time, and its player: Pause, a frame back or on, any frame, a speed. */
+.sheet canvas.clip { display: block; align-self: center; max-width: 100%; max-height: 62vh; border: 1px solid var(--line); border-radius: var(--shot-corners); }
+.sheet canvas[hidden], .sheet .player[hidden] { display: none; }
+.sheet .player { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--soft); }
+.sheet .player button { align-self: auto; }
+.sheet .player .play { min-width: 6.5em; }
+.sheet .player .seek { flex: 1 1 140px; max-width: 320px; }
+.sheet .player .count { font-variant-numeric: tabular-nums; }
+.sheet .player .speeds { display: inline-flex; gap: 2px; }
+.sheet .player .speeds button[aria-pressed="true"] { border-color: var(--pick); color: var(--pick); font-weight: 650; }
 
 /* The tabs: "Flows", and one for each page. A page takes the place of the map. */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
