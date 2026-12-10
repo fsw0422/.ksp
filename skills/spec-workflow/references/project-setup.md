@@ -127,7 +127,7 @@ A change's flow tests are only true of the change's code. So a walk of a change 
 ```mermaid
 flowchart TD
     Walk[A walk of a change] --> Test{Is there a long-running test environment, such as staging?}
-    Test -->|Yes| Composable{Can it run a branch's services beside the others, and is that practical?}
+    Test -->|Yes| Composable{Can it run the branch of every service that the change touches beside the others?}
     Composable -->|Yes| Before[Deploy the change's services there, walk, then merge]
     Composable -->|No| After[Merge, wait until the environment runs the merge, then walk there]
     Test -->|No, or the project prefers this machine| Local{Does the product start on this machine?}
@@ -137,6 +137,7 @@ flowchart TD
 
 - **Only the repositories that the change touches have a worktree.** Every other service runs as the environment has it: the version that a test environment runs, or the main checkout on its default branch on this machine. So a change that touches one service runs that service from its worktree, and the rest as they are.
 - **A composable test environment comes first:** a long-running one, such as staging, where a branch's version of a service runs beside the others, and a walk is routed to it, such as by a header. Its file in `environments/` says how to deploy a branch's service there, and how to route a walk to it. Walk there before the merge, and merge once the walk looks good.
+  - **It's decided for each change, from the services that the change touches.** An environment can run the branch of one service and not of another, so each service's entry in its file says how its branch gets there, if at all: as its own build beside the others, as a build that the walk picks, such as a frontend's version, or from its worktree on this machine, routed in. A change walks there before its merge only when every service that it touches has a way. Otherwise it walks after its merge, as below, and the run says which service kept it from walking earlier.
   - **A deploy runs commits that are pushed and built.** Push the change's branch and deploy it, each with the user's OK, and wait for its build.
   - **A part that can't run there may run from its worktree on this machine,** against that environment, such as a frontend.
   - **Remove what was deployed** once the change has landed, or the walk is given up.
@@ -153,6 +154,8 @@ flowchart TD
 > Example: the same change in a product whose staging runs one version of each service. The backend's change is reviewed and merged. Once staging runs the merge, `./run.sh test staging pause-limit` walks from `shop-e2e-pause-limit`, and the e2e repository's branch lands. A week later the release is out, the user asks for a catch-up, and the pause flows walk again in production's sandbox: the newest row is tagged "production, staging".
 
 > Example: the same change in a product with no test environment. `./run.sh test local pause-limit` starts `backend-pause-limit` and the web app from `frontend` on `main`. The payment service doesn't start on this machine, so the run says so, and reads the two flows that pay from the code.
+
+> Example: a second change, `refund-limit`, touches the backend and the payment service. Staging can run a branch's backend beside the merged one, but not the payment service's, so the change merges first, and walks in staging once staging runs both merges. The run says: "Walked after the merge: payment-service can't run a branch in staging."
 
 **Why a base, and not one rule:** every project releases its own way. One can deploy a branch in a minute, another only merged code, a third nothing before a release. So follow this order as far as the project allows. Where the project needs another one, ask the user, and write what differs in the environment's file.
 **Why from the first day:** an e2e repository that can only start things here has to be rebuilt once a product goes live, and by then every flow test assumes that it may make data and reach every service directly.

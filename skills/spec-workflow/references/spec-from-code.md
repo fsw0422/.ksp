@@ -53,7 +53,7 @@ A run always does the same thing: it reads the code at some commits, walks the p
 flowchart TD
     Run[A run] --> Deployed{Does an environment already run the commits under test?}
     Deployed -->|Yes: the default branches| Order[Production's sandbox, then a test environment, then this machine]
-    Deployed -->|No: a change, a pull request, a point in time| Composable{Is there a test environment that runs a branch's services beside the others, and is it practical to use?}
+    Deployed -->|No: a change, a pull request, a point in time| Composable{Is there a test environment that runs the branch of every service that the commits touch, beside the others?}
     Composable -->|Yes| Deploy[Deploy the services there, and walk at its address]
     Composable -->|No| Kind{Is it the user's own change, in a product with a test environment?}
     Kind -->|Yes| After[Merge, then walk in the test environment once it runs the merge]
@@ -62,7 +62,7 @@ flowchart TD
 
 - **The default branches walk where [Choose where to walk](#choose-where-to-walk) says:** production's sandbox, then a test environment, then this machine.
 - **A catch-up runs only when the user asks for one.** No pull, commit, or landing starts one. An active repository gets many commits a day, and a walk of each tells the user little: the user picks the moment.
-- **A change, a pull request, and a point in time walk where their commits run,** as [Walk a change where its commits run](project-setup.md#walk-a-change-where-its-commits-run) says. First in a test environment that can run a branch's services beside the others, and route a walk to them, before any merge. Without one, the user's own change is merged and then walked in the test environment, once that runs the merge. With no test environment, and for a pull request or a point in time, it's this machine, best effort. Never in production, which runs a change only once it's released.
+- **A change, a pull request, and a point in time walk where their commits run,** as [Walk a change where its commits run](project-setup.md#walk-a-change-where-its-commits-run) says. First in a test environment that can run the branch of every service that the commits touch beside the others, and route a walk to them, before any merge. Without one, the user's own change is merged and then walked in the test environment, once that runs the merge. With no test environment, and for a pull request or a point in time, it's this machine, best effort. Never in production, which runs a change only once it's released.
 - **Each run says where it walked.** The flow map tags its row with the environment, such as "staging", so a walk before a merge and a catch-up after it can be told apart.
 - **Each of them rebuilds only what its commits changed,** as [Rebuild only what changed](#rebuild-only-what-changed) says: the flows that the changed files serve, and a new flow for new code that a user can reach.
 - **A pull request is a change that someone else wrote.** Make a worktree of its branch in each repository that it touches, and of the e2e repository under the same name, with the [git-worktrees](../../git-worktrees/SKILL.md) skill. Then run as for a change, and show the map compared with the default branch's. The run changes nothing in the pull request, and posts nothing there without the user's OK.
