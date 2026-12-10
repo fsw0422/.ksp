@@ -1,8 +1,8 @@
 /* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
    left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
    commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
-   run is tagged with its branch too. A snapshot is tagged with the name that it was kept under, such as "after pause
-   landed", and a row that stands for a snapshot of the same run carries that name too. A click on one run, then on another, compares the first with the second. Its
+   run is tagged with its branch too. The first column says the name that a snapshot was kept under, such as "after
+   pause landed", also on a row that stands for a snapshot of the same run. A click on one run, then on another, compares the first with the second. Its
    "Open" button, or a double-click on its row, opens that run alone, with nothing compared. */
 (function (C) {
   'use strict';
@@ -93,7 +93,10 @@
     whole.appendChild(hint);
     var table = el('table', 'runs');
     var titles = table.appendChild(el('thead')).appendChild(el('tr'));
-    ['Walked', 'Flows'].forEach(function (title) { titles.appendChild(el('th', '', title)); });
+    var kept = runs.rows.some(function (row) { return row.names.length; });  // a family with no snapshot name has no column
+    (kept ? ['Kept as', 'Walked', 'Flows'] : ['Walked', 'Flows']).forEach(function (title) {
+      titles.appendChild(el('th', '', title));
+    });
     runs.repositories.forEach(function (name) {
       var title = titles.appendChild(el('th', 'repository', name));
       if (runs.tests.indexOf(name) !== -1) title.appendChild(el('span', 'role', 'flow tests'));
@@ -117,11 +120,11 @@
       });
       pick.setAttribute('aria-label', C.runName(heads, row.id) + ', walked ' + (row.run.walked || 'at no known time'));
       pick.disabled = Boolean(marks.fixedTo) && holds(row, marks.to);
+      if (kept) drawn.appendChild(el('td', 'kept', row.names.join(', ')));
       var walked = drawn.appendChild(el('td', 'walked'));
       walked.appendChild(pick);
       var tag = C.runTag(row, runs.branches);
       if (tag) walked.appendChild(el('span', 'tag', tag));
-      row.names.forEach(function (name) { walked.appendChild(el('span', 'tag kept', name)); });
       if (!marks.fixedTo) {
         var open = walked.appendChild(C.button('open', 'Open', function (event) {
           event.stopPropagation();

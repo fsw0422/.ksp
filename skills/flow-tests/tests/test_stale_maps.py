@@ -149,7 +149,7 @@ class TheCheck(ChangeMapTest):
 
         out = stale(self.root / 'flow-map')
 
-        self.assertNotIn('kept', out)
+        self.assertNotIn('landed', out)  # not "kept": the skills' own folder, which the report names, may hold that word
 
     def test_draw_draws_each_map_that_needs_it_again(self):
         change = self.map_of('001-initial-pause')
