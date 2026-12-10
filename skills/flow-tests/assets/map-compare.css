@@ -253,6 +253,7 @@ dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
   background: var(--card); color: var(--pick); font: 600 10.5px/1.6 var(--text); }
 .runs-dialog .runs td.walked button.open:hover { border-color: var(--pick); }
 .runs .tag { margin-left: 8px; white-space: nowrap; padding: 0 6px; border-radius: 999px; background: var(--line); font: 600 10.5px/1.6 var(--text); }
+.runs .tag.place { color: var(--soft); }
 .runs td.kept { color: var(--soft); }
 .runs .flows { color: var(--soft); }
 .runs .role { margin-left: 6px; color: var(--soft); font: 10.5px/1.4 var(--text); }

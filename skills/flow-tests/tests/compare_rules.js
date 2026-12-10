@@ -75,13 +75,13 @@ const cases = {
   // The table of runs: main's map now, and its snapshots, and a change's map. main's newest snapshot is the run
   // that main shows now. One snapshot is from before maps said what their run involved.
   async runs() {
-    const run = (walked, tests, code) => ({ walked: walked, flows: { passed: 2 }, repositories: [
+    const run = (walked, tests, code, where) => ({ walked: walked, environments: where || [], flows: { passed: 2 }, repositories: [
       { name: 'shop-e2e', commit: tests, role: 'tests' }, { name: 'app', commit: code, role: 'pages' }] });
     const shot = (id, made, name) => ({ id: id, at: '', run: made, name: name || '' });
     const heads = [
-      { map: { id: 'main', label: 'main', saved: { run: run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2') } }, depth: 0,
-        snapshots: [shot('main-now', run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2'), 'after feature landed'),
-                    shot('main-before', run('2026-01-01 10:00', 'c3c3c3c3', 'a1a1a1a1'), 'before feature landed'),
+      { map: { id: 'main', label: 'main', saved: { run: run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2', ['production', 'staging']) } }, depth: 0,
+        snapshots: [shot('main-now', run('2026-01-03 10:00', 'c5c5c5c5', 'a2a2a2a2', ['production', 'staging']), 'after feature landed'),
+                    shot('main-before', run('2026-01-01 10:00', 'c3c3c3c3', 'a1a1a1a1', ['staging']), 'before feature landed'),
                     shot('main-old', null)] },
       { map: { id: 'feature', label: 'feature', saved: { flows: { one: { walked: '2026-01-02 09:00', outcome: 'passed' },
                                                                   two: { walked: '2026-01-02 08:00', outcome: 'failed' } } } },
@@ -94,6 +94,7 @@ const cases = {
                      C.runName([heads[0]], 'main'), C.runName([heads[0]], 'main-before')],
              tags: [found.rows.map((row) => C.runTag(row, found.branches)), C.runTag(found.rows[0], 1), C.runTag(found.rows[2], 1)],
              kept: found.rows.map((row) => row.names),
+             places: found.rows.map((row) => C.runPlaces(row.run)),
              branchesButton: [C.hasBranches({ heads: heads, embedded: false }), C.hasBranches({ heads: [heads[0]], embedded: false }),
                               C.hasBranches({ heads: heads, embedded: true })] };
   },

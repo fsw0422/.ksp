@@ -99,6 +99,7 @@ In a project built with Spec Workflow, every run of the flow tests takes them, b
 
 ```text
 <pictures folder>/               such as test-results/pictures
+  walk.json                      only from a walk of a running product: where it walked
   sign-up/                       one folder for each flow, named after its test
     flow.json                    written after each step, and once more when the test ends
     01-welcome.png               a picture of each step, numbered in order
@@ -108,6 +109,8 @@ In a project built with Spec Workflow, every run of the flow tests takes them, b
       inputs.jsonl
       00001.jpg, 00002.jpg ...   the frames, as PNG or JPEG
 ```
+
+`walk.json` holds the notes of a walk of a running product, which the walk's command writes, as Spec Workflow's [Set it up for every environment](../spec-workflow/references/project-setup.md#set-it-up-for-every-environment) describes. Its `environment` names where the run walked, such as `{"environment": "staging"}`. The map keeps it with each flow of that run. A run on a mock leaves no `walk.json`.
 
 `flow.json` names the flow and its steps:
 
@@ -431,19 +434,20 @@ Compare  [001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-0
 ```
 
 - **Its button opens a table of runs.** A run is a map as one run left it: a branch's map now, marked "head", or one of its [snapshots](#compare-two-maps). The newest run is on top. Each row says when the run walked and how its flows ended, such as "27 passed, 1 failed". A branch's map now is tagged "head" beside its time. Where the family has more than one branch, each run is tagged with its branch too, such as "main head" or "pause-limit".
+- **A second tag names where the run's flows were walked,** as each run's `walk.json` said, such as "staging". A map whose flows were walked in several environments names each, the newest walk's first: "production, staging" after a catch-up in production's sandbox that walked some of the flows. A run on a mock has no such tag.
 - **Each row names every repository that was involved, with its commit,** one column for each repository, with the commit's subject beside it:
   - **The flow tests' repository,** from `--tests`: the commit that the run walked. A run on changes that weren't committed says so.
   - **The code that the run walked,** from `--code`.
   - **The code that the map's pages were read from,** marked "pages", as each page's `| Repository | Commit |` table names it. A run on a deployed product, such as staging, walked whatever was deployed there, so its row can name only this commit for the code.
 
   ```text
-  Kept as              Walked                              Flows       shop-e2e (flow tests)              shop-frontend             shop-backend
-                       2026-12-09 10:12  pause-limit head  12 passed   4c1d2e9 Limit the pause to an hour 8d41e07 Limit the pause   6ace5c4 Limit the pause
-  after pause landed   2026-12-08 16:57  main head         12 passed   122a64e Pause a lesson             922e403 pages             f44912f pages
-  before pause landed  2026-12-08 14:40  main              11 passed   2cb957d Walk the player            922e403 pages             f44912f pages
+  Kept as              Walked                                        Flows       shop-e2e (flow tests)              shop-frontend             shop-backend
+                       2026-12-09 10:12  pause-limit head  local     12 passed   4c1d2e9 Limit the pause to an hour 8d41e07 Limit the pause   6ace5c4 Limit the pause
+  after pause landed   2026-12-08 16:57  main head         staging   12 passed   122a64e Pause a lesson             922e403 pages             f44912f pages
+  before pause landed  2026-12-08 14:40  main              staging   11 passed   2cb957d Walk the player            922e403 pages             f44912f pages
   ```
 
-- **A run is named by the date and time that it walked,** such as `2026-12-08 13:04 → 2026-12-08 16:57`, or else by the commit of the flow tests that it walked. The bar, the list beside the screens, a step's card, and a page's "Compared with" and "From" lines all name it so. The table says the rest: its commits, "head" for a branch's map now, and, in the first column, "Kept as", the name that a snapshot was kept under. Its branch comes first only where the family has more than one, such as `001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-09 10:12`. The name that a snapshot was kept under, such as "before pause landed", shows only in that column, since it says why the run was kept, and not when. A snapshot of the same run that its branch's map shows now has no row of its own: that row carries its name too, such as "after pause landed" on the row of "main head".
+- **A run is named by the date and time that it walked,** such as `2026-12-08 13:04 → 2026-12-08 16:57`, or else by the commit of the flow tests that it walked. The bar, the list beside the screens, a step's card, and a page's "Compared with" and "From" lines all name it so. The table says the rest: its commits, "head" for a branch's map now, where it walked, and, in the first column, "Kept as", the name that a snapshot was kept under. Its branch comes first only where the family has more than one, such as `001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-09 10:12`. The name that a snapshot was kept under, such as "before pause landed", shows only in that column, since it says why the run was kept, and not when. A snapshot of the same run that its branch's map shows now has no row of its own: that row carries its name too, such as "after pause landed" on the row of "main head".
 - **After an amend that only adds a walk's lines to the message,** the run is on the new commit: the newest commit of the repository's branches with the same tree.
 - **"Open" on a run, or a double-click on its row, shows that run alone,** with nothing compared: its own page, such as a snapshot's `…/landed/2026-12-08-200909-before-remove-call-graph-landed/`. The bar then names it, such as `2026-12-08 13:04, nothing compared`. A page that holds its parent's map, such as a published one, has no other run's page, so its table has no "Open".
 - **Click one run for "from", then another for "to".** A click on the same run again starts over. The table marks "from" in amber and "to" in blue, and shows in bold each commit that differs from the "from" run's. "Compare nothing" ends the comparison. A page that holds its parent's map, such as a published one, keeps itself as "to", so one click picks "from".

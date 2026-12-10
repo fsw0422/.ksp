@@ -1,7 +1,8 @@
 /* The Compare bar's table of runs: every map of the family, a branch's map now or one of its snapshots, as one run
    left it. Each row says when the run walked, how its flows ended, and each repository that was involved, with its
    commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
-   run is tagged with its branch too. The first column says the name that a snapshot was kept under, such as "after
+   run is tagged with its branch too. A second tag names the environments that the run's flows were walked in, such
+   as "staging". The first column says the name that a snapshot was kept under, such as "after
    pause landed", also on a row that stands for a snapshot of the same run. A click on one run, then on another, compares the first with the second. Its
    "Open" button, or a double-click on its row, opens that run alone, with nothing compared. */
 (function (C) {
@@ -57,6 +58,10 @@
   C.runTag = function (row, branches) {
     return [branches > 1 ? row.label : '', row.head ? 'head' : ''].filter(Boolean).join(' ');
   };
+
+  // The tag of where a run's flows were walked, the newest walk's first, such as "production, staging". Empty for
+  // a run that names no environment, such as one on a mock.
+  C.runPlaces = function (run) { return ((run && run.environments) || []).join(', '); };
 
   // A run's name, as the bar and the comparison show it: the date and time that it walked, such as
   // "2026-12-08 13:04", or else the commit of the flow tests that it walked. Its branch comes first where the family
@@ -125,6 +130,8 @@
       walked.appendChild(pick);
       var tag = C.runTag(row, runs.branches);
       if (tag) walked.appendChild(el('span', 'tag', tag));
+      var places = C.runPlaces(row.run);
+      if (places) walked.appendChild(el('span', 'tag place', places)).title = 'Walked in ' + places;
       if (!marks.fixedTo) {
         var open = walked.appendChild(C.button('open', 'Open', function (event) {
           event.stopPropagation();

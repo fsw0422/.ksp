@@ -66,6 +66,9 @@ class CompareRules(unittest.TestCase):
     def test_a_run_is_tagged_head_for_a_branch_s_map_now_and_with_its_branch_where_the_family_has_several(self):
         self.assertEqual([['main head', 'feature head', 'main', 'main'], 'head', ''], self.found['runs']['tags'])
 
+    def test_a_run_is_tagged_with_where_its_flows_were_walked_and_not_one_that_names_no_environment(self):
+        self.assertEqual(['production, staging', '', 'staging', ''], self.found['runs']['places'])
+
     def test_a_snapshot_is_tagged_with_the_name_it_was_kept_under_also_on_the_row_that_stands_for_it(self):
         self.assertEqual([['after feature landed'], [], ['before feature landed'], []], self.found['runs']['kept'])
 

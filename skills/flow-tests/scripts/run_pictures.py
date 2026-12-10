@@ -1,11 +1,15 @@
 """Read the flows a test run left behind: one folder for each flow, with a numbered picture of each step.
 
 A step without a screen, such as a call to a public API, has a text in flow.json in place of its picture.
+
+A walk of the real product leaves its notes beside those folders, in walk.json. Its "environment" names where the
+run walked, such as "staging", and each flow of the run keeps it.
 """
 import json
 import re
 from datetime import datetime
 
+WALK_NOTES = 'walk.json'
 STEP_PICTURE = re.compile(r'^(\d+)-(.+)\.png$')
 RULE_IN_FILE_NAME = re.compile(r'^([a-z][a-z0-9]*)-(\d{3,})-(.+)$')
 
@@ -13,7 +17,14 @@ RULE_IN_FILE_NAME = re.compile(r'^([a-z][a-z0-9]*)-(\d{3,})-(.+)$')
 def read_run(pictures):
     """The run's flows, by folder name. A folder with no step pictures and no step texts isn't a flow."""
     flows = {folder.name: read_flow(folder) for folder in sorted(pictures.iterdir()) if folder.is_dir()}
-    return {name: flow for name, flow in flows.items() if flow}
+    where = environment_of(pictures)
+    return {name: {**flow, **({'environment': where} if where else {})} for name, flow in flows.items() if flow}
+
+
+def environment_of(pictures):
+    """Where the run walked, as its notes say, such as "staging". None for a run without notes, such as on a mock."""
+    notes = pictures / WALK_NOTES
+    return json.loads(notes.read_text(encoding='utf-8')).get('environment') if notes.is_file() else None
 
 
 def undrawn_clips(pictures):

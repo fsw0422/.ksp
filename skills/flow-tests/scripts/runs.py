@@ -1,7 +1,8 @@
 """What the comparison's table says of each run: a map as one run left it, which is a branch's map now, or one of
 its snapshots.
 
-A run's row says when it walked, how its flows ended, and each repository that was involved, with its commit:
+A run's row says when it walked, in which environments, how its flows ended, and each repository that was involved,
+with its commit:
 
 - the flow tests', from --tests: the commit that the run walked
 - the code that the run walked, from --code
@@ -41,8 +42,19 @@ def of(folder, saved, tests, checkouts):
     """One map's run. `tests` is the flow tests' repository with the commit that the run walked, or None."""
     flows = list(saved.get('flows', {}).values())
     return {'walked': max((flow.get('walked') or '' for flow in flows), default=''),
+            'environments': environments(flows),
             'flows': dict(Counter(flow.get('outcome') or 'walked' for flow in flows)),
             'repositories': repositories(folder, saved, tests, checkouts)}
+
+
+def environments(flows):
+    """Where the map's flows were walked, the newest walk's first, such as ['production', 'staging']. A flow that
+    doesn't say, such as one walked on a mock, names none."""
+    newest = {}
+    for flow in flows:
+        if where := flow.get('environment'):
+            newest[where] = max(newest.get(where, ''), flow.get('walked') or '')
+    return sorted(sorted(newest), key=newest.get, reverse=True)
 
 
 def repositories(folder, saved, tests, checkouts):

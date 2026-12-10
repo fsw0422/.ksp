@@ -1,6 +1,7 @@
 """Tests of what a map keeps of the commit of the flow tests that it was walked on, the snapshot that a walk of a
 commit keeps, and what the comparison's table says of each run: its repositories, each with its commit."""
 import json
+import os
 import subprocess
 import unittest
 
@@ -69,6 +70,26 @@ class AWalk(TestsLogTest):
                                  'subject': 'Walk the pause'})
         self.assertEqual((code['name'], code['role'], code['subject']), ('app-001-initial-pause', 'code', 'Work'))
         self.assertTrue(self.head(self.code).startswith(code['commit']))
+
+    def test_a_run_s_row_names_where_its_flows_were_walked_the_newest_walk_s_first(self):
+        earlier = self.walk('a', 'pause', 'player', 'login')
+        (earlier / 'walk.json').write_text(json.dumps({'environment': 'staging'}), encoding='utf-8')
+        for picture in earlier.rglob('*.png'):
+            os.utime(picture, (1_700_000_000, 1_700_000_000))
+        draw(earlier, self.a, '--all', '--parent', str(self.parent))
+        again = self.walk('a', 'pause')
+        (again / 'walk.json').write_text(json.dumps({'environment': 'production'}), encoding='utf-8')
+
+        draw(again, self.a, '--parent', str(self.parent))
+
+        self.assertEqual(saved(self.a)['run']['environments'], ['production', 'staging'])
+        self.assertEqual(saved(self.a)['flows']['login']['environment'], 'staging')
+
+    def test_a_run_without_notes_such_as_on_a_mock_names_no_environment(self):
+        self.walk_with_tests()
+
+        self.assertEqual(saved(self.a)['run']['environments'], [])
+        self.assertNotIn('environment', saved(self.a)['flows']['pause'])
 
     def test_a_snapshot_s_row_says_the_same_as_the_run_that_it_kept(self):
         self.walk_with_tests()
