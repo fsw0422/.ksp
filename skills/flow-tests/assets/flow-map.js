@@ -30,9 +30,9 @@
     var image = picture.querySelector('img');
     var own = JSON.parse(screen.dataset.own)[flow.value];
     if (text) return inPlaceOfText(picture, text, image, own);
-    if (!image.dataset.walkedLast) image.dataset.walkedLast = image.getAttribute('src');
+    if (!image.dataset.walkedLast) image.dataset.walkedLast = ClipSpeed.clipOf(image);
     var wanted = own || image.dataset.walkedLast;
-    if (image.getAttribute('src') !== wanted) image.src = wanted;
+    if (ClipSpeed.clipOf(image) !== wanted) ClipSpeed.show(image, wanted);
   }
   // A shared screen that shows a text, which another flow walked with a picture: once that flow is picked, its
   // picture takes the text's place. The text comes back with any other flow.
@@ -43,7 +43,7 @@
     if (!own) return;
     image = document.createElement('img');
     image.alt = '';
-    image.src = own;
+    ClipSpeed.show(image, own);
     picture.appendChild(image);
   }
 
@@ -124,13 +124,13 @@
     var text = picture.querySelector('code:not([hidden])');
     // A shared screen that shows the picked flow's own clip names that flow, so the reader knows whose clip it is.
     var own = screen.dataset.own && flow.value !== '' ? JSON.parse(screen.dataset.own)[flow.value] : null;
-    var named = own && image && own === image.getAttribute('src');
+    var named = own && image && own === ClipSpeed.clipOf(image);
     closer.querySelector('h2').textContent = screen.dataset.name +
       (named ? ', as ' + flow.options[flow.selectedIndex].dataset.title + ' walked it' : '');
     closer.querySelector('.description').textContent = screen.dataset.description || '';
     closer.querySelector('img').hidden = !image;
     if (image) closer.querySelector('img').src = image.src;
-    if (window.ClipPlayer) window.ClipPlayer.show(image ? image.src : '');  // a clip gets Pause, frame steps and speeds
+    ClipPlayer.show(image ? ClipSpeed.clipOf(image) : '');  // a clip gets Pause, frame steps and speeds
     closer.querySelector('.text').textContent = text ? text.textContent : '';
     list(closer.querySelector('ul'), screen.dataset.flows.trim().split(' ').map(function (number) {
       var option = flow.options[Number(number) + 1];

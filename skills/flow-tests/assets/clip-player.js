@@ -1,14 +1,14 @@
 /* The large view's player for a step's clip: pause it, step through it a frame at a time, drag to any frame, or play
-   it slower. The browser decodes the GIF's frames with its own ImageDecoder, and the player draws them on a canvas.
-   A still picture, a browser without ImageDecoder, or a page opened from a file, which can't read its own clips,
-   shows the GIF as it is, playing, without the controls. Space plays or pauses, and the arrow keys step. */
+   it slower. It plays at the speed of the map's clips, and its speed buttons change that speed for the map too.
+   The browser decodes the GIF's frames with its own ImageDecoder, and the player draws them on a canvas. A still
+   picture, a browser without ImageDecoder, or a page opened from a file, which can't read its own clips, shows the
+   GIF as it is, without the controls. Space plays or pauses, and the arrow keys step. */
 (function () {
   'use strict';
   var SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×']];
   var closer = document.getElementById('closer');
   if (!closer) return;
   var image = closer.querySelector('img');
-  var speed = 1;  // the speed picked last stays for the next clip
   var frames = [], at = 0, playing = false, timer = null, shown = 0;
 
   var canvas = document.createElement('canvas');
@@ -42,7 +42,9 @@
   speeds.addEventListener('click', function (event) {
     var button = event.target.closest('button');
     if (!button) return;
-    speed = Number(button.dataset.speed);
+    ClipSpeed.set(Number(button.dataset.speed));  // the map's clips follow, and so does the next clip here
+  });
+  ClipSpeed.heard(function () {
     marks();
     if (playing) { clearTimeout(timer); later(); }
   });
@@ -110,7 +112,7 @@
     count.textContent = 'Frame ' + (at + 1) + ' of ' + frames.length + ' · ' + seconds(before) + ' of ' + seconds(total);
   }
   function seconds(ms) { return (ms / 1000).toFixed(1) + ' s'; }
-  function later() { timer = setTimeout(function () { draw(at + 1); later(); }, frames[at].ms / speed); }
+  function later() { timer = setTimeout(function () { draw(at + 1); later(); }, frames[at].ms / ClipSpeed.get()); }
   function start() {
     playing = true;
     clearTimeout(timer);
@@ -127,7 +129,7 @@
     play.textContent = playing ? '❚❚ Pause' : '► Play';
     play.title = (playing ? 'Pause' : 'Play') + ' (Space)';
     Array.prototype.forEach.call(speeds.children, function (button) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === speed));
+      button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === ClipSpeed.get()));
     });
   }
   // Back to the GIF as it is, and nothing decoded kept.
