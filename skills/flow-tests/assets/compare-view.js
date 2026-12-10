@@ -34,24 +34,54 @@
     document.getElementById('compare-only').addEventListener('change', function (event) { on.only(event.target.checked); });
     document.getElementById('compare-branches').addEventListener('click', on.branches);
   };
-  // The table of the family's runs, in a dialog. A pick closes it. A run opened alone is a pick of nothing for
-  // "from" and that run for "to".
+  // The table of the family's runs, in a dialog, with "From → To" above it. A click on a run opens it alone. A click
+  // on "From" or "To" first makes the next click fill that side instead, and "Compare" then compares the two. A page
+  // that holds its parent's map keeps itself as "to", so a click on a run compares it with this map.
   function openRuns(family, from, on) {
     var sheet = document.getElementById('compare-runs') || document.body.appendChild(el('dialog', 'runs-dialog'));
     sheet.id = 'compare-runs';
     sheet.textContent = '';
     var inside = el('div', 'sheet');
-    inside.appendChild(el('h2', '', family.embedded ? 'Pick a run to compare' : 'Open a run, or pick two to compare'));
-    inside.appendChild(C.drawRuns(family.heads, { from: from, to: family.here, fixedTo: family.embedded }, {
-      pick: function (fromId, toId) { sheet.close(); on.pick(fromId, toId); },
-      open: function (id) { sheet.close(); on.pick('', id); }
+    var marks = { from: from || '', to: family.here, slot: '', fixedTo: family.embedded };
+    inside.appendChild(el('h2', '', family.embedded ? 'Pick a run to compare' : 'Open a run, or compare two'));
+    var sides = inside.appendChild(el('div', 'sides'));
+    var fromSide = sides.appendChild(C.button('side', '', function () { fill('from'); }));
+    var clear = sides.appendChild(C.button('clear', '×', function () { marks.from = ''; marks.slot = ''; update(); }));
+    clear.setAttribute('aria-label', 'Leave "from" empty');
+    sides.appendChild(el('span', 'arrow', '→'));
+    var toSide = sides.appendChild(C.button('side', '', function () { fill('to'); }));
+    toSide.disabled = Boolean(family.embedded);
+    var go = sides.appendChild(C.button('go', 'Compare', function () { sheet.close(); on.pick(marks.from, marks.to); }));
+    var table = inside.appendChild(C.drawRuns(family.heads, marks, {
+      choose: function (id) {
+        if (marks.fixedTo) { sheet.close(); on.pick(id, marks.to); return; }
+        if (!marks.slot) { sheet.close(); on.pick('', id); return; }
+        marks[marks.slot] = id;
+        marks.slot = '';
+        update();
+      }
     }));
+    function fill(side) { marks.slot = marks.slot === side ? '' : side; update(); }
+    function update() {
+      side(fromSide, 'From', marks.from, marks.slot === 'from');
+      side(toSide, 'To', marks.to, marks.slot === 'to');
+      clear.hidden = !marks.from;
+      go.disabled = !marks.from;
+      table.mark();
+    }
+    function side(button, which, id, filling) {
+      button.textContent = '';
+      button.append(el('span', 'which', which + ' '),
+                    el('b', id ? '' : 'empty', filling ? 'pick a run below' : id ? C.runName(family.heads, id) : 'nothing'));
+      button.classList.toggle('filling', filling);
+      button.classList.toggle(which.toLowerCase(), true);
+    }
     var buttons = el('div', 'buttons');
-    if (from) buttons.appendChild(C.button('', 'Compare nothing', function () { sheet.close(); on.pick('', family.here); }));
     buttons.appendChild(C.button('', 'Close', function () { sheet.close(); }));
     inside.appendChild(buttons);
     sheet.appendChild(inside);
     sheet.onclick = function (event) { if (event.target === sheet) sheet.close(); };
+    update();
     sheet.showModal();
   }
   C.progress = function (text) { document.getElementById('compare-progress').textContent = text; };

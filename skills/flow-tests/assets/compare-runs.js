@@ -3,8 +3,8 @@
    commit, as the map's `run` says. A branch's map now is tagged "head", and in a family of several branches each
    run is tagged with its branch too. A second tag names the environments that the run's flows were walked in, such
    as "staging". The first column says the name that a snapshot was kept under, such as "after
-   pause landed", also on a row that stands for a snapshot of the same run. A click on one run, then on another, compares the first with the second. Its
-   "Open" button, or a double-click on its row, opens that run alone, with nothing compared. */
+   pause landed", also on a row that stands for a snapshot of the same run. A click on a run opens it, or fills
+   "from" or "to" while the dialog asks for one. */
 (function (C) {
   'use strict';
   var el = C.el;
@@ -89,11 +89,10 @@
   };
   function rank(outcome) { return outcome === 'passed' ? 0 : outcome === 'failed' ? 1 : 2; }
 
-  // The table, with "from" and "to" marked. `on.pick(from, to)` gets the two maps clicked, and `on.open(id)` the map
-  // to see alone. With `marks.fixedTo`, "to" is this page's map, one click picks "from", and no run opens alone: such
-  // a page holds no other map's page.
+  // The table, with `marks.from` and `marks.to` marked. `on.choose(id)` gets the run clicked. While `marks.slot`
+  // asks for "from" or "to", the run on the other side can't be clicked. `whole.mark()` marks it again after a change.
   C.drawRuns = function (heads, marks, on) {
-    var runs = C.runsOf(heads), first = null;
+    var runs = C.runsOf(heads);
     var whole = el('div', 'runs-view'), hint = el('p', 'hint');
     whole.appendChild(hint);
     var table = el('table', 'runs');
@@ -121,10 +120,10 @@
       drawn.dataset.ids = JSON.stringify(row.ids);
       var pick = C.button('', row.run.walked || 'Not walked yet', function (event) {
         event.stopPropagation();
-        clicked(row);
+        on.choose(row.id);
       });
-      pick.setAttribute('aria-label', C.runName(heads, row.id) + ', walked ' + (row.run.walked || 'at no known time'));
-      pick.disabled = Boolean(marks.fixedTo) && holds(row, marks.to);
+      pick.setAttribute('aria-label', C.runName(heads, row.id));
+      row.pick = pick;
       if (kept) drawn.appendChild(el('td', 'kept', row.names.join(', ')));
       var walked = drawn.appendChild(el('td', 'walked'));
       walked.appendChild(pick);
@@ -132,18 +131,10 @@
       if (tag) walked.appendChild(el('span', 'tag', tag));
       var places = C.runPlaces(row.run);
       if (places) walked.appendChild(el('span', 'tag place', places)).title = 'Walked in ' + places;
-      if (!marks.fixedTo) {
-        var open = walked.appendChild(C.button('open', 'Open', function (event) {
-          event.stopPropagation();
-          on.open(row.id);
-        }));
-        open.setAttribute('aria-label', 'Open ' + C.runName(heads, row.id) + ' alone, with nothing compared');
-        drawn.addEventListener('dblclick', function () { on.open(row.id); });
-      }
       drawn.appendChild(el('td', 'flows', C.endedAs(row.run.flows)));
       runs.repositories.forEach(function (name) { drawn.appendChild(cell(name, row.commits[name])); });
       row.drawn = drawn;
-      if (!pick.disabled) drawn.addEventListener('click', function () { clicked(row); });
+      drawn.addEventListener('click', function () { if (!pick.disabled) on.choose(row.id); });
       return drawn;
     }
     function cell(name, repository) {
@@ -163,10 +154,13 @@
 
     // "from" in amber, "to" in blue, and each commit that differs from the "from" run's stands out.
     function mark() {
-      var from = first ? rowOf(first) : rowOf(marks.from);
+      var from = rowOf(marks.from), to = rowOf(marks.to);
+      var other = marks.slot === 'from' ? to : marks.slot === 'to' ? from : marks.fixedTo ? to : null;
       runs.rows.forEach(function (row) {
         row.drawn.classList.toggle('from', row === from);
-        row.drawn.classList.toggle('to', !first && holds(row, marks.to));
+        row.drawn.classList.toggle('to', row === to);
+        row.pick.disabled = row === other;
+        row.drawn.classList.toggle('off', row === other);
         Array.prototype.forEach.call(row.drawn.querySelectorAll('td.commit'), function (drawn) {
           var name = drawn.dataset.repository, here = row.commits[name], there = from && from.commits[name];
           drawn.classList.toggle('differs', Boolean(from && row !== from && (here || there) &&
@@ -174,18 +168,11 @@
         });
       });
       hint.textContent = marks.fixedTo ? 'Click a run to compare it with this map.'
-        : first ? 'From ' + C.runName(heads, first) + '. Now click the run to compare it with, or the same run again ' +
-          'to start over. A commit in bold differs from this run\'s.'
-        : (marks.from ? 'Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s. ' : '') +
-          'Click a run for "from", then one for "to". To see one run alone, click its Open, or double-click it.';
+        : marks.slot ? 'Click the run for "' + marks.slot + '".'
+        : 'Click a run to open it alone. To compare two, click "From" or "To" above, then a run for it, then Compare.' +
+          (from ? ' Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s.' : '');
     }
-    function clicked(row) {
-      if (marks.fixedTo) { if (!holds(row, marks.to)) on.pick(row.id, marks.to); return; }
-      if (first === null) first = row.id;
-      else if (holds(row, first)) first = null;
-      else { on.pick(first, holds(row, marks.to) ? marks.to : row.id); return; }
-      mark();
-    }
+    whole.mark = mark;
     mark();
     return whole;
   };

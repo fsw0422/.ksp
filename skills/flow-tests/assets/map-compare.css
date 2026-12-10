@@ -234,6 +234,17 @@ del { background: var(--removed-soft); color: var(--removed); border-radius: 3px
 
 /* The table that picks the two runs: each map of the family, with the repositories and commits of its run */
 dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
+.runs-dialog .sides { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 10px; }
+.runs-dialog .sides button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.runs-dialog .sides button:disabled { cursor: default; opacity: 0.55; }
+.runs-dialog .sides .side.from { box-shadow: inset 3px 0 0 var(--edited); }
+.runs-dialog .sides .side.to { box-shadow: inset 3px 0 0 var(--pick); }
+.runs-dialog .sides .side.filling { border-color: var(--pick); outline: 2px solid var(--pick); }
+.runs-dialog .sides .which, .runs-dialog .sides .empty, .runs-dialog .sides .arrow { color: var(--soft); }
+.runs-dialog .sides .empty { font-weight: 400; }
+.runs-dialog .sides .clear { padding: 4px 8px; }
+.runs-dialog .sides .go { margin-left: 4px; color: var(--pick); font-weight: 600; }
 .runs-view .hint { margin: 0 0 10px; color: var(--soft); }
 .runs-view .hint.foot { margin: 10px 0 0; font-size: 12px; }
 .runs-view .scroll { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--board); }
@@ -249,9 +260,8 @@ dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
 .runs-dialog .runs td.walked button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
   font-variant-numeric: tabular-nums; cursor: pointer; }
 .runs-dialog .runs td.walked button:disabled { cursor: default; }
-.runs-dialog .runs td.walked button.open { margin-left: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--card); color: var(--pick); font: 600 10.5px/1.6 var(--text); }
-.runs-dialog .runs td.walked button.open:hover { border-color: var(--pick); }
+.runs tbody tr.off { cursor: default; opacity: 0.55; }
+.runs tbody tr.off:hover { background: none; }
 .runs .tag { margin-left: 8px; white-space: nowrap; padding: 0 6px; border-radius: 999px; background: var(--line); font: 600 10.5px/1.6 var(--text); }
 .runs .tag.place { color: var(--soft); }
 .runs td.kept { color: var(--soft); }

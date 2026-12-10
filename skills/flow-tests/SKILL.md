@@ -449,8 +449,17 @@ Compare  [001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-0
 
 - **A run is named by the date and time that it walked,** such as `2026-12-08 13:04 → 2026-12-08 16:57`, or else by the commit of the flow tests that it walked. The bar, the list beside the screens, a step's card, and a page's "Compared with" and "From" lines all name it so. The table says the rest: its commits, "head" for a branch's map now, where it walked, and, in the first column, "Kept as", the name that a snapshot was kept under. Its branch comes first only where the family has more than one, such as `001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-09 10:12`. The name that a snapshot was kept under, such as "before pause landed", shows only in that column, since it says why the run was kept, and not when. A snapshot of the same run that its branch's map shows now has no row of its own: that row carries its name too, such as "after pause landed" on the row of "main head".
 - **After an amend that only adds a walk's lines to the message,** the run is on the new commit: the newest commit of the repository's branches with the same tree.
-- **"Open" on a run, or a double-click on its row, shows that run alone,** with nothing compared: its own page, such as a snapshot's `…/landed/2026-12-08-200909-before-remove-call-graph-landed/`. The bar then names it, such as `2026-12-08 13:04, nothing compared`. A page that holds its parent's map, such as a published one, has no other run's page, so its table has no "Open".
-- **Click one run for "from", then another for "to".** A click on the same run again starts over. The table marks "from" in amber and "to" in blue, and shows in bold each commit that differs from the "from" run's. "Compare nothing" ends the comparison. A page that holds its parent's map, such as a published one, keeps itself as "to", so one click picks "from".
+- **The bar names what the page shows,** such as `2026-12-08 13:04, nothing compared` or `2026-12-08 13:04 → 2026-12-09 10:12`, and opens the table of runs. Above the table, "From → To" says what a comparison would compare:
+
+  ```text
+  Open a run, or compare two
+  [From  nothing]  →  [To  2026-12-09 10:12]  [Compare]
+  ```
+
+- **A click on a run opens it alone,** with nothing compared: its own page, such as a snapshot's `…/landed/2026-12-08-200909-before-remove-call-graph-landed/`.
+- **To compare, click "From" or "To", then a run for it,** and then Compare. "From" starts empty, or as the run compared now, and "To" as the run that the page shows. While a side waits for its run, the run on the other side can't be clicked, so the two are never the same run. "×" empties "from".
+- **The table marks "from" in amber and "to" in blue,** and shows in bold each commit that differs from the "from" run's.
+- **A page that holds its parent's map, such as a published one, keeps itself as "to",** since it holds no other run's page: its "To" can't be clicked, and a click on a run compares it with the page's map.
 - **The page is always "to".** Picking another "to" opens that map's page, with the "from" picked. The address keeps the choice, such as `…/001-initial-verify-reminder/android/?from=/001-initial/android/`, so a link shares it. `&only=1` keeps "Only what changed" ticked.
 - **A list beside the screens sorts each flow:** added, edited, removed, walked again, and the same. A button opens its steps, "before" beside "after", with the words that changed marked. A removed flow shows in the list only, with its old steps one click away. A step without a screen shows its whole text, wrapped, "before" beside "after".
 - **A spec ID opens its sequence page there too,** in a step's card and in Branches, as on the map: this map's page, or, when only the other map has one, such as a page that the change removed, that map's page, with a line that names its map. An ID without a page stays plain text.
