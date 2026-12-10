@@ -58,18 +58,18 @@ Each repository is created with `git init -b main` and no remote. Set `core.comm
 
 ## The e2e repository
 
-`<project>-e2e/` is the one repository that runs the real product, with all its services together. It has two jobs:
+`<project>-e2e/` is the one repository that runs the real product, with all its services together. It is also the product's live document: on its default branch, its flow tests say what the product does as it is merged, story by story, and its flow map shows it. Every walk of the real product goes through [`--from-code`](spec-from-code.md#one-gate-four-kinds-of-run): its first run writes that document, a run in a change's worktrees changes it, and a catch-up, when the user asks for one, keeps it true. It has two jobs:
 
 | Job | What it holds | Who uses it |
 | --- | --- | --- |
 | Start the real product on this machine | Scripts that start every service, with the local infrastructure, and those scripts' own tests | The user, to try a change by hand, and a walk on this machine |
-| Walk the real product | Flow tests, and what each environment needs: its facts in a file of its own, and its secrets in the untracked `.env` | A [`--from-code`](spec-from-code.md) run |
+| Walk the real product | Flow tests, and what each environment needs: its facts in a file of its own, and its secrets in the untracked `.env` | A [`--from-code`](spec-from-code.md) run, a change to a story that has no mock, and a catch-up on the default branch |
 
 ```mermaid
 flowchart TD
     Need[The real product is needed] --> Who{Who walks it?}
     Who -->|The user, by hand| Kind{What is the frontend?}
-    Who -->|A flow test of a from-code run| Env{Which environment?}
+    Who -->|A flow test| Env{Which environment?}
     Kind -->|A web app| Web[Start every service, and give the user the local address]
     Kind -->|A mobile app| Device{Is the user's device connected?}
     Device -->|Yes| Install[Start every service, put the app on the device, and say it's ready]
@@ -84,7 +84,10 @@ flowchart TD
 - **A try by hand is the user's own:** a web app at a local address, in their own browser, and a mobile app on their own device, connected by cable or over the network. No script and no agent taps through it.
 - **A walk is a flow test's:** in a test browser or on an emulator, never on a person's phone. It runs where [Choose where to walk](spec-from-code.md#choose-where-to-walk) says: in production's sandbox, in a test environment, or on this machine.
 - **Its flow tests walk only the real product,** and only for a story that has no mock yet. A story that is decided on a mock has its flow tests in the frontend repository, and no change waits for a walk of the real product.
-- **The first change to a story without a mock gives it one.** It starts by writing the story's part of the contract and its fake, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
+- **A change to a story without a mock goes through `--from-code` too:** a run in the change's worktrees, which include a worktree of this repository with the change's name, as [Name the branch and folder](../SKILL.md#name-the-branch-and-folder) says. It rebuilds the flows that the change's code serves, and walks the real product [where the change's commits run](#walk-a-change-where-its-commits-run). Someone else's pull request is walked the same way, as if it were the user's change.
+- **Its branch lands with the change, and not before.** Until then, the default branch keeps saying what the merged product does. After the landing, the change's worktrees and its map are removed, as for any change. A pull request that is closed without a merge leaves nothing here.
+- **A story gets a mock only when the user asks for one,** such as to decide new screens before anything is built. That change starts by writing the story's part of the contract and its fake, and moving its flow tests to the frontend, unchanged, as their spec IDs and descriptions say. The user checks that the map looks the same. Then the change goes on as usual, on the mock.
+- **A catch-up on the default branches runs only when the user asks.** After pulling the product's repositories to their newest commits, it walks again on an environment that runs them, as [Rebuild only what changed](spec-from-code.md#rebuild-only-what-changed) says, and draws the walk into the default branch's map. The map keeps its newest 5 runs to compare, as flow-tests' [Compare two maps](../../flow-tests/SKILL.md#compare-two-maps) says. A flow that fails after a catch-up is a finding: the product changed, so the story changes with the user's OK, or the product has a bug.
 - **It holds no backend test.** Those stay in the backend repository. A `--from-code` run's flow tests of an API aren't backend tests: they call the running product from outside, so they live here.
 - **Its own scripts have tests,** and those replace every real start with a stub, so testing them starts nothing.
 - **It stops only what it started.**
@@ -96,6 +99,8 @@ Set it up with the user's OK, when the product has both a frontend and a backend
 > Example: once the call feature is built, `./run.sh setup 001-initial-call-feature` starts the local stand-ins and the backend from `backend-001-initial-call-feature`, and puts the app from `frontend-001-initial-call-feature` on the user's phone. The user makes a call, and says what they found.
 
 > Example: `--from-code the checkout` of a shop with three backend services. No test environment exists, so `./run.sh test local` starts the stand-ins, the three services, and the web app on this machine, and the flow tests walk the checkout in a test browser.
+
+**Why the change stays here:** a product that was built another way has no mock, and writing one for a large product is a project of its own. Its stories were rebuilt from the real product, so a change to them is shown the same way: on the real product, running the change's code. What it gives up is deciding the screens before anything is built, which is why a mock is still one request away.
 
 **Why one repository for both:** trying by hand and walking with a test need the same thing, the whole product running, and starting many services in the right order is work that shouldn't be written twice. A frontend repository can't hold it: it knows one app, and the product can have several, with several services behind them.
 
@@ -114,5 +119,28 @@ A new e2e repository can walk in all three environments from its first day, even
 - **The scripts' own tests replace every start and every address with a stub,** so testing them starts nothing, and walks nothing anywhere.
 
 > Example: a shop's e2e repository is set up before the launch, with one entry, `local`. Its checkout tests name `local` only. After the launch, the user accepts a sandbox, production gets its entry, and the cart and address tests add `production` to their names. The declined-card test adds `staging`, and never `production`.
+
+### Walk a change where its commits run
+
+A change's flow tests are only true of the change's code. So a walk of a change runs only where the environment runs the commits under test. The same holds for someone's pull request, and for a point in time:
+
+```mermaid
+flowchart TD
+    Walk[A walk of a change, a pull request, or a point in time] --> Composable{Is there a long-running environment that runs a branch's services beside the others?}
+    Composable -->|Yes, and it is practical to use| Deploy[Deploy the change's services there, and route the walk to them]
+    Composable -->|No, or not practical| Local{Does the product start on this machine?}
+    Local -->|All of it, or the part that the change touches| Here[Start the change's worktree of each repository, and the default branch of every other]
+    Local -->|No| Read[Read it from the code, and say so]
+```
+
+- **A composable environment comes first:** a long-running one, such as staging, where a branch's version of a service runs beside the merged ones, and a walk is routed to it, such as by a header. Its file in `environments/` says how to deploy a branch's service there, and how to route a walk to it. Deploy there with the user's OK.
+- **Fall back to this machine when there is none, or it isn't practical,** such as when a deploy takes an hour, or the change's service can't run there. Here it's best effort: start what starts, say which service couldn't, and read what depends on it from the code.
+- **The change's name finds the code.** For each repository, the walk takes `<repo>-<change>` where that worktree exists, and the main checkout on its default branch otherwise. So a change that touches one service runs that service from its worktree, and the rest as merged.
+- **The walk checks the commits first.** It reads the commit of each service from the environment, as a run's notes do, and compares it with the change's worktrees. Where they differ, it refuses, and names each service and both commits.
+- **Production's sandbox and a shared test environment are never the place.** They run merged code, so the check refuses a change there. That order is for a run on the default branches only.
+
+> Example: a change named `pause-limit` touches the backend only. Staging can run a branch's backend beside the merged one, so the run deploys `backend-pause-limit` there, and `./run.sh test staging pause-limit` walks the change's flow tests from `shop-e2e-pause-limit`, routed to that backend. Without the deploy, the same command refuses: staging runs the backend at `6ace5c4`, and the change is at `8d41e07`.
+
+> Example: the same change in a product whose test environment runs one version of each service. `./run.sh test local pause-limit` starts `backend-pause-limit` and the web app from `frontend` on `main`. The payment service doesn't start on this machine, so the run says so, and reads the two flows that pay from the code.
 
 **Why from the first day:** an e2e repository that can only start things here has to be rebuilt once a product goes live, and by then every flow test assumes that it may make data and reach every service directly.

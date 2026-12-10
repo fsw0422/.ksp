@@ -43,7 +43,7 @@ Start the branch's own flow map from each map that its parent has, one per platf
 python3 -I <flow-tests folder>/scripts/flow_map.py <workspace>/flow-map/001-initial-pause-limit/android --parent <workspace>/flow-map/001-initial/android --tests <workspace>/shop-frontend-001-initial-pause-limit
 ```
 
-`--tests` names the branch's worktree of the repository that holds the flow tests: the frontend's for a story on a mock, or the e2e repository's for a `--from-code` run. The map's table of runs then names the commit of that repository that each run walked, as flow-tests' [Compare two maps](../../flow-tests/SKILL.md#compare-two-maps) describes.
+`--tests` names the branch's worktree of the repository that holds the flow tests: the frontend's for a story on a mock, or the e2e repository's for a story without one, such as in a `--from-code` run. The map's table of runs then names the commit of that repository that each run walked, as flow-tests' [Compare two maps](../../flow-tests/SKILL.md#compare-two-maps) describes.
 
 **Why:** each branch's runs then go into its own map, so a run on one branch never replaces or removes another branch's flows.
 

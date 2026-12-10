@@ -6,15 +6,21 @@ Use this page when the user asks to understand existing code, with `--from-code`
 $spec-workflow --from-code the Review feature           in Codex
 /spec-workflow --from-code the Class screens            in Claude Code
 /spec-workflow --from-code                              maps the whole product first
+/spec-workflow --from-code this change                  in a change's worktrees: what the change does
+/spec-workflow --from-code PR 63255                     someone's pull request, as if it were my change
+/spec-workflow --from-code catch up                     the default branches again, after a pull
+/spec-workflow --from-code the Class screens, 6 months ago against now
 ```
+
+Every walk of the real product goes through this gate, whether the code is new to the user, in progress, or someone else's: [One gate, four kinds of run](#one-gate-four-kinds-of-run) says how each differs.
 
 | What this workflow leaves behind | How a run rebuilds it |
 | --- | --- |
 | The stories: flow tests whose steps have spec IDs and descriptions, on the flow map | By walking the real product, one story at a time, with flow tests that the run writes from scratch in the e2e repository, in the best environment it can safely be walked in |
 | An API's specs: steps of text, with spec IDs and descriptions | By calling its routes on the real product, one path at a time |
-| The contract | Not in a run. The walks run the real frontend against the real backend. The first change to a story writes its part, with its fake |
+| The contract | Not in a run. The walks run the real frontend against the real backend. A story's part is written when the story gets a mock |
 | The reasons, in commit messages | It can't. It reads what the history says, and says where the history is silent |
-| The mock | Not in a run. The first change to a story gives it its fake, as [The e2e repository](project-setup.md#the-e2e-repository) says |
+| The mock | Not in a run. A story gets its fake only when the user asks for one, as [The e2e repository](project-setup.md#the-e2e-repository) says |
 | No page about how the code is built | It draws the architecture from the code, in a tab of the map, and a sequence page for the rules of each path, which opens from their spec IDs |
 
 Each thing the product does takes one of these paths:
@@ -31,6 +37,43 @@ flowchart TD
 ```
 
 **Why a switch:** a normal change is decided on a mock before any code exists. Here the code came first, and nobody here chose what it does. So the user asks for the opposite on purpose, for one scope, and decides everything that looks wrong before accepting the result.
+
+## One gate, four kinds of run
+
+A run always does the same thing: it reads the code at some commits, walks the product that runs those commits, and writes what it sees as flow tests in the e2e repository. What differs is which commits are under test. That decides where the walk can run, and what happens to the run's work afterwards.
+
+| Kind of run | The commits under test | The e2e repository's worktree | Afterwards |
+| --- | --- | --- | --- |
+| **The default branches:** the first run of a scope, and each catch-up after it | The ones that the environment already runs | Named after the run, from the default branch | Lands once the user accepts it. The map keeps its newest 5 runs |
+| **A change:** the user's own work in progress | The change's worktrees, and the default branch of every repository that it doesn't touch | The change's name, as [Name the branch and folder](../SKILL.md#name-the-branch-and-folder) says | Lands with the change. Then the worktrees and the change's map are removed, as for any change |
+| **A pull request:** someone else's work, to see its flow on the screens | The pull request's branch, checked out here as a worktree, as if it were the user's change | The pull request's branch name | Lands if the pull request is merged. Otherwise everything is removed when the review is done |
+| **Two points in time:** how a scope changed, such as between 6 months ago and now | Each repository's commit at each point | One for each point, named after it, such as `main-2026-06` | Never lands. Each point's map stays until the user asks to remove it |
+
+```mermaid
+flowchart TD
+    Run[A run] --> Deployed{Does an environment already run the commits under test?}
+    Deployed -->|Yes: the default branches| Order[Production's sandbox, then a test environment, then this machine]
+    Deployed -->|No: a change, a pull request, a point in time| Composable{Is there a long-running environment that runs a branch's services beside the others, and is it practical to use?}
+    Composable -->|Yes| Deploy[Deploy the services there, and walk at its address]
+    Composable -->|No| Local[This machine, best effort]
+```
+
+- **The default branches walk where [Choose where to walk](#choose-where-to-walk) says:** production's sandbox, then a test environment, then this machine.
+- **A catch-up runs only when the user asks for one.** No pull, commit, or landing starts one. An active repository gets many commits a day, and a walk of each tells the user little: the user picks the moment.
+- **A change, a pull request, and a point in time walk where their commits run,** as [Walk a change where its commits run](project-setup.md#walk-a-change-where-its-commits-run) says: first in a long-running environment that can run a branch's services beside the others, and route a walk to them, and otherwise on this machine, best effort. Never in production's sandbox or a shared test environment, which run other commits.
+- **Each of them rebuilds only what its commits changed,** as [Rebuild only what changed](#rebuild-only-what-changed) says: the flows that the changed files serve, and a new flow for new code that a user can reach.
+- **A pull request is a change that someone else wrote.** Make a worktree of its branch in each repository that it touches, and of the e2e repository under the same name, with the [git-worktrees](../../git-worktrees/SKILL.md) skill. Then run as for a change, and show the map compared with the default branch's. The run changes nothing in the pull request, and posts nothing there without the user's OK.
+- **Two points in time are two runs, compared.**
+  1. Find each repository's commit at each point: the newest commit of its default branch before that date, or the release that ran then, where the product tags its releases. List the commits between the two points that touch the scope's files, across the repositories: they explain what the comparison shows.
+  2. For each point, make a worktree of each repository at its commit, and of the e2e repository, all under the point's name. Start the point's map from the default branch's map, with `--parent`.
+  3. Correct the flow tests in that worktree to what the product did then, from the code at those commits and the walk: a flow whose screens didn't exist yet is removed there, and a step that showed something else is rewritten. Walk every flow with `--all`.
+  4. Show the comparison between the two points' maps, or between a point and the default branch's map for "now", with the commits from step 1 beside what changed.
+
+  A point's map is a map of its own, so it doesn't count toward the 5 runs that the default branch's map keeps. An old commit often can't be brought up any more: say so, read that point from the code, and say which side of the comparison was walked and which was read.
+
+> Example: `--from-code the idle session timeout, 6 months ago against now`. The run finds `client` at `3f2a9c1` and `server` at `77be012` for 2026-06-10, makes `client-main-2026-06`, `server-main-2026-06` and `authn-e2e-main-2026-06`, and walks them on this machine. The comparison shows 9 flows added since, and the warning's words edited, beside the 4 commits that did it.
+
+**Why one gate:** a walk of the real product needs the same care whoever wrote the code: the commits it walked are named, what looks unintended is a finding, and what can't be walked is read and said so. One way in keeps that, and the kind of run only picks the commits.
 
 ## Words used here
 
@@ -82,7 +125,7 @@ A product that was built another way has no mock: nothing stands where its backe
 - **Never write a fake backend to find out what the product does.** A fake answers only what its author knew, so a walk on it shows only the scenarios that the code's reader already found. The real backend also shows the ones nobody expected.
 - **When the product can't be walked anywhere safely, only read it.** Say so. Its rules are then read, not proven, and the run has no map.
 
-A story gets its fake with the first change to it, or earlier when the user asks: one story at a time. Its flow tests then move from the e2e repository to the frontend, with their spec IDs and descriptions, and walk the mock from then on. That change also writes the story's part of the contract, in the backend repository.
+A story that a run rebuilt stays in the e2e repository, also when it changes: a change to it goes through a run of its own, in the change's worktrees, as [One gate, four kinds of run](#one-gate-four-kinds-of-run) says. A story gets its fake only when the user asks: one story at a time. Its flow tests then move from the e2e repository to the frontend, with their spec IDs and descriptions, and walk the mock from then on. That change also writes the story's part of the contract, in the backend repository.
 
 > Example: a web app had a suite of browser tests in `e2e-tests/`, with one test of the feature already. The run wrote its 12 flow tests in the e2e repository, from the code and the walks, and used the suite's framework only to make a test account. Then it read that one test for the first time: a flow already showed what it checks, and the other 11 showed things that the suite doesn't check.
 
@@ -91,6 +134,8 @@ A story gets its fake with the first change to it, or earlier when the user asks
 > Example: reading the code, Home lets a verified learner start a Class. A fake written from that reading would hand the learner a credit. The real backend gives a new learner none, so the start stays disabled, and only the walk on the real product shows that screen.
 
 ## Choose where to walk
+
+This order is for a run on the default branches, whose commits the environments already run. A change, a pull request, and a point in time walk where their own commits run, as [One gate, four kinds of run](#one-gate-four-kinds-of-run) says.
 
 The truest picture of a product is the one its users have: production. A walk there must never reach a real customer or real data, so it stays inside a sandbox that is designed first. Where that can't be done, fall back: to a long-running test environment, and from there to this machine.
 
@@ -351,6 +396,8 @@ Each story also shows what its rules send across the network. For the rules of e
 ## Rebuild only what changed
 
 The first run of a scope walks all of it. A later run walks only what changed since. In a change's worktree, that's what the change itself did, whether it's committed yet or not.
+
+A **catch-up** is a later run on the default branches: pull each repository to its newest commit, then walk on an environment that runs those commits. It runs only when the user asks for one, never by itself after a pull, a commit, or a landing. Each catch-up draws into the default branch's map, which keeps its newest 5 runs to compare.
 
 ```mermaid
 flowchart TD
