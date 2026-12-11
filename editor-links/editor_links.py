@@ -22,7 +22,8 @@ HOME = os.path.expanduser('~')
 ALLOWED = re.compile(re.escape(HOME) + r'/(projects|\.ksp(-[^/]+)?)/')
 EDITORS = {
     'vscode': ('VS Code', '/usr/local/bin/code'),
-    'idea': ('IDEA', os.path.join(HOME, 'Library/Application Support/JetBrains/Toolbox/scripts/idea')),
+    # macOS hands IDEA's own idea:// link to the app, however it was installed, with or without Toolbox's scripts.
+    'idea': ('IDEA', '/usr/bin/open'),
 }
 THIS_MACHINE = ('127.0.0.1', 'localhost', '::1')
 
@@ -48,7 +49,7 @@ def command(editor: str, path: str, line: str, at: str = '') -> Optional[List[st
     if editor == 'vscode':
         # -r reuses the last window, instead of a new one for a folder no window has open.
         return [launcher, '-r', '-g', f'{path}:{line}']
-    return [launcher, '--line', line, path]
+    return [launcher, f'idea://open?file={urllib.parse.quote(path, safe="/")}&line={line}']
 
 
 def clicked_on_this_machine(headers) -> bool:
@@ -97,7 +98,11 @@ class OpenInEditor(BaseHTTPRequestHandler):
         if args is None:
             self.send_error(404)
             return
-        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as error:  # such as a launcher that isn't installed
+            self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
+            return
         self.after_opening(from_page, opened_location(editor, os.path.realpath(path), line, at))
 
     def after_opening(self, from_page: bool, location: str) -> None:

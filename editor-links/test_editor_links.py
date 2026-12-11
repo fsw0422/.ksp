@@ -34,9 +34,9 @@ class CommandTest(unittest.TestCase):
         code = editor_links.EDITORS['vscode'][1]
         self.assertEqual(editor_links.command('vscode', self.path, '7'), [code, '-r', '-g', f'{self.path}:7'])
 
-    def test_opens_idea_at_the_line(self):
-        idea = editor_links.EDITORS['idea'][1]
-        self.assertEqual(editor_links.command('idea', self.path, '7'), [idea, '--line', '7', self.path])
+    def test_opens_idea_at_the_line_through_its_own_link(self):
+        self.assertEqual(editor_links.command('idea', self.path, '7'),
+                         ['/usr/bin/open', f'idea://open?file={self.path}&line=7'])
 
     def test_allows_ksp_and_its_worktrees(self):
         for folder in ('.ksp/skills/', '.ksp-editor-links/'):
@@ -98,6 +98,12 @@ class ServerTest(ServedTest):
         idle = socket.create_connection(('127.0.0.1', self.server.server_port))
         self.addCleanup(idle.close)
         self.assertEqual(self.get(f'/idea{self.file.name}:7')[0], 303)
+
+    def test_says_when_the_editor_doesn_t_start(self):
+        self.popen.side_effect = FileNotFoundError(2, 'No such file or directory', '/Applications/idea')
+        status, _, page = self.get(f'/idea{self.file.name}:7')
+        self.assertEqual(status, 500)
+        self.assertIn("IDEA didn't start: [Errno 2] No such file or directory: '/Applications/idea'", page)
 
     def test_refuses_an_opened_page_for_an_unknown_editor(self):
         self.assertEqual(self.get('/opened?editor=vim&file=/a.ts&line=1')[0], 404)
