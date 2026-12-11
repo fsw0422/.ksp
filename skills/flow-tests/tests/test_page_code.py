@@ -1,6 +1,7 @@
 """Tests of a page's places in the code: shown as a file's name and line, and opened in VS Code or IntelliJ IDEA, in
 the checkout of the map's own branch, whichever checkout the pages were read from."""
 import html
+import os
 import re
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from page_places import commits_of, shown  # noqa: E402
 LINK = re.compile(r'title="(?P<title>[^"]*)">(?P<text>[^<]*)</code> <span class="editors">\(<a href="(?P<vscode>[^"]*)">'
                   r'VS Code</a> · <a href="(?P<idea>[^"]*)">IDEA</a>\)</span>')
 FILE = 'line 1\nline 2: the call\nline 3\n'
+NOWHERE = 'http://127.0.0.1:1'  # an editor-links address where nothing listens
 
 
 def page(commit):
@@ -92,6 +94,9 @@ class OpeningAPlace(FlowMapTest):
         self.listening = mock.patch('page_code.listening', return_value=False)
         self.listening.start()
         self.addCleanup(self.listening.stop)
+        nowhere = mock.patch.dict(os.environ, {'EDITOR_LINKS': NOWHERE})  # for the drawing, in a process of its own
+        nowhere.start()
+        self.addCleanup(nowhere.stop)
 
     def link(self):
         found = LINK.search(self.page())
@@ -151,6 +156,52 @@ class OpeningAPlace(FlowMapTest):
 
         self.assertIn(f'href="http://127.0.0.1:8770/idea{self.app}/src/Main.ts:2"', text)
         self.assertIn(f'href="http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2"', text)
+
+    def through_the_server(self):
+        page_code.record(self.map, [('app', self.app)])
+        drawn = {'html': shown('app/src/Main.ts:2'), 'commits': {'app': self.first}}
+        with mock.patch('page_code.listening', return_value=True):
+            code = page_code.Code(self.map)
+            found = LINK.search(code.linked(drawn))
+        return found and {key: html.unescape(value) for key, value in found.groupdict().items()}, code.notes()
+
+    def test_through_the_server_a_file_that_changed_opens_read_only_as_the_page_s_commit_has_it(self):
+        commit(self.app, 'new line\nanother\n' + FILE)
+
+        link, notes = self.through_the_server()
+
+        self.assertEqual(link['vscode'], f'http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2?at={self.first}')
+        self.assertEqual(link['idea'], f'http://127.0.0.1:8770/idea{self.app}/src/Main.ts:2?at={self.first}')
+        self.assertEqual(link['title'], f'app/src/Main.ts:2\nOpens {self.app}/src/Main.ts:2 as of {self.first} '
+                                        '(a read-only copy, since the file changed after it)')
+        self.assertIn("Places that open read-only, as their page's commit has them, since their files changed after "
+                      "it: 1.", notes)
+
+    def test_through_the_server_a_file_gone_from_the_checkout_still_opens_as_the_page_s_commit_has_it(self):
+        git(self.app, 'rm', '-q', 'src/Main.ts')
+
+        self.assertTrue(self.through_the_server()[0]['vscode'].endswith(f'/src/Main.ts:2?at={self.first}'))
+
+    def test_an_unchanged_file_opens_in_the_checkout_even_through_the_server(self):
+        link, notes = self.through_the_server()
+
+        self.assertEqual(link['vscode'], f'http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2')
+        self.assertEqual(len(notes), 1)
+
+
+class AskingTheServer(unittest.TestCase):
+    def answers(self, page):
+        with mock.patch('page_code.urllib.request.urlopen') as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = page
+            return page_code.listening()
+
+    def test_only_a_server_that_opens_a_file_as_a_commit_has_it_takes_the_links(self):
+        self.assertTrue(self.answers(b'<p>Opened x:1 as of 0 in VS Code.</p>'))
+        self.assertFalse(self.answers(b'<p>Opened x:1 in VS Code.</p>'))  # an older one refuses the map's clicks
+
+    def test_no_server_takes_no_links(self):
+        with mock.patch('page_code.urllib.request.urlopen', side_effect=OSError):
+            self.assertFalse(page_code.listening())
 
 
 class CheckoutsOfAChange(ChangeMapTest):

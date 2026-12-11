@@ -10,11 +10,14 @@ the branch that the map folder is named after, such as client-pause-limit for fl
 that the branch has no worktree of opens in its parent map's branch's, and so on, and at the top in the checkout of
 its default branch, such as the main checkout on master. So the default branch's map never opens a change's
 worktree, and a change's map opens its own. The line moves from the commit that the page names to the file as it is
-now, so it points at the same code after lines above it changed. Where the editor-links server listens on this machine, the links go through it,
-since the Claude desktop app opens only http links. Otherwise they use the editors' own links.
+now, so it points at the same code after lines above it changed. Where the editor-links server listens on this
+machine, the links go through it, since the Claude desktop app opens only http links. Otherwise they use the editors'
+own links. Through the server, a file that changed after the page's commit opens as that commit has it instead: a
+read-only copy at the page's own line, which shows the code that the page was read from.
 """
 import html
 import json
+import os
 import re
 import subprocess
 import urllib.request
@@ -25,7 +28,8 @@ from family import parent_of
 from map_folder import load
 
 FILE = 'page-code.json'
-EDITOR_LINKS = 'http://127.0.0.1:8770'
+# The editor-links server. Its tests point it at an address where nothing listens.
+EDITOR_LINKS = os.environ.get('EDITOR_LINKS', 'http://127.0.0.1:8770')
 SHOWN = re.compile(r'<code class="place" data-place="(?P<place>[^"]+)" title="[^"]*">(?P<text>[^<]*)</code>')
 HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', re.M)
 LINKED = ('<code class="place" data-place="{place}" title="{title}">{text}</code> <span class="editors">'
@@ -60,6 +64,7 @@ class Code:
                           if (where := checkout_on(entry, branches))}
         self.server = bool(self.checkouts) and listening()
         self.changes = {}
+        self.at_commit = 0
 
     def notes(self):
         """A line for the report: where the places open."""
@@ -67,7 +72,11 @@ class Code:
             return []
         shown = [f'{repository} in {where}' if (where := self.checkouts.get(repository))
                  else f'{repository} nowhere: its checkouts are gone' for repository in sorted(self.kept)]
-        return [f'Code links open {"; ".join(shown)}.']
+        notes = [f'Code links open {"; ".join(shown)}.']
+        if self.at_commit:
+            notes.append("Places that open read-only, as their page's commit has them, since their files changed after "
+                         f'it: {self.at_commit}.')
+        return notes
 
     def linked(self, page):
         """The page's text, with links after each place whose file a checkout holds."""
@@ -80,33 +89,47 @@ class Code:
         repository, _, rest = place.partition('/')
         inside, _, named = rest.rpartition(':')
         checkout = self.checkouts.get(repository)
-        if not checkout or not (checkout / inside).is_file():
+        opens = checkout and self.opens(checkout, commits.get(repository), inside, int(named))
+        if not opens:
             return found[0]
-        commit = commits.get(repository)
-        line, note = self.line_now(checkout, commit, inside, int(named))
+        line, at, note = opens
         path = checkout / inside
-        title = f'{place}\nOpens {path}:{line}' + (f' ({note})' if note else '')
+        title = f'{place}\nOpens {path}:{line}' + (f' as of {at}' if at else '') + (f' ({note})' if note else '')
         return LINKED.format(place=found['place'], title=html.escape(title), text=found['text'],
-                             vscode=html.escape(self.link('vscode', path, line)),
-                             idea=html.escape(self.link('idea', path, line)))
+                             vscode=html.escape(self.link('vscode', path, line, at)),
+                             idea=html.escape(self.link('idea', path, line, at)))
 
-    def line_now(self, checkout, commit, inside, line):
-        """The line's number in the checkout's file as it is now, and a note when it isn't the page's line."""
+    def opens(self, checkout, commit, inside, line):
+        """Where a place opens: its line, the commit that its file opens at, or None for the file as it is now, and a
+        note for the hover. None when nothing holds the file. Through the editor-links server, a file that changed
+        after the page's commit opens as that commit has it, at the page's own line, even when the checkout lost it."""
+        hunks = self.hunks(checkout, commit, inside)
+        if hunks and self.server:
+            self.at_commit += 1
+            return line, commit, 'a read-only copy, since the file changed after it'
+        if not (checkout / inside).is_file():
+            return None
         if not commit:
-            return line, ''
+            return line, None, ''
+        if hunks is None:
+            return line, None, f"{commit} isn't in this checkout, so the line may have moved"
+        now, changed = moved(hunks, line)
+        if changed:
+            return now, None, f'line {line} changed since {commit}'
+        return now, None, '' if now == line else f'line {line} at {commit}'
+
+    def hunks(self, checkout, commit, inside):
+        """The file's changes from the page's commit to the checkout as it is now, or None without the commit."""
+        if not commit:
+            return None
         key = (checkout, commit, inside)
         if key not in self.changes:
             self.changes[key] = changes(checkout, commit, inside)
-        if self.changes[key] is None:
-            return line, f"{commit} isn't in this checkout, so the line may have moved"
-        now, changed = moved(self.changes[key], line)
-        if changed:
-            return now, f'line {line} changed since {commit}'
-        return now, '' if now == line else f'line {line} at {commit}'
+        return self.changes[key]
 
-    def link(self, editor, path, line):
+    def link(self, editor, path, line, at=None):
         if self.server:
-            return f'{EDITOR_LINKS}/{editor}{quote(str(path))}:{line}'
+            return f'{EDITOR_LINKS}/{editor}{quote(str(path))}:{line}' + (f'?at={at}' if at else '')
         if editor == 'vscode':
             return f'vscode://file{quote(str(path))}:{line}'
         return f'idea://open?file={quote(str(path), safe="/")}&line={line}'
@@ -238,9 +261,11 @@ def git(checkout, *command):
 
 
 def listening():
-    """Whether the editor-links server answers on this machine. Its /opened page opens nothing."""
+    """Whether the editor-links server answers on this machine, and opens a file as a commit has it, which it says on
+    its /opened page with "as of". That page opens nothing. An older server answers without it, and refuses a click
+    on the map's links, so the links then don't go through it."""
     try:
-        with urllib.request.urlopen(f'{EDITOR_LINKS}/opened?editor=vscode&file=x&line=1', timeout=1) as answer:
-            return b'Opened' in answer.read()
+        with urllib.request.urlopen(f'{EDITOR_LINKS}/opened?editor=vscode&file=x&line=1&at=0', timeout=1) as answer:
+            return b' as of 0 ' in answer.read()
     except OSError:
         return False
