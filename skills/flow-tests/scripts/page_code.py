@@ -2,13 +2,15 @@
 
 `map_pages.py --code client=<checkout>` keeps, in the map folder's page-code.json, the checkout that the pages were
 read from for each repository, and that repository's main checkout. A map that keeps none for a repository, such as
-a change's map that shows its parent's pages, takes its parent's, and a snapshot those of the map
-that it was kept from.
+a change's map that shows its parent's pages, takes its parent's, and a snapshot those of the map that it was kept
+from.
 
-A place opens in the kept checkout while that folder is there, and otherwise in the main checkout, such as once a
-reading worktree is removed. A landing gives the parent's map the parent's checkouts, so a squash's worktree never
-shows in it. The line moves from the commit that the page names to the file as it is now, so it points at the same
-code after lines above it changed. Where the editor-links server listens on this machine, the links go through it,
+A place opens in the checkout of the map's own branch, whichever checkout the pages were read from: the worktree on
+the branch that the map folder is named after, such as client-pause-limit for flow-map/pause-limit/web. A repository
+that the branch has no worktree of opens in its parent map's branch's, and so on, and at the top in the checkout of
+its default branch, such as the main checkout on master. So the default branch's map never opens a change's
+worktree, and a change's map opens its own. The line moves from the commit that the page names to the file as it is
+now, so it points at the same code after lines above it changed. Where the editor-links server listens on this machine, the links go through it,
 since the Claude desktop app opens only http links. Otherwise they use the editors' own links.
 """
 import html
@@ -53,7 +55,9 @@ class Code:
 
     def __init__(self, folder):
         self.kept = kept_by(folder)
-        self.checkouts = {repository: where for repository, entry in self.kept.items() if (where := present(entry))}
+        branches = branches_of(folder)
+        self.checkouts = {repository: where for repository, entry in self.kept.items()
+                          if (where := checkout_on(entry, branches))}
         self.server = bool(self.checkouts) and listening()
         self.changes = {}
 
@@ -61,10 +65,8 @@ class Code:
         """A line for the report: where the places open."""
         if not self.kept:
             return []
-        shown = [f'{repository} in {where}' + ('' if str(where) == entry['checkout'] else
-                                               f', since {entry["checkout"]} is gone')
-                 if (where := self.checkouts.get(repository)) else f'{repository} nowhere: its checkouts are gone'
-                 for repository, entry in sorted(self.kept.items())]
+        shown = [f'{repository} in {where}' if (where := self.checkouts.get(repository))
+                 else f'{repository} nowhere: its checkouts are gone' for repository in sorted(self.kept)]
         return [f'Code links open {"; ".join(shown)}.']
 
     def linked(self, page):
@@ -157,12 +159,47 @@ def kept_from(folder, saved):
     return (folder / of).resolve() if of else None
 
 
-def present(entry):
-    """The kept checkout while its folder is there, or else the main checkout, or None."""
-    for path in (entry['checkout'], entry['main']):
-        if Path(path).is_dir():
-            return Path(path)
-    return None
+def branches_of(folder):
+    """The branch that the map is of, as its folder's parent is named, then its parent map's, and so on to the top.
+    A snapshot is of the branch of the map that it was kept from."""
+    branches, seen = [], set()
+    folder = kept_from(folder, load(folder)) or folder
+    while folder and folder not in seen:
+        seen.add(folder)
+        branches.append(folder.parent.name)
+        folder = parent_of(folder, load(folder))
+    return branches
+
+
+def checkout_on(entry, branches):
+    """The repository's checkout of the first of the branches that has a worktree, or else of its default branch, or
+    else its main checkout. None once even the main checkout is gone."""
+    main = Path(entry['main'])
+    if not main.is_dir():
+        return None
+    worktrees = worktrees_of(main)
+    for branch in branches + [default_branch(main)]:
+        if (where := worktrees.get(branch)) and where.is_dir():
+            return where
+    return main
+
+
+def worktrees_of(main):
+    """Each worktree of the repository, by its branch, and by its branch as a folder names it, with "/" as "-"."""
+    found = {}
+    for block in (git(main, 'worktree', 'list', '--porcelain') or '').split('\n\n'):
+        lines = dict(line.split(' ', 1) for line in block.splitlines() if ' ' in line)
+        branch = lines.get('branch', '').removeprefix('refs/heads/')
+        if branch and 'worktree' in lines:
+            found.setdefault(branch, Path(lines['worktree']))
+            found.setdefault(branch.replace('/', '-'), Path(lines['worktree']))
+    return found
+
+
+def default_branch(main):
+    """The branch that the remote names as its default, such as master, or None."""
+    named = (git(main, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD') or '').strip()
+    return named.partition('/')[2] or None
 
 
 def main_checkout(checkout):

@@ -1,5 +1,5 @@
 """Tests of a page's places in the code: shown as a file's name and line, and opened in VS Code or IntelliJ IDEA, in
-the checkout that the map keeps, or in its main checkout once that one is gone."""
+the checkout of the map's own branch, whichever checkout the pages were read from."""
 import html
 import re
 import subprocess
@@ -132,16 +132,15 @@ class OpeningAPlace(FlowMapTest):
         self.assertEqual(self.link()['vscode'], f'vscode://file{self.app}/src/Main.ts:4')
         self.assertIn(f'(line 2 at {self.first})', self.link()['title'])
 
-    def test_a_place_opens_in_the_main_checkout_once_the_kept_worktree_is_gone(self):
+    def test_a_place_opens_in_the_map_s_own_checkout_not_in_the_worktree_that_the_page_was_read_from(self):
         worktree = self.app.parent / 'app-reading'
         git(self.app, 'worktree', 'add', '-q', '-b', 'reading', str(worktree))
         page_code.record(self.map, [('app', worktree)])
-        git(self.app, 'worktree', 'remove', str(worktree))
 
         out = draw_again(self.map)
 
         self.assertEqual(self.link()['vscode'], f'vscode://file{self.app}/src/Main.ts:2')
-        self.assertIn(f'Code links open app in {self.app}, since {worktree} is gone.', out.splitlines())
+        self.assertIn(f'Code links open app in {self.app}.', out.splitlines())
 
     def test_the_links_go_through_the_editor_links_server_when_it_listens(self):
         page_code.record(self.map, [('app', self.app)])
@@ -155,14 +154,47 @@ class OpeningAPlace(FlowMapTest):
 
 
 class CheckoutsOfAChange(ChangeMapTest):
+    def setUp(self):
+        super().setUp()
+        self.app = self.root / 'app'
+        repository(self.app)
+        self.child = self.map_of('001-initial-pause')
+        draw_again(self.child, '--parent', str(self.parent))
+        listening = mock.patch('page_code.listening', return_value=False)
+        listening.start()
+        self.addCleanup(listening.stop)
+
+    def opens(self, folder):
+        return page_code.Code(folder).checkouts
+
+    def test_each_map_opens_its_own_branch_s_checkout_whichever_the_pages_were_read_from(self):
+        change = self.root / 'app-001-initial-pause'
+        git(self.app, 'worktree', 'add', '-q', '-b', '001-initial-pause', str(change))
+        page_code.record(self.parent, [('app', change)])  # the parent's pages were read in the change's worktree
+
+        self.assertEqual(self.opens(self.parent), {'app': self.app})
+        self.assertEqual(self.opens(self.child), {'app': change})
+
+    def test_a_repository_that_the_change_has_no_worktree_of_opens_in_the_parent_branch_s(self):
+        parent = self.root / 'app-001-initial'
+        git(self.app, 'worktree', 'add', '-q', '-b', '001-initial', str(parent))
+        page_code.record(self.parent, [('app', self.app)])
+
+        self.assertEqual(self.opens(self.child), {'app': parent})
+
+    def test_the_top_map_opens_the_checkout_of_the_default_branch_when_its_own_branch_has_none(self):
+        default = self.root / 'app-master'
+        git(self.app, 'worktree', 'add', '-q', '-b', 'master', str(default))
+        git(self.app, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master')
+        page_code.record(self.parent, [('app', self.app)])
+
+        self.assertEqual(self.opens(self.parent), {'app': default})
+
     def test_a_change_s_map_takes_its_parent_s_checkouts_and_a_landing_gives_the_parent_the_branch_s_parent(self):
-        app = self.root / 'app'
-        repository(app)
+        app, child = self.app, self.child
         change = self.root / 'app-pause'
         git(app, 'worktree', 'add', '-q', '-b', 'pause', str(change))
         git(change, 'config', 'branch.pause.worktreeParent', 'main')
-        child = self.map_of('001-initial-pause')
-        draw_again(child, '--parent', str(self.parent))
         page_code.record(self.parent, [('app', app)])
 
         self.assertEqual(page_code.kept_by(child), {'app': {'checkout': str(app), 'main': str(app)}})
