@@ -173,10 +173,13 @@ def changes(checkout, commit, inside):
     """The changes of one file from the commit to the checkout as it is now, committed or not, or None when Git
     doesn't have the commit."""
     found = git(checkout, 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', commit, '--', inside)
-    if found is None:
-        return None
+    return None if found is None else hunks_of(found)
+
+
+def hunks_of(diff):
+    """The changes of a `git diff -U0`, each (old start, old count, new start, new count)."""
     return [(int(old), int(old_count or 1), int(new), int(new_count or 1))
-            for old, old_count, new, new_count in HUNK.findall(found)]
+            for old, old_count, new, new_count in HUNK.findall(diff)]
 
 
 def kept_by(folder):

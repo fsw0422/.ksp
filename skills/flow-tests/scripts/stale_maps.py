@@ -26,10 +26,16 @@ SCRIPTS = Path(__file__).resolve().parent
 
 
 def maps_in(folder):
-    """Each map in the folder, parents before their children. A snapshot of a map stays as it was kept."""
+    """Each map in the folder, parents before their children, and each pinned map. A snapshot of a map stays as it
+    was kept."""
     found = [file.parent for file in folder.rglob('flows.json') if 'landed' not in file.relative_to(folder).parts]
-    return sorted((place for place in found if 'snapshot' not in load(place)),
+    return sorted((place for place in found if not snapshot_only(load(place))),
                   key=lambda place: (len(ancestors(place)), str(place)))
+
+
+def snapshot_only(saved):
+    """Whether the map is a snapshot, which stays as it was kept. A pinned map is drawn again like any other."""
+    return 'snapshot' in saved and not saved['snapshot'].get('pinned')
 
 
 def check(folder):

@@ -74,6 +74,16 @@ flowchart TD
 
   A point's map is a map of its own, so it doesn't count toward the 5 runs that the default branch's map keeps. An old commit often can't be brought up any more: say so, read that point from the code, and say which side of the comparison was walked and which was read.
 
+- **An incident is one point in time: now, in one environment.** The user wants the map of the code that runs where it happened, such as production's.
+  1. Ask which environment, if the user didn't say. Read its commits with the e2e repository's `./run.sh commits <environment>`, as [Set it up for every environment](project-setup.md#set-it-up-for-every-environment) says, or ask the user for each commit, such as a release tag or a build's commit. Never read one from production's systems: a deploy record in a Git repository and a public version file are fine.
+  2. Pin the default branch's map at them with flow-tests' [`pin_map.py`](../../flow-tests/SKILL.md#a-map-pinned-at-commits), with the arguments that the command's last line gives. That walks nothing. The copy's code links open the code that runs there, and its report says what the default branch has that doesn't run there yet, such as a fix that's merged but not deployed.
+  3. Read each place that the report lists again, with the [architecture-map](../../architecture-map/SKILL.md) skill, then draw the copy.
+  4. Walk only where the screens may differ, and where those commits run: a test environment that runs them, or production once its sandbox is accepted, as [Choose where to walk](#choose-where-to-walk) says.
+
+  The pinned map never lands. Remove it with `pin_map.py --remove` once the user asks.
+
+> Example: "an incident in production-eu01: walk me through what runs there". `./run.sh commits production-eu01` says server `41593b6d445c` and client `f55ac736a244`. The `main` map pinned at them says `origin/master has 12 commits that it lacks` for `server`, and moves 25 of its 1004 places to their lines there.
+
 > Example: `--from-code the idle session timeout, 6 months ago against now`. The run finds `client` at `3f2a9c1` and `server` at `77be012` for 2026-06-10, makes `client-main-2026-06`, `server-main-2026-06` and `authn-e2e-main-2026-06`, and walks them on this machine. The comparison shows 9 flows added since, and the warning's words edited, beside the 4 commits that did it.
 
 **Why one gate:** a walk of the real product needs the same care whoever wrote the code: the commits it walked are named, what looks unintended is a finding, and what can't be walked is read and said so. One way in keeps that, and the kind of run only picks the commits.

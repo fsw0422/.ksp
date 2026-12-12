@@ -1,10 +1,12 @@
 """The checkouts of the commits that a map's code links open, such as server-at-f44912f8933d, which the editor-links
 server makes at the first click on a link.
 
-When a map stops naming a commit, because the snapshot that named it went past the newest that a map keeps, or its
-pages were drawn again at another commit, that commit's checkout goes too, once no map or snapshot in the folder of all
-maps names it. The git-worktrees skill removes it, and keeps one that has changes.
+When a map stops naming a commit, because the snapshot that named it went past the newest that a map keeps, its
+pages were drawn again at another commit, or the map itself was removed, such as a pinned one, that commit's checkout
+goes too, once no map or snapshot in the folder of all maps names it. The git-worktrees skill removes it, and keeps one that has changes.
 """
+import contextlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -38,14 +40,32 @@ def joined(*namings):
 def let_go(folder, gone):
     """Remove the checkout of each commit in gone, which the map or snapshot in folder stopped naming, once no map or
     snapshot names it. Return a line for each checkout."""
-    mains = {repository: Path(entry['main']) for repository, entry in kept_by(folder).items()}
+    return let_go_with(mains_of(folder), root_of(folder), gone)
+
+
+def let_go_of(folder):
+    """Remove a whole map, such as a pinned one, and the checkout of each commit that only it named. Return a line
+    for the map and for each checkout."""
+    gone, mains, root = named(folder), mains_of(folder), root_of(folder)
+    shutil.rmtree(folder)
+    with contextlib.suppress(OSError):
+        folder.parent.rmdir()  # its <point> folder, once it holds no other map
+    return [f'Removed {folder}.'] + let_go_with(mains, root, gone)
+
+
+def let_go_with(mains, root, gone):
     found = [(repository, commit, where) for repository, commits in gone.items() if repository in mains
              for commit in sorted(commits) if (where := checkout_at(mains[repository], commit))]
     if not found:
         return []
-    still = joined(*(named(each) for each in maps_under(root_of(folder))))
+    still = joined(*(named(each) for each in maps_under(root)))
     return [remove(where) for repository, commit, where in found
             if not any(same(commit, other) for other in still.get(repository, ()))]
+
+
+def mains_of(folder):
+    """Each repository's main checkout, of the checkouts that the map keeps or takes from the maps above it."""
+    return {repository: Path(entry['main']) for repository, entry in kept_by(folder).items()}
 
 
 def checkout_at(main, commit):
@@ -57,7 +77,16 @@ def checkout_at(main, commit):
 
 def root_of(folder):
     """The folder of all maps, such as <workspace>/flow-map, which holds <branch>/<platform> for each map."""
-    return (kept_from(folder, load(folder)) or folder).parent.parent
+    return kept_map(folder).parent.parent
+
+
+def kept_map(folder):
+    """The map that a snapshot or a pinned map was kept from, and so on up, or the folder itself."""
+    seen = set()
+    while folder not in seen and (up := kept_from(folder, load(folder))):
+        seen.add(folder)
+        folder = up
+    return folder
 
 
 def maps_under(root):
