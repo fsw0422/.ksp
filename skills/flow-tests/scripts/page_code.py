@@ -14,7 +14,7 @@ now, so it points at the same code after lines above it changed. Where the edito
 machine, the links go through it, since the Claude desktop app opens only http links. Otherwise they use the editors'
 own links. Through the server, every place opens as the page's commit has it instead: at the page's own line, in a
 checkout of that commit beside the repository's main checkout, such as server-at-f44912f8933d, which the server makes
-at its first click, and which the editor indexes. Only a checkout that lacks the commit opens its file as it is now.
+at its first click, and which the workspaces list, where the editor indexes it. Only a checkout that lacks the commit opens its file as it is now.
 """
 import html
 import json

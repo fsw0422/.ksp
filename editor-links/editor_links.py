@@ -3,8 +3,8 @@
 The Claude desktop app makes only http links clickable in its replies, so a reply links
 http://127.0.0.1:8770/vscode/<abs path>:<line> or .../idea/<abs path>:<line>, and this
 server runs the editor's own launcher. It opens only files in the allowed folders: those that exist, or with
-?at=<commit>, the file in a checkout of that commit, which it makes at the first click, so that the editor indexes the
-code as that commit has it.
+?at=<commit>, the file in a checkout of that commit, which it makes at the first click. The file opens in a window that
+the editor has open. The checkout is listed in the workspaces, as any worktree, where the editor indexes it.
 """
 import html
 import os
@@ -47,10 +47,10 @@ def target(editor: str, path: str, line: str, at: str = '') -> Optional[Tuple[st
 def open_after_making(editor: str, line: str, checkout: Checkout) -> None:
     """Makes the checkout of the commit, which can take a minute, then opens the file in it."""
     editors.notify(f'Making {os.path.basename(checkout.folder)}, a checkout of commit {checkout.commit[:12]}. '
-                   f'{EDITORS[editor][0]} opens {os.path.basename(checkout.file)} in it when it is ready.')
+                   f'{EDITORS[editor][0]} opens {os.path.basename(checkout.file)} from it when it is ready.')
     try:
         make(checkout)
-        editors.launch(command(editor, checkout.file, line, checkout.folder))
+        editors.launch(command(editor, checkout.file, line))
     except (NotAtCommit, OSError) as error:
         editors.notify(f"Couldn't open {os.path.basename(checkout.file)}: {error}")
 
@@ -106,7 +106,7 @@ class OpenInEditor(BaseHTTPRequestHandler):
             editors.in_background(open_after_making, editor, line, checkout)
         else:
             try:
-                editors.launch(command(editor, file, line, checkout and checkout.folder))
+                editors.launch(command(editor, file, line))
             except OSError as error:  # such as a launcher that isn't installed
                 self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
                 return
