@@ -69,6 +69,12 @@ def add_worktree(repo, branch, start, folder):
     return f'new branch {branch} from {start} at {git(repo, "rev-parse", "--short", branch)}'
 
 
+def add_detached(repo, folder, commit):
+    """Check out the commit in folder, with no branch. Return how."""
+    git(repo, 'worktree', 'add', '--detach', str(folder), commit)
+    return f'commit {commit[:12]}, with no branch'
+
+
 def remove_worktree(main, folder):
     """Remove the worktree. Git refuses one with changes, untracked files, or a lock."""
     git(main, 'worktree', 'remove', str(folder))

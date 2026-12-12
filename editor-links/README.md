@@ -8,9 +8,15 @@ The desktop app makes only `http` links clickable, and drops `vscode://` and `id
 | --- | --- |
 | `http://127.0.0.1:8770/vscode/Users/kev/projects/app/src/a.ts:12` | `code -r -g /Users/kev/projects/app/src/a.ts:12` |
 | `http://127.0.0.1:8770/idea/Users/kev/projects/app/src/a.ts:12` | `open 'idea://open?file=/Users/kev/projects/app/src/a.ts&line=12'` |
-| `http://127.0.0.1:8770/vscode/Users/kev/projects/app/src/a.ts:12?at=0899852d9046` | `code -r -g ~/Library/Caches/editor-links/app@0899852d9046/src/a.ts:12` |
+| `http://127.0.0.1:8770/vscode/Users/kev/projects/app/src/a.ts:12?at=0899852d9046` | `code /Users/kev/projects/app-at-0899852d9046 -g /Users/kev/projects/app-at-0899852d9046/src/a.ts:12` |
+| `http://127.0.0.1:8770/idea/Users/kev/projects/app/src/a.ts:12?at=0899852d9046` | `open -nb com.jetbrains.intellij --args /Users/kev/projects/app-at-0899852d9046 --line 12 /Users/kev/projects/app-at-0899852d9046/src/a.ts` |
 
-With `?at=<commit>`, it opens the file as that commit of its checkout has it: a read-only copy, which Git writes from the commit into `~/Library/Caches/editor-links/<checkout>@<commit>/`. So a flow map's link shows the code that its run used, even after the checkout moved on, or the file was moved or deleted. A copy is made once and used again, since a commit never changes. When the checkout doesn't have the commit, the page says so and names the `git fetch` to run.
+With `?at=<commit>`, it opens the file in a checkout of that commit: `<main checkout>-at-<commit>`, such as `app-at-0899852d9046`, a worktree with no branch beside the repository's main checkout. The editor opens that checkout as a project, in its own window, so it indexes the code as the commit has it, and Go to Definition and Find Usages stay at the commit. So a flow map's link shows the code that its run used, even after the checkout moved on, or the file was moved or deleted.
+
+- **The first click on a commit makes its checkout,** with the git-worktrees skill's `worktree.py add <repo> --at <commit>`, which can take a minute for a big repository. A macOS notification says so, and the editor opens when it's ready. Later clicks use the checkout again.
+- **The editor indexes it once,** as for any new project: IDEA imports its build, such as Gradle's, and a JavaScript project needs its packages installed in it before imports from them resolve.
+- **The flow-tests skill removes a checkout** once no flow map or snapshot names its commit any more, such as after the snapshot that named it goes past the newest 5. Remove one by hand with `worktree.py remove <folder>`, such as `worktree.py remove ~/projects/app-at-0899852d9046`.
+- **When the checkout doesn't have the commit,** the page says so and names the `git fetch` to run.
 
 After opening the file, it sends the tab on to a page at `/opened?…` that only says what it opened, so reloading the tab, or the app restoring it later, doesn't open the file again. A click on a link in a page that this Mac serves, such as a flow map at `http://localhost:8765/…`, gets "204 No Content" instead, so that page stays where it is.
 

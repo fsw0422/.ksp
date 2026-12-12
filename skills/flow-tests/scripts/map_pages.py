@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
+import commit_checkouts  # noqa: E402
 from descriptions import rules_of  # noqa: E402
 import drawn_with  # noqa: E402
 from diagram_parts import FILE as PARTS, keep_parts, read_with_mermaid  # noqa: E402
@@ -190,6 +191,7 @@ def draw_page(folder, name, source, draw_diagram=mermaid, read_parts=None):
 def draw_pages(folder, draw_diagram=mermaid, read_parts=None):
     """Draw every page, take away what was drawn of a page that is gone, and return the lines for the report."""
     pages = {name: source for name, source in sources(folder).items() if NAME.fullmatch(name) and name != FLOWS}
+    before = commit_checkouts.named(folder)
     for old in (folder / FOLDER).iterdir() if (folder / FOLDER).is_dir() else []:
         if old.is_dir() and old.name not in pages:
             shutil.rmtree(old)
@@ -207,7 +209,10 @@ def draw_pages(folder, draw_diagram=mermaid, read_parts=None):
                 f'{FOLDER}/architecture.md.']
     drawn = ([f'{counted(len(titles), "page")} ({", ".join(titles)})'] if titles else []) + (
         [counted(sequences, 'sequence page')] if sequences else [])
-    return [f'Drawn: {" and ".join(drawn)}, with {counted(diagrams, "diagram")}.'] + notes
+    now = commit_checkouts.named(folder)
+    gone = {repository: commits - now.get(repository, set()) for repository, commits in before.items()}
+    return [f'Drawn: {" and ".join(drawn)}, with {counted(diagrams, "diagram")}.'] + notes + (
+        commit_checkouts.let_go(folder, gone))
 
 
 def checkout(text):

@@ -147,45 +147,45 @@ class OpeningAPlace(FlowMapTest):
         self.assertEqual(self.link()['vscode'], f'vscode://file{self.app}/src/Main.ts:2')
         self.assertIn(f'Code links open app in {self.app}.', out.splitlines())
 
-    def test_the_links_go_through_the_editor_links_server_when_it_listens(self):
+    def through_the_server(self, commit=None):
         page_code.record(self.map, [('app', self.app)])
-        drawn = {'html': shown('app/src/Main.ts:2'), 'commits': {'app': self.first}}
-
-        with mock.patch('page_code.listening', return_value=True):
-            text = page_code.Code(self.map).linked(drawn)
-
-        self.assertIn(f'href="http://127.0.0.1:8770/idea{self.app}/src/Main.ts:2"', text)
-        self.assertIn(f'href="http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2"', text)
-
-    def through_the_server(self):
-        page_code.record(self.map, [('app', self.app)])
-        drawn = {'html': shown('app/src/Main.ts:2'), 'commits': {'app': self.first}}
+        drawn = {'html': shown('app/src/Main.ts:2'), 'commits': {'app': commit or self.first}}
         with mock.patch('page_code.listening', return_value=True):
             code = page_code.Code(self.map)
             found = LINK.search(code.linked(drawn))
         return found and {key: html.unescape(value) for key, value in found.groupdict().items()}, code.notes()
 
-    def test_through_the_server_a_file_that_changed_opens_read_only_as_the_page_s_commit_has_it(self):
+    def test_through_the_server_a_place_opens_read_only_as_the_page_s_commit_has_it(self):
+        link, notes = self.through_the_server()
+
+        self.assertEqual(link['vscode'], f'http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2?at={self.first}')
+        self.assertEqual(link['idea'], f'http://127.0.0.1:8770/idea{self.app}/src/Main.ts:2?at={self.first}')
+        self.assertEqual(link['title'], f'app/src/Main.ts:2\nOpens {self.app}-at-{self.first}/src/Main.ts:2 as of '
+                                        f'{self.first} (a checkout of that commit, made at its first click)')
+        self.assertIn("Places that open in a checkout of their page's commit: 1, 0 of them in files that changed "
+                      f"since. The editor-links server makes each checkout at its first click: app-at-{self.first}.",
+                      notes)
+
+    def test_through_the_server_a_file_that_changed_opens_at_the_page_s_own_line_and_says_it_changed(self):
         commit(self.app, 'new line\nanother\n' + FILE)
 
         link, notes = self.through_the_server()
 
         self.assertEqual(link['vscode'], f'http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2?at={self.first}')
-        self.assertEqual(link['idea'], f'http://127.0.0.1:8770/idea{self.app}/src/Main.ts:2?at={self.first}')
-        self.assertEqual(link['title'], f'app/src/Main.ts:2\nOpens {self.app}/src/Main.ts:2 as of {self.first} '
-                                        '(a read-only copy, since the file changed after it)')
-        self.assertIn("Places that open read-only, as their page's commit has them, since their files changed after "
-                      "it: 1.", notes)
+        self.assertTrue(link['title'].endswith('made at its first click, and the file changed after it)'))
+        self.assertIn("Places that open in a checkout of their page's commit: 1, 1 of them in files that changed "
+                      "since.", notes[1])
 
     def test_through_the_server_a_file_gone_from_the_checkout_still_opens_as_the_page_s_commit_has_it(self):
         git(self.app, 'rm', '-q', 'src/Main.ts')
 
         self.assertTrue(self.through_the_server()[0]['vscode'].endswith(f'/src/Main.ts:2?at={self.first}'))
 
-    def test_an_unchanged_file_opens_in_the_checkout_even_through_the_server(self):
-        link, notes = self.through_the_server()
+    def test_through_the_server_a_checkout_without_the_commit_opens_its_file_as_it_is_now(self):
+        link, notes = self.through_the_server(commit='abcdef123456')
 
         self.assertEqual(link['vscode'], f'http://127.0.0.1:8770/vscode{self.app}/src/Main.ts:2')
+        self.assertIn("(abcdef123456 isn't in this checkout, so the line may have moved)", link['title'])
         self.assertEqual(len(notes), 1)
 
 

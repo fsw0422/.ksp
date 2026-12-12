@@ -166,6 +166,38 @@ class WorktreeScriptTest(unittest.TestCase):
         self.assertEqual(self.workspace.read_text(), before)
         self.assertIn('no .code-workspace file', result.stdout)
 
+    def test_add_at_a_commit_checks_it_out_with_no_branch_beside_the_main_checkout(self):
+        first = git(self.repo, 'rev-parse', 'HEAD')
+        commit(self.repo, 'README.md', 'later\n', 'Later')
+        result = run_script('add', self.repo, '--at', first[:7])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        folder = self.root / f'app-at-{first[:12]}'
+        self.assertEqual(git(folder, 'rev-parse', 'HEAD'), first)
+        self.assertEqual(git(folder, 'branch', '--show-current'), '')
+        self.assertEqual((folder / 'README.md').read_text(), 'app\n')
+        self.assertFalse((folder / '.env').exists())
+        self.assertIn('.env: left out', result.stdout)
+        self.assertEqual(self.workspace_paths(), ['app', f'app-at-{first[:12]}', 'zeta'])
+
+    def test_add_at_a_commit_that_the_repository_lacks_says_so(self):
+        result = run_script('add', self.repo, '--at', 'abcdef1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("app doesn't have commit abcdef1. Fetch it first.", result.stderr)
+
+    def test_add_takes_a_branch_or_a_commit(self):
+        for args in ([], ['feature', '--at', 'main'], ['--at', 'main', '--from', 'main']):
+            self.assertNotEqual(run_script('add', self.repo, *args).returncode, 0, args)
+
+    def test_remove_drops_a_commit_s_checkout_and_touches_no_branch(self):
+        first = git(self.repo, 'rev-parse', 'HEAD')
+        run_script('add', self.repo, '--at', first)
+        branches = git(self.repo, 'branch', '--list')
+        result = run_script('remove', self.root / f'app-at-{first[:12]}')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / f'app-at-{first[:12]}').exists())
+        self.assertEqual(git(self.repo, 'branch', '--list'), branches)
+        self.assertEqual(self.workspace_paths(), ['app', 'zeta'])
+
     def test_refuses_an_existing_folder(self):
         (self.root / 'app-feature').mkdir()
         result = run_script('add', self.repo, 'feature', '--from', 'main')

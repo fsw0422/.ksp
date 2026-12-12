@@ -3,28 +3,25 @@
 The Claude desktop app makes only http links clickable in its replies, so a reply links
 http://127.0.0.1:8770/vscode/<abs path>:<line> or .../idea/<abs path>:<line>, and this
 server runs the editor's own launcher. It opens only files in the allowed folders: those that exist, or with
-?at=<commit>, a read-only copy of the file as that commit of its checkout has it.
+?at=<commit>, the file in a checkout of that commit, which it makes at the first click, so that the editor indexes the
+code as that commit has it.
 """
 import html
 import os
 import re
-import subprocess
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import List, Optional, Tuple
+from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # so `python3 -I` finds the modules beside this file
-from at_commit import NotAtCommit, copy_at  # noqa: E402
+import editors  # noqa: E402
+from at_commit import Checkout, NotAtCommit, find, make  # noqa: E402
+from editors import EDITORS, command  # noqa: E402
 
 HOME = os.path.expanduser('~')
 # ~/projects, and ~/.ksp with its worktrees beside it, such as ~/.ksp-editor-links.
 ALLOWED = re.compile(re.escape(HOME) + r'/(projects|\.ksp(-[^/]+)?)/')
-EDITORS = {
-    'vscode': ('VS Code', '/usr/local/bin/code'),
-    # macOS hands IDEA's own idea:// link to the app, however it was installed, with or without Toolbox's scripts.
-    'idea': ('IDEA', '/usr/bin/open'),
-}
 THIS_MACHINE = ('127.0.0.1', 'localhost', '::1')
 
 
@@ -35,21 +32,27 @@ def parse(url_path: str) -> Tuple[str, str, str]:
     return editor, path, line
 
 
-def command(editor: str, path: str, line: str, at: str = '') -> Optional[List[str]]:
-    """The launcher command that opens the file at the line, or None if it isn't allowed. With a commit, it opens a
-    read-only copy of the file as that commit has it, and raises NotAtCommit when it can't make one."""
+def target(editor: str, path: str, line: str, at: str = '') -> Optional[Tuple[str, Optional[Checkout]]]:
+    """The file that the link opens, and the checkout of the commit that holds it, or None if it isn't allowed. With a
+    commit, the file opens in its checkout of that commit, and NotAtCommit says why it can't."""
     path = os.path.realpath(path)
     if editor not in EDITORS or not line.isdigit() or not ALLOWED.match(path):
         return None
     if at:
-        path = copy_at(path, at)
-    elif not os.path.isfile(path):
-        return None
-    launcher = EDITORS[editor][1]
-    if editor == 'vscode':
-        # -r reuses the last window, instead of a new one for a folder no window has open.
-        return [launcher, '-r', '-g', f'{path}:{line}']
-    return [launcher, f'idea://open?file={urllib.parse.quote(path, safe="/")}&line={line}']
+        checkout = find(path, at)
+        return checkout.file, checkout
+    return (path, None) if os.path.isfile(path) else None
+
+
+def open_after_making(editor: str, line: str, checkout: Checkout) -> None:
+    """Makes the checkout of the commit, which can take a minute, then opens the file in it."""
+    editors.notify(f'Making {os.path.basename(checkout.folder)}, a checkout of commit {checkout.commit[:12]}. '
+                   f'{EDITORS[editor][0]} opens {os.path.basename(checkout.file)} in it when it is ready.')
+    try:
+        make(checkout)
+        editors.launch(command(editor, checkout.file, line, checkout.folder))
+    except (NotAtCommit, OSError) as error:
+        editors.notify(f"Couldn't open {os.path.basename(checkout.file)}: {error}")
 
 
 def clicked_on_this_machine(headers) -> bool:
@@ -91,18 +94,22 @@ class OpenInEditor(BaseHTTPRequestHandler):
         editor, path, line = parse(url.path)
         at = urllib.parse.parse_qs(url.query).get('at', [''])[0]
         try:
-            args = command(editor, path, line, at)
+            found = target(editor, path, line, at)
         except NotAtCommit as reason:
             self.reply(f'<p>{html.escape(str(reason), quote=False)}</p>', 404)
             return
-        if args is None:
+        if found is None:
             self.send_error(404)
             return
-        try:
-            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError as error:  # such as a launcher that isn't installed
-            self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
-            return
+        file, checkout = found
+        if checkout and not os.path.isdir(checkout.folder):
+            editors.in_background(open_after_making, editor, line, checkout)
+        else:
+            try:
+                editors.launch(command(editor, file, line, checkout and checkout.folder))
+            except OSError as error:  # such as a launcher that isn't installed
+                self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
+                return
         self.after_opening(from_page, opened_location(editor, os.path.realpath(path), line, at))
 
     def after_opening(self, from_page: bool, location: str) -> None:

@@ -12,8 +12,9 @@ its default branch, such as the main checkout on master. So the default branch's
 worktree, and a change's map opens its own. The line moves from the commit that the page names to the file as it is
 now, so it points at the same code after lines above it changed. Where the editor-links server listens on this
 machine, the links go through it, since the Claude desktop app opens only http links. Otherwise they use the editors'
-own links. Through the server, a file that changed after the page's commit opens as that commit has it instead: a
-read-only copy at the page's own line, which shows the code that the page was read from.
+own links. Through the server, every place opens as the page's commit has it instead: at the page's own line, in a
+checkout of that commit beside the repository's main checkout, such as server-at-f44912f8933d, which the server makes
+at its first click, and which the editor indexes. Only a checkout that lacks the commit opens its file as it is now.
 """
 import html
 import json
@@ -64,7 +65,8 @@ class Code:
                           if (where := checkout_on(entry, branches))}
         self.server = bool(self.checkouts) and listening()
         self.changes = {}
-        self.at_commit = 0
+        self.at_commit = self.changed = 0
+        self.at_folders = {}
 
     def notes(self):
         """A line for the report: where the places open."""
@@ -74,8 +76,10 @@ class Code:
                  else f'{repository} nowhere: its checkouts are gone' for repository in sorted(self.kept)]
         notes = [f'Code links open {"; ".join(shown)}.']
         if self.at_commit:
-            notes.append("Places that open read-only, as their page's commit has them, since their files changed after "
-                         f'it: {self.at_commit}.')
+            folders = ', '.join(sorted(folder.name for folder in self.at_folders.values()))
+            notes.append(f"Places that open in a checkout of their page's commit: {self.at_commit}, {self.changed} of "
+                         f'them in files that changed since. The editor-links server makes each checkout at its first '
+                         f'click: {folders}.')
         return notes
 
     def linked(self, page):
@@ -94,19 +98,22 @@ class Code:
             return found[0]
         line, at, note = opens
         path = checkout / inside
-        title = f'{place}\nOpens {path}:{line}' + (f' as of {at}' if at else '') + (f' ({note})' if note else '')
+        shown = self.at_folder(checkout, at) / inside if at else path
+        title = f'{place}\nOpens {shown}:{line}' + (f' as of {at}' if at else '') + (f' ({note})' if note else '')
         return LINKED.format(place=found['place'], title=html.escape(title), text=found['text'],
                              vscode=html.escape(self.link('vscode', path, line, at)),
                              idea=html.escape(self.link('idea', path, line, at)))
 
     def opens(self, checkout, commit, inside, line):
         """Where a place opens: its line, the commit that its file opens at, or None for the file as it is now, and a
-        note for the hover. None when nothing holds the file. Through the editor-links server, a file that changed
-        after the page's commit opens as that commit has it, at the page's own line, even when the checkout lost it."""
+        note for the hover. None when nothing holds the file. Through the editor-links server, every place opens as
+        the page's commit has it, at the page's own line, even when the checkout changed or lost the file since."""
         hunks = self.hunks(checkout, commit, inside)
-        if hunks and self.server:
+        if self.server and hunks is not None and (hunks or (checkout / inside).is_file()):
             self.at_commit += 1
-            return line, commit, 'a read-only copy, since the file changed after it'
+            self.changed += bool(hunks)
+            return line, commit, 'a checkout of that commit, made at its first click' + (
+                ', and the file changed after it' if hunks else '')
         if not (checkout / inside).is_file():
             return None
         if not commit:
@@ -117,6 +124,15 @@ class Code:
         if changed:
             return now, None, f'line {line} changed since {commit}'
         return now, None, '' if now == line else f'line {line} at {commit}'
+
+    def at_folder(self, checkout, commit):
+        """The checkout of the commit that the editor-links server opens, beside the repository's main checkout."""
+        key = (checkout, commit)
+        if key not in self.at_folders:
+            main = main_checkout(checkout)
+            full = (git(checkout, 'rev-parse', '--verify', f'{commit}^{{commit}}') or commit).strip()
+            self.at_folders[key] = main.parent / f'{main.name}-at-{full[:12]}'
+        return self.at_folders[key]
 
     def hunks(self, checkout, commit, inside):
         """The file's changes from the page's commit to the checkout as it is now, or None without the commit."""

@@ -6,9 +6,9 @@ import threading
 import unittest
 from unittest import mock
 
-import at_commit
 import editor_links
-from test_at_commit import make_checkout
+import editors
+from test_at_commit import git, make_checkout
 
 HOME = editor_links.HOME
 
@@ -31,25 +31,34 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(editor_links.parse('/vscode/Users/kev/a%20b.ts:12'), ('vscode', '/Users/kev/a b.ts', '12'))
 
     def test_opens_vscode_in_its_last_window(self):
-        code = editor_links.EDITORS['vscode'][1]
-        self.assertEqual(editor_links.command('vscode', self.path, '7'), [code, '-r', '-g', f'{self.path}:7'])
+        code = editors.EDITORS['vscode'][1]
+        self.assertEqual(editors.command('vscode', self.path, '7'), [code, '-r', '-g', f'{self.path}:7'])
 
     def test_opens_idea_at_the_line_through_its_own_link(self):
-        self.assertEqual(editor_links.command('idea', self.path, '7'),
+        self.assertEqual(editors.command('idea', self.path, '7'),
                          ['/usr/bin/open', f'idea://open?file={self.path}&line=7'])
+
+    def test_opens_a_file_of_a_project_in_that_project_s_window(self):
+        code = editors.EDITORS['vscode'][1]
+        self.assertEqual(editors.command('vscode', '/p/a.ts', '7', '/p'), [code, '/p', '-g', '/p/a.ts:7'])
+        self.assertEqual(editors.command('idea', '/p/a.ts', '7', '/p'),
+                         ['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', '/p', '--line', '7', '/p/a.ts'])
 
     def test_allows_ksp_and_its_worktrees(self):
         for folder in ('.ksp/skills/', '.ksp-editor-links/'):
             self.assertTrue(editor_links.ALLOWED.match(os.path.join(HOME, folder, 'a.md')))
         self.assertFalse(editor_links.ALLOWED.match(os.path.join(HOME, '.kspx/a.md')))
 
+    def test_opens_an_existing_file_in_the_allowed_folders(self):
+        self.assertEqual(editor_links.target('vscode', self.path, '1'), (self.path, None))
+
     def test_refuses_files_outside_the_allowed_folders(self):
-        self.assertIsNone(editor_links.command('vscode', '/etc/hosts', '1'))
+        self.assertIsNone(editor_links.target('vscode', '/etc/hosts', '1'))
 
     def test_refuses_missing_files_unknown_editors_and_bad_lines(self):
-        self.assertIsNone(editor_links.command('vscode', self.path + '.missing', '1'))
-        self.assertIsNone(editor_links.command('vim', self.path, '1'))
-        self.assertIsNone(editor_links.command('vscode', self.path, 'x'))
+        self.assertIsNone(editor_links.target('vscode', self.path + '.missing', '1'))
+        self.assertIsNone(editor_links.target('vim', self.path, '1'))
+        self.assertIsNone(editor_links.target('vscode', self.path, 'x'))
 
 
 class ServedTest(unittest.TestCase):
@@ -60,10 +69,20 @@ class ServedTest(unittest.TestCase):
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        # Only editor_links' own subprocess, so that Git still runs for at_commit.
-        launch = mock.patch.object(editor_links, 'subprocess')
+        # Only the editors' own subprocess, so that Git still runs for at_commit.
+        launch = mock.patch.object(editors, 'subprocess')
         self.popen = launch.start().Popen
         self.addCleanup(launch.stop)
+        inline = mock.patch.object(editors, 'in_background', lambda work, *args: work(*args))
+        inline.start()
+        self.addCleanup(inline.stop)
+
+    def launched(self):
+        """Each command that the server ran, without its notifications."""
+        return [call[0][0] for call in self.popen.call_args_list if call[0][0][0] != '/usr/bin/osascript']
+
+    def notified(self):
+        return [call[0][0][-1] for call in self.popen.call_args_list if call[0][0][0] == '/usr/bin/osascript']
 
     def get(self, path, headers=None):
         client = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
@@ -131,16 +150,25 @@ class AtCommitTest(ServedTest):
         self.addCleanup(folder.cleanup)
         self.checkout, self.first = make_checkout(folder.name)
         self.file = os.path.join(self.checkout, 'src', 'a.ts')
-        cache = mock.patch.object(at_commit, 'CACHE', os.path.join(folder.name, 'cache'))
-        cache.start()
-        self.addCleanup(cache.stop)
+        self.folder = f'{self.checkout}-at-{self.first[:12]}'
 
-    def test_opens_a_read_only_copy_as_the_commit_has_it(self):
-        commit = self.first[:12]
-        status, location, _ = self.get(f'/vscode{self.file}:1?at={commit}')
+    def test_opens_the_file_in_a_checkout_of_the_commit_that_the_first_click_makes(self):
+        status, location, _ = self.get(f'/idea{self.file}:1?at={self.first[:12]}')
+
         self.assertEqual(status, 303)
-        self.assertTrue(self.popen.call_args[0][0][-1].endswith(f'/shop@{commit}/src/a.ts:1'))
-        self.assertIn(f'Opened a.ts:1 as of {commit} in VS Code.', self.get(location)[2])
+        self.assertEqual(git(self.folder, 'rev-parse', 'HEAD'), self.first)
+        self.assertEqual(self.launched(), [['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', self.folder,
+                                            '--line', '1', os.path.join(self.folder, 'src', 'a.ts')]])
+        self.assertEqual(self.notified(), [f'Making shop-at-{self.first[:12]}, a checkout of commit '
+                                           f'{self.first[:12]}. IDEA opens a.ts in it when it is ready.'])
+        self.assertIn(f'Opened a.ts:1 as of {self.first[:12]} in IDEA.', self.get(location)[2])
+
+    def test_a_later_click_opens_the_same_checkout_without_making_it_again(self):
+        for _ in range(2):
+            self.get(f'/vscode{self.file}:1?at={self.first}')
+
+        self.assertEqual(len(self.notified()), 1)
+        self.assertEqual(self.launched()[1][1], self.folder)
 
     def test_says_why_it_cant_open_the_file_as_the_commit_has_it(self):
         status, _, page = self.get(f'/vscode{self.file}:1?at=abcdef1')

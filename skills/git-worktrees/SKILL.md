@@ -89,6 +89,25 @@ A repository that the work doesn't involve gets no worktree. Never leave out the
 
 **Why:** the same name in every repository shows at a glance which worktrees belong together, and every record of the work, such as a flow map's table of runs, then names one branch for all of them.
 
+## Check out a commit
+
+To read and index the code as one commit has it, such as the commit that a flow map's page was read at, check it out with no branch:
+
+```bash
+python3 <this skill's folder>/scripts/worktree.py add <repo> --at <commit>
+```
+
+```text
+Created /Users/kev/projects/shop/shop-backend-at-6c671b9e04a2 at commit 6c671b9e04a2, with no branch
+.env: left out, since a checkout of a commit is for reading its code
+.idea: copied 4 files from /Users/kev/projects/shop/shop-backend
+shop.code-workspace: added
+```
+
+- **The folder is `<repo folder>-at-<commit>`,** with the commit's first 12 characters, beside the main checkout. The editor-links server makes one at the first click on a flow map's code link for that commit, and uses it again after. The flow-tests skill removes it once no map or snapshot names that commit any more.
+- **It copies IntelliJ's untracked files,** so IDEA opens it with the main checkout's modules, and lists it in the workspaces like any worktree. It leaves out the `.env`, since reading code needs no secrets.
+- **`sync` leaves it alone,** since it has no branch, and `remove` deletes the folder and touches no branch.
+
 ## Keep children on their parent's head
 
 When a branch gets new commits, every branch created from it moves onto its new head, parents first, at every depth. It doesn't matter how the commits got there: a merge, a commit made directly on the parent, a pull of someone else's work, or a rebase of the parent itself.

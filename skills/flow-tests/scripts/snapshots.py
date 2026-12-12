@@ -12,6 +12,7 @@ import shutil
 from datetime import datetime
 
 from map_folder import SCREENS, load, save
+import commit_checkouts
 import map_log
 import runs
 import tests_log
@@ -63,12 +64,20 @@ def keep(folder, saved, name, commits, log, walked=None):
     frozen = {key: value for key, value in saved.items() if key not in FAMILY}
     save(folder / where, {**frozen, 'snapshot': {'of': os.path.relpath(folder, folder / where), **told}})
     saved['snapshots'] = [{'folder': where, **told}] + saved.get('snapshots', [])
-    for old in saved['snapshots'][KEEP:]:
-        if is_snapshot(old.get('folder')):
-            shutil.rmtree(folder / old['folder'], ignore_errors=True)
+    let_go(folder, saved['snapshots'][KEEP:])
     saved['snapshots'] = saved['snapshots'][:KEEP]
     runs.fill(folder, saved)
     return where
+
+
+def let_go(folder, old):
+    """Take away the snapshots past KEEP, and the checkouts of the commits that only they named."""
+    gone = [folder / each['folder'] for each in old if is_snapshot(each.get('folder'))]
+    commits = commit_checkouts.joined(*(commit_checkouts.named(each) for each in gone))
+    for each in gone:
+        shutil.rmtree(each, ignore_errors=True)
+    for line in commit_checkouts.let_go(folder, commits):
+        print(line)
 
 
 def walked(folder, saved):
