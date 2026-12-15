@@ -3,12 +3,19 @@ server makes at the first click on a link.
 
 When a map stops naming a commit, because the snapshot that named it went past the newest that a map keeps, its
 pages were drawn again at another commit, or the map itself was removed, such as a pinned one, that commit's checkout
-goes too, once no map or snapshot in the folder of all maps names it. The git-worktrees skill removes it, and keeps one that has changes.
+goes too, once no map or snapshot in the folder of all maps names it. The git-worktrees skill removes it, and keeps one
+that has changes.
+
+A sweep takes what those moments miss: a checkout that no map or snapshot names and that was made more than
+KEEP_DAYS ago, such as one made to read the code of an incident, one whose map was deleted by hand, or one that was
+kept the last time.
 """
 import contextlib
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from map_folder import load
@@ -17,6 +24,8 @@ from page_files import read_drawn, sources
 
 WORKTREE = Path(__file__).resolve().parents[2] / 'git-worktrees' / 'scripts' / 'worktree.py'
 SNAPSHOTS = 'landed'
+AT = re.compile(r'(?P<main>.+)-at-(?P<commit>[0-9a-f]{12})')  # a commit's checkout, such as server-at-f44912f8933d
+KEEP_DAYS = 7  # how long a checkout that no map names stays: long enough to read the code of an incident
 
 
 def named(folder):
@@ -68,10 +77,55 @@ def mains_of(folder):
     return {repository: Path(entry['main']) for repository, entry in kept_by(folder).items()}
 
 
-def checkout_at(main, commit):
-    """The checkout of the commit beside the repository's main checkout, such as server-at-f44912f8933d, or None."""
+def sweep(root, now=None):
+    """Remove each commit's checkout, beside the folder of all maps and beside the maps' repositories, that no map or
+    snapshot names and that was made more than KEEP_DAYS ago. Return a line for each, and one for those left."""
+    named_now = set()
+    for each in maps_under(root):
+        mains = mains_of(each)
+        named_now.update(folder_at(mains[repository], commit).resolve()
+                         for repository, commits in named(each).items() if repository in mains for commit in commits)
+    oldest = (now or time.time()) - KEEP_DAYS * 24 * 60 * 60
+    lines, young = [], []
+    for where in checkouts_in({root.parent.resolve()} | {where.parent for where in named_now}):
+        if where in named_now:
+            continue
+        if (where / '.git').stat().st_mtime > oldest:
+            young.append(where.name)
+        else:
+            lines.append(remove(where))
+    if young:
+        lines.append(f'Left for now: {", ".join(young)}. No map or snapshot names their commits, and they were made in '
+                     f'the last {KEEP_DAYS} days, such as to read the code of an incident.')
+    return lines
+
+
+def checkouts_in(folders):
+    """Each commit's checkout in the folders: a worktree of the repository beside it, on that commit, with no branch.
+    A folder that is only named like one stays out."""
+    for folder in sorted(folders):
+        for where in sorted(folder.iterdir()) if folder.is_dir() else []:
+            found = AT.fullmatch(where.name)
+            if found and (where / '.git').is_file() and is_checkout_of(where, folder / found['main'], found['commit']):
+                yield where
+
+
+def is_checkout_of(where, main, commit):
+    common = git(where, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+    head = git(where, 'rev-parse', 'HEAD')
+    return bool(common and head and Path(common.strip()).parent.resolve() == main.resolve()
+                and head.startswith(commit) and git(where, 'symbolic-ref', '-q', 'HEAD') is None)
+
+
+def folder_at(main, commit):
+    """Where the checkout of the commit is, beside the repository's main checkout, such as server-at-f44912f8933d."""
     full = commit if len(commit) >= 12 else (git(main, 'rev-parse', '--verify', f'{commit}^{{commit}}') or commit)
-    where = main.parent / f'{main.name}-at-{full.strip()[:12]}'
+    return main.parent / f'{main.name}-at-{full.strip()[:12]}'
+
+
+def checkout_at(main, commit):
+    """The checkout of the commit beside the repository's main checkout, or None."""
+    where = folder_at(main, commit)
     return where if where.is_dir() else None
 
 

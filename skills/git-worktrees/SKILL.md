@@ -91,10 +91,10 @@ A repository that the work doesn't involve gets no worktree. Never leave out the
 
 ## Check out a commit
 
-To read and index the code as one commit has it, such as the commit that a flow map's page was read at, check it out with no branch:
+To read and index the code as one commit has it, such as the commit that a flow map's page was read at, or the one that runs where an incident happened, check it out with no branch:
 
 ```bash
-python3 <this skill's folder>/scripts/worktree.py add <repo> --at <commit>
+python3 <this skill's folder>/scripts/worktree.py add <repo> --at <commit or tag>
 ```
 
 ```text
@@ -104,7 +104,12 @@ Created /Users/kev/projects/shop/shop-backend-at-6c671b9e04a2 at commit 6c671b9e
 shop.code-workspace: added
 ```
 
-- **The folder is `<repo folder>-at-<commit>`,** with the commit's first 12 characters, beside the main checkout. The editor-links server makes one at the first click on a flow map's code link for that commit, and uses it again after. The flow-tests skill removes it once no map or snapshot names that commit any more.
+- **`--at` takes a commit's hash or a tag,** such as `6c671b9` or `v1.4.0`. When the repository lacks it, such as a release that was deployed since the last fetch, the script fetches it from `origin` first: as a tag, as a commit, and at last with all the rest. That moves no local branch.
+- **The folder is `<repo folder>-at-<commit>`,** with the commit's first 12 characters, beside the main checkout, also for a tag. The editor-links server makes one at the first click on a flow map's code link for that commit, and uses it again after.
+- **For an incident, check out each repository that it touches,** at the commit that runs where it happened, and read and link the code there.
+- **The flow-tests skill removes it** once no map or snapshot names that commit any more. One that no map names, such as an incident's, goes once it's a week old, at the next `stale_maps.py --draw`, as flow-tests' [A place in the code opens in the editor](../flow-tests/SKILL.md#a-place-in-the-code-opens-in-the-editor) says. Remove one sooner with `remove`.
+
+  > Example: production runs `shop-backend` at the tag `v1.4.0`, and `shop-frontend` at `8d41e07`. `add shop-backend --at v1.4.0` makes `shop-backend-at-6c671b9e04a2`, and `add shop-frontend --at 8d41e07` makes `shop-frontend-at-8d41e07c11f0`.
 - **It copies IntelliJ's untracked files,** so IDEA opens it with the main checkout's modules, and lists it in the workspaces like any worktree. It leaves out the `.env`, since reading code needs no secrets.
 - **`sync` leaves it alone,** since it has no branch, and `remove` deletes the folder and touches no branch.
 

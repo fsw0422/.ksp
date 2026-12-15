@@ -5,7 +5,8 @@ newer skill would walk differently.
 
 The folder is any folder that holds maps, such as `<workspace>/flow-map`, or one map. A map only needs to be drawn
 again when the files that draw it changed, which takes no run. A flow needs to be walked again only when the files
-that make its clips, or the web recorder, changed. With --draw, each map that needs it is drawn again, parents first.
+that make its clips, or the web recorder, changed. With --draw, each map that needs it is drawn again, parents first,
+and each commit's checkout that no map names any more is removed once it's a week old.
 """
 import argparse
 import shutil
@@ -15,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
+import commit_checkouts  # noqa: E402
 import drawn_with  # noqa: E402
 from family import ancestors  # noqa: E402
 from map_folder import load  # noqa: E402
@@ -163,7 +165,9 @@ def main():
     parser = argparse.ArgumentParser(description='Say which maps the skills would draw differently now, and which '
                                                  'flows they would walk differently.')
     parser.add_argument('folder', help='a folder that holds maps, such as <workspace>/flow-map, or one map')
-    parser.add_argument('--draw', action='store_true', help='draw each map that needs it again, parents first')
+    parser.add_argument('--draw', action='store_true',
+                        help="draw each map that needs it again, parents first, and remove each commit's checkout "
+                             'that no map names any more and that is a week old')
     args = parser.parse_args()
     folder = Path(args.folder).resolve()
     maps = maps_in(folder) if folder.is_dir() else []
@@ -173,6 +177,10 @@ def main():
     report(folder, found)
     if args.draw:
         draw(found)
+        swept = commit_checkouts.sweep(commit_checkouts.root_of(maps[0]))
+        if swept:
+            print("\nCommits' checkouts:")
+            print('\n'.join(f'  {line}' for line in swept))
 
 
 if __name__ == '__main__':

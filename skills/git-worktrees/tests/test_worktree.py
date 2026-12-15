@@ -182,7 +182,22 @@ class WorktreeScriptTest(unittest.TestCase):
     def test_add_at_a_commit_that_the_repository_lacks_says_so(self):
         result = run_script('add', self.repo, '--at', 'abcdef1')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("app doesn't have commit abcdef1. Fetch it first.", result.stderr)
+        self.assertIn('app has no commit or tag abcdef1, even after a fetch from origin.', result.stderr)
+
+    def test_add_at_a_tag_checks_out_the_commit_that_it_names(self):
+        first = git(self.repo, 'rev-parse', 'HEAD')
+        git(self.repo, 'tag', '-a', 'v1.4.0', '-m', 'Release 1.4.0')
+        commit(self.repo, 'README.md', 'later\n', 'Later')
+        result = run_script('add', self.repo, '--at', 'v1.4.0')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        folder = self.root / f'app-at-{first[:12]}'
+        self.assertEqual(git(folder, 'rev-parse', 'HEAD'), first)
+        self.assertIn(f'Created {folder} at commit {first[:12]}, which v1.4.0 names, with no branch', result.stdout)
+
+    def test_add_at_takes_nothing_that_git_reads_as_an_option(self):
+        result = run_script('add', self.repo, '--at=--upload-pack=x')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('is no commit: give its hash or a tag', result.stderr)
 
     def test_add_takes_a_branch_or_a_commit(self):
         for args in ([], ['feature', '--at', 'main'], ['--at', 'main', '--from', 'main']):

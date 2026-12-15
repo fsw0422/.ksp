@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pin a copy of a flow map at commits that you pick, such as the ones that an environment runs in an incident.
 
-  python3 -I pin_map.py <map folder> --at <repository>=<commit>... [--environment <name>] [--name <point>]
+  python3 -I pin_map.py <map folder> --at <repository>=<commit or tag>... [--environment <name>] [--name <point>]
   python3 -I pin_map.py --remove <pinned map folder>
 
 The copy goes beside the other maps, as <folder of all maps>/<point>/<platform>, such as
@@ -35,6 +35,7 @@ import snapshots  # noqa: E402
 import stale_maps  # noqa: E402
 
 NAME = re.compile(r'[\w][\w.-]*')
+NAMED = re.compile(r'\w[\w.+/-]*')  # a commit's hash, or a tag such as v1.4.0: nothing that Git reads as an option
 SHOWN = 30  # the places whose lines changed that the report names; flows.json keeps them all
 
 
@@ -75,7 +76,7 @@ def pin(source, commits, environment=None, name=None, draw=None):
 
     lines = [f'Pinned {target}: a copy of {source}, whose pages name {what}. Its screens are the ones that the map '
              'was walked with, so walk again to see them as they run.']
-    lines += [distance(mains[repository], repository, read_at.get(repository, set()), commit)
+    lines += [distance(mains[repository], repository, read_at.get(repository, set()), commit, known[repository])
               for repository, commit in sorted(full.items())]
     lines += places(pinner)
     if skipped := sorted(set(commits) - set(known)):
@@ -86,22 +87,22 @@ def pin(source, commits, environment=None, name=None, draw=None):
     return lines
 
 
-def resolved(main, repository, commit):
-    """The commit's whole hash, fetched first when the main checkout doesn't have it."""
-    found = git(main, 'rev-parse', '--verify', '--quiet', f'{commit}^{{commit}}')
-    if not found:
-        git(main, 'fetch', '-q', 'origin', commit)
-        found = git(main, 'rev-parse', '--verify', '--quiet', f'{commit}^{{commit}}')
-    if not found:
-        raise SystemExit(f"{repository} has no commit {commit}, even after a fetch in {main}.")
-    return found.strip()
+def resolved(main, repository, named):
+    """The whole hash of the commit that a hash or a tag names. When the main checkout lacks it, it's fetched first:
+    as a tag, as a commit, and at last with all the rest."""
+    for fetch in (None, ('tag', named), (named,), ()):
+        if fetch is not None:
+            git(main, 'fetch', '-q', 'origin', *fetch)
+        if found := git(main, 'rev-parse', '--verify', '--quiet', f'{named}^{{commit}}'):
+            return found.strip()
+    raise SystemExit(f'{repository} has no commit or tag {named}, even after a fetch in {main}.')
 
 
-def distance(main, repository, read_at, commit):
+def distance(main, repository, read_at, commit, named):
     """How far the commit is from the one that the pages were read at, and what the default branch has that it
     doesn't."""
     git(main, 'fetch', '-q', 'origin')  # a failed fetch leaves the last one
-    parts = [f'{repository}: {commit[:12]}']
+    parts = [f'{repository}: {commit[:12]}' + ('' if commit.startswith(named) else f', which {named} names')]
     for old in sorted(read_at):
         after, before = count(main, old, commit), count(main, commit, old)
         parts.append(f'the pages were read at {old}, {apart(after, before)}')
@@ -161,11 +162,12 @@ def remove(folder):
 
 
 def commit_of(text):
-    """`server=41593b6d445c`: a commit, by the repository that the pages' places start with."""
+    """`server=41593b6d445c` or `server=v1.4.0`: a commit, by its hash or a tag, by the repository that the pages'
+    places start with."""
     repository, sign, commit = text.partition('=')
-    if not (sign and NAME.fullmatch(repository) and re.fullmatch(r'[0-9a-f]{4,40}', commit)):
-        raise argparse.ArgumentTypeError(f'give a commit as <repository>=<commit>, such as server=41593b6d445c, '
-                                         f'not {text}')
+    if not (sign and NAME.fullmatch(repository) and NAMED.fullmatch(commit)):
+        raise argparse.ArgumentTypeError(f'give a commit as <repository>=<commit or tag>, such as '
+                                         f'server=41593b6d445c or server=v1.4.0, not {text}')
     return repository, commit
 
 
@@ -173,7 +175,8 @@ def main():
     parser = argparse.ArgumentParser(description='Pin a copy of a flow map at commits, or remove a pinned one.')
     parser.add_argument('map', help='the map to copy, such as flow-map/main/web, or with --remove, the pinned map')
     parser.add_argument('--at', action='append', default=[], type=commit_of, metavar='REPOSITORY=COMMIT',
-                        help='a commit to pin a repository at, such as server=41593b6d445c; once for each')
+                        help='a commit to pin a repository at, by its hash or a tag, such as server=41593b6d445c '
+                             'or server=v1.4.0; once for each')
     parser.add_argument('--environment', help='the environment that runs the commits, such as production-eu01')
     parser.add_argument('--name', help='the copy\'s folder, beside the branches\' folders; by default '
                                        '<environment>-<date>-<time>')

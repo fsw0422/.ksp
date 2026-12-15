@@ -76,11 +76,12 @@ flowchart TD
 
 - **An incident is one point in time: now, in one environment.** The user wants the map of the code that runs where it happened, such as production's.
   1. Ask which environment, if the user didn't say. Read its commits with the e2e repository's `./run.sh commits <environment>`, as [Set it up for every environment](project-setup.md#set-it-up-for-every-environment) says, or ask the user for each commit, such as a release tag or a build's commit. Never read one from production's systems: a deploy record in a Git repository and a public version file are fine.
-  2. Pin the default branch's map at them with flow-tests' [`pin_map.py`](../../flow-tests/SKILL.md#a-map-pinned-at-commits), with the arguments that the command's last line gives. That walks nothing. The copy's code links open the code that runs there, and its report says what the default branch has that doesn't run there yet, such as a fix that's merged but not deployed.
-  3. Read each place that the report lists again, with the [architecture-map](../../architecture-map/SKILL.md) skill, then draw the copy.
-  4. Walk only where the screens may differ, and where those commits run: a test environment that runs them, or production once its sandbox is accepted, as [Choose where to walk](#choose-where-to-walk) says.
+  2. Check out each repository that the incident touches at its commit, with the git-worktrees skill's [`add <repo> --at <commit or tag>`](../../git-worktrees/SKILL.md#check-out-a-commit), also one that the map's pages read no code of. Read and link the code there. A release tag works as it is, and a commit that the checkout lacks is fetched first.
+  3. Pin the default branch's map at them with flow-tests' [`pin_map.py`](../../flow-tests/SKILL.md#a-map-pinned-at-commits), with the arguments that the command's last line gives. That walks nothing. The copy's code links open the code that runs there, and its report says what the default branch has that doesn't run there yet, such as a fix that's merged but not deployed.
+  4. Read each place that the report lists again, with the [architecture-map](../../architecture-map/SKILL.md) skill, then draw the copy.
+  5. Walk only where the screens may differ, and where those commits run: a test environment that runs them, or production once its sandbox is accepted, as [Choose where to walk](#choose-where-to-walk) says.
 
-  The pinned map never lands. Remove it with `pin_map.py --remove` once the user asks.
+  The pinned map never lands. Remove it with `pin_map.py --remove` once the user asks. The checkouts that no map names go by themselves once they're a week old, at the next `stale_maps.py --draw`.
 
 > Example: "an incident in production-eu01: walk me through what runs there". `./run.sh commits production-eu01` says server `41593b6d445c` and client `f55ac736a244`. The `main` map pinned at them says `origin/master has 12 commits that it lacks` for `server`, and moves 25 of its 1004 places to their lines there.
 

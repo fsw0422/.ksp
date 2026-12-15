@@ -69,10 +69,23 @@ def add_worktree(repo, branch, start, folder):
     return f'new branch {branch} from {start} at {git(repo, "rev-parse", "--short", branch)}'
 
 
-def add_detached(repo, folder, commit):
-    """Check out the commit in folder, with no branch. Return how."""
+def commit_named(repo, named):
+    """The commit that a hash or a tag names, or None. When the repository lacks it, such as a release that was
+    deployed since the last fetch, fetch it from origin first: as a tag, as a commit, and at last with all the rest."""
+    for fetch in (None, ('tag', named), (named,), ()):
+        if fetch is not None:
+            git_succeeds(repo, 'fetch', '-q', 'origin', *fetch)
+        full = git_try(repo, 'rev-parse', '--verify', '--quiet', f'{named}^{{commit}}')
+        if full:
+            return full
+    return None
+
+
+def add_detached(repo, folder, commit, named):
+    """Check out the commit in folder, with no branch. Return how, with the tag that named it."""
     git(repo, 'worktree', 'add', '--detach', str(folder), commit)
-    return f'commit {commit[:12]}, with no branch'
+    tag = '' if commit.startswith(named) else f', which {named} names'
+    return f'commit {commit[:12]}{tag}, with no branch'
 
 
 def remove_worktree(main, folder):

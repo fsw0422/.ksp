@@ -7,13 +7,14 @@
   python3 worktree.py remove <worktree> [--close-prs]
 """
 import argparse
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
-from checkouts import (GitError, add_detached, add_worktree, branch_exists, checkout_of, git,  # noqa: E402
-                       git_try, main_checkout, remote_branch, remove_worktree, sibling_folder)
+from checkouts import (GitError, add_detached, add_worktree, branch_exists, checkout_of, commit_named,  # noqa: E402
+                       git, git_try, main_checkout, remote_branch, remove_worktree, sibling_folder)
 from cleanup import Plan, delete_branch, plan  # noqa: E402
 from editors import intellij_stops, list_folder, tidy, unlist  # noqa: E402
 from env_copy import copy_env  # noqa: E402
@@ -21,6 +22,8 @@ from idea_copy import copy_idea  # noqa: E402
 from lineage import makes_loop, parent_links, record_parent  # noqa: E402
 from remote_copy import remote_copy, short_name, tip_of  # noqa: E402
 from sync import sync  # noqa: E402
+
+NAMED = re.compile(r'\w[\w.+/-]*')  # a commit's hash, or a tag such as v1.4.0: nothing that Git reads as an option
 
 
 def add(repo, branch, start, env_from):
@@ -43,15 +46,18 @@ def add(repo, branch, start, env_from):
 
 
 def add_at(repo, commit):
-    """A worktree of one commit, with no branch, to read and index the code as it was then."""
+    """A worktree of one commit, which a hash or a tag names, with no branch, to read and index the code as it was
+    then."""
     main = main_checkout(repo)
-    full = git_try(repo, 'rev-parse', '--verify', '--quiet', f'{commit}^{{commit}}')
+    if not NAMED.fullmatch(commit):
+        sys.exit(f'{commit} is no commit: give its hash or a tag, such as 6c671b9 or v1.4.0.')
+    full = commit_named(repo, commit)
     if not full:
-        sys.exit(f"{main.name} doesn't have commit {commit}. Fetch it first.")
+        sys.exit(f'{main.name} has no commit or tag {commit}, even after a fetch from origin.')
     folder = sibling_folder(main, f'at-{full[:12]}')
     if folder.exists():
         sys.exit(f'{folder} already exists.')
-    tidied = create(main, folder, lambda: f'Created {folder} at {add_detached(repo, folder, full)}')
+    tidied = create(main, folder, lambda: f'Created {folder} at {add_detached(repo, folder, full, commit)}')
     print('.env: left out, since a checkout of a commit is for reading its code')
     print(f'.idea: {copy_idea(repo, folder)}')
     return show(main, folder) and tidied
@@ -140,7 +146,8 @@ def cli():
     add_parser.add_argument('repo', type=Path, help='any checkout of the repository')
     add_parser.add_argument('branch', nargs='?')
     add_parser.add_argument('--at', metavar='COMMIT',
-                            help='check out this commit, with no branch, in <repo folder>-at-<commit>, to read its code')
+                            help='check out this commit, by its hash or a tag, with no branch, in '
+                                 '<repo folder>-at-<commit>, to read its code. Fetched from origin when missing')
     add_parser.add_argument('--from', dest='start', help='the branch a new branch builds on, recorded as its parent')
     add_parser.add_argument('--env-from', type=Path, help="checkout to copy .env and IntelliJ's untracked files from")
     sync_parser = commands.add_parser('sync', help="move every child branch onto its parent's head")

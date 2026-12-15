@@ -81,9 +81,22 @@ class PinningAMap(PinnedMapTest):
             pin_map.pin(self.parent, {'mail': 'abcdef1'}, name='other')
 
     def test_a_commit_that_the_repository_lacks_is_refused(self):
-        with self.assertRaisesRegex(SystemExit, 'app has no commit deadbeef, even after a fetch'):
+        with self.assertRaisesRegex(SystemExit, 'app has no commit or tag deadbeef, even after a fetch'):
             self.pin({'app': 'deadbeef'})
         self.assertFalse(self.target.exists())
+
+    def test_a_tag_pins_the_commit_that_it_names(self):
+        second = commit(self.app, 'line 0\nline 1\nline 2: the call\nline 3\n')
+        git(self.app, 'tag', 'v1.4.0')
+        commit(self.app, 'line 2: the call\n')
+
+        lines = self.pin({'app': 'v1.4.0'})
+
+        self.assertIn(f'| app | `{second}` |', self.pinned_page())
+        self.assertIn('`app/src/Main.ts:3`', self.pinned_page())
+        self.assertIn(f'app: {second}, which v1.4.0 names; the pages were read at {self.first}, 1 commit before it.',
+                      lines)
+        self.assertEqual(load(self.target)['snapshot']['commits'], {'app': second})
 
     def test_a_name_that_a_map_has_already_is_refused(self):
         second = commit(self.app, 'line 0\nline 1\nline 2: the call\nline 3\n')
