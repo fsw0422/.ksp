@@ -4,7 +4,7 @@
 
 For a closed account there may be no trade export. Use the deposit and withdrawal history (PDF), the annual statements, and the daily "Contract Note Statement" emails, which list every buy and sell with its ISIN, quantity and price. Transcribe the cash entries into a small file with date, time, amount, type (`deposit`, `fee`, `promotion`, `withdrawal`) and source page.
 
-Keep one `Trading212.csv` per year in `Transactions/Equities`, combining all of these, one row per event:
+Keep one `trading212.csv` per year in `Transactions/Equities`, combining all of these, one row per event:
 
 ```
 date,time,type,ticker,isin,quantity,price_eur,cash_eur,fees_eur,gain_eur,note

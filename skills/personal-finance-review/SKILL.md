@@ -27,7 +27,7 @@ Each year folder has two subfolders:
 
 Search all of them. File a new record by what it is, in the year it covers. Split an export that spans several years into one file per year, by the date in each row. Only documents that exist for taxes go under `Tax`.
 
-The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/Binance.csv`. When one place gives two kinds of export, name them by kind, such as `Binance.csv` for the transaction history and `Binance-spot-trades.csv`.
+The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/binance.csv`. CSV file names are all lowercase. When one place gives two kinds of export, name them by kind, such as `binance.csv` for the transaction history and `binance-spot-trades.csv`.
 
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
 

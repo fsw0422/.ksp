@@ -2,7 +2,7 @@
 
 ## Get the records
 
-The web app has a transaction export: Profile → Statements → Transaction export. Choose a start date before the account opened. The user signs in. The download opens a save dialog that an agent may not see, so ask the user to save the file into the working folder. Clicking an account in the Wealth pop-up switches it in or out of the total; put it back.
+The web app has a transaction export: Profile → Statements → Transaction export. Choose a start date before the account opened. The user signs in. The download opens a save dialog that an agent may not see, so ask the user to save the file into the working folder. Split it by the `date` column into one `traderepublic.csv` per year, in that year's `Transactions/Equities`; a newer export replaces the rows of the years it covers. Clicking an account in the Wealth pop-up switches it in or out of the total; put it back.
 
 ## The export
 
