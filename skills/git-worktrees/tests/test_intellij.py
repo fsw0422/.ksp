@@ -72,6 +72,19 @@ class IntellijTest(unittest.TestCase):
         self.assertEqual(git(self.folder, 'status', '--porcelain'), '')  # nothing copied can be committed
         self.assertEqual(self.workspace.read_text(), WITH_FEATURE)
         self.assertIn(f'{self.root.name} IntelliJ workspace: added. To load it now, right-click it', output)
+        self.assertNotIn('renamed', output)
+
+    def test_a_worktree_that_intellij_named_after_its_build_goes_by_its_folder_name_again(self):
+        self.add()
+        # IntelliJ names the entries it makes itself after the build, such as a Maven artifactId: here shop for both.
+        main_as_shop = WITH_FEATURE.replace('name="app"', 'name="shop"')
+        self.workspace.write_text(main_as_shop.replace('name="app-feature"', 'name="shop"'))
+        result = run_script('sync', self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.workspace.read_text(), main_as_shop)  # the main checkout keeps IntelliJ's name
+        self.assertIn(f'{self.root.name} IntelliJ workspace: renamed shop to app-feature, '
+                      'since a worktree goes by its folder name', result.stdout)
+        self.assertNotIn('renamed', run_script('sync', self.repo).stdout)  # nothing left to rename
 
     def test_remove_takes_the_worktree_out_of_intellij_before_deleting_it(self):
         self.add()

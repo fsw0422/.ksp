@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from checkouts import git_try
+from checkouts import GitError, git_try, main_checkout
 from workspace import WorkspaceError
 
 HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -94,6 +94,25 @@ def remove_subproject(file, folder):
         settings.remove(entry)
     _save(file, root, newline)
     return 'removed'
+
+
+def name_worktrees_by_folder(file):
+    """Give each listed worktree its folder's name again. Return (old name, folder's name) for each one renamed.
+
+    IntelliJ names an entry that it makes itself after the project's build, such as a Maven artifactId, so every
+    worktree of one repository then shows under the same name. A main checkout keeps the name IntelliJ gave it.
+    """
+    root, newline = _load(file)
+    renamed = []
+    for entry in _settings(root).findall('project'):
+        name, path = entry.get('name'), entry.get('path')
+        folder = _resolve(file, path) if path else None
+        if name and folder and name != folder.name and _is_worktree(folder):
+            entry.set('name', folder.name)
+            renamed.append((name, folder.name))
+    if renamed:
+        _save(file, root, newline)
+    return renamed
 
 
 def listed_name(file, folder):
@@ -201,3 +220,11 @@ def _resolve(file, stored):
 
 def _inside(path, folder):
     return path == folder or folder in path.parents
+
+
+def _is_worktree(folder):
+    """Return True for a worktree, whose .git is a file, and not for a main checkout or a submodule."""
+    try:
+        return (folder / '.git').is_file() and main_checkout(folder) != folder.resolve()
+    except GitError:
+        return False  # Git can't read it, so leave its entry alone

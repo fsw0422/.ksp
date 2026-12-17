@@ -65,6 +65,16 @@ The script does six more things:
 
    IntelliJ watches that file, so new entries show up in its Project view at once. It loads their modules and builds at its next start, which for many new entries can take a while, or right away with **Load Project**.
 
+   It also gives each listed worktree its folder's name back, on every `add`, `remove` and `sync`:
+
+   ```text
+   shop IntelliJ workspace: renamed shop to shop-backend-001-initial-pause-limit, since a worktree goes by its folder name
+   ```
+
+   **Why:** when IntelliJ loads a folder that it knows no entry for, it makes one itself, and names it after the project's build, such as a Maven `artifactId` or a Gradle root project's name. Every worktree of that repository then gets the same name, such as `shop`. IntelliJ never renames an entry, so that name stays until the script puts the folder's name back. A main checkout keeps the name IntelliJ gave it.
+
+   The entry's name shows while a project isn't loaded. A loaded project with a Maven or Gradle build shows under its build's name, whatever its entry says.
+
 To work in the new worktree in Claude Code, call `EnterWorktree` with its `path`. Claude Code asks the user first, because the folder is outside `.claude/worktrees/`.
 
 ### One piece of work across repositories
@@ -286,7 +296,7 @@ If `gh` can't tell, because it isn't installed or logged in, or the remote isn't
 
 ## How it works
 
-- `scripts/worktree.py` runs the commands. `checkouts.py` wraps git, `env_copy.py` copies the `.env`, `idea_copy.py` copies IntelliJ's untracked files, `editors.py` lists and unlists the folder in both editors' workspaces, `workspace.py` edits the VS Code workspace files, `root_excludes.py` lists the checkouts in an outer root and hides them there, `intellij_workspace.py` edits IntelliJ's `jb-workspace.xml` and finds what IntelliJ has loaded, `intellij_sync.py` lists every checkout in it and creates it when missing, `lineage.py` keeps each branch's parent and base, `sync.py` rebases the children, `cleanup.py` decides what happens to a removed worktree's branch, `remote_copy.py` fetches, checks, pushes and deletes each branch's copy on the remote, and `pull_requests.py` asks `gh` which open pull requests use a copy.
+- `scripts/worktree.py` runs the commands. `checkouts.py` wraps git, `env_copy.py` copies the `.env`, `idea_copy.py` copies IntelliJ's untracked files, `editors.py` lists and unlists the folder in both editors' workspaces, `workspace.py` edits the VS Code workspace files, `root_excludes.py` lists the checkouts in an outer root and hides them there, `intellij_workspace.py` edits IntelliJ's `jb-workspace.xml` and finds what IntelliJ has loaded, `intellij_sync.py` lists every checkout in it, names each worktree by its folder, and creates it when missing, `lineage.py` keeps each branch's parent and base, `sync.py` rebases the children, `cleanup.py` decides what happens to a removed worktree's branch, `remote_copy.py` fetches, checks, pushes and deletes each branch's copy on the remote, and `pull_requests.py` asks `gh` which open pull requests use a copy.
 - **Leases:** every push names the commit it expects on the remote, as in `--force-with-lease=<branch>:<commit>`. If the remote has anything else by then, the push fails instead of overwriting it.
 - Each branch's parent and base live in git config, as `branch.<name>.worktreeParent` and `branch.<name>.worktreeBase`. They follow a renamed branch and go away with a deleted one.
 - **Why the base matters:** the base is the parent commit where a branch's own commits start. A rebase gives commits new IDs, so after a parent is rebased, its old commits still sit under its children, and a plain `git rebase` would try to replay them a second time. Sync replays only the branch's own commits, with `git rebase --onto <parent's head> <base>`. If a branch was rebased by hand, its fork point is newer than the recorded base, and sync uses the fork point instead.
