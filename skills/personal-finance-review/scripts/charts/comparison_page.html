@@ -53,6 +53,15 @@
   .periods .label { color: var(--secondary); font-size: 13px; margin-right: 6px; }
   .periods button { margin: 0; border-radius: 999px; padding: 4px 12px; }
   .periods button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 -8px; }
+  .tabs[hidden] { display: none; }
+  .tabs button { margin: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px;
+                 font-size: 15px; color: var(--secondary); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+  .panel { display: grid; gap: 20px; }
+  .panel[hidden] { display: none; }
+  #tax-frame { width: 100%; border: 0; display: block; min-height: 600px; }
+  .link { background: none; border: 0; padding: 0; color: #257de0; text-decoration: underline; cursor: pointer; margin: 8px 0 0; }
   #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
          border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2;
          font-variant-numeric: tabular-nums; }
@@ -60,6 +69,11 @@
 </head>
 <body>
 <main>
+  <div class="tabs" role="tablist" id="tabs" hidden>
+    <button type="button" role="tab" id="tab-investments" aria-controls="investments" aria-selected="true">Investments</button>
+    <button type="button" role="tab" id="tab-taxes" aria-controls="taxes" aria-selected="false">Taxes</button>
+  </div>
+  <div class="panel" id="investments" role="tabpanel" aria-labelledby="tab-investments">
   <nav class="card periods" aria-label="Period"><span class="label">Period</span><span id="periods"></span></nav>
   <section class="card" aria-label="Gain over time">
     <h1 id="title"></h1>
@@ -81,10 +95,15 @@
           <thead><tr><th id="split-head">Kind</th><th class="num">Gain</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
+        <button type="button" class="link" id="to-taxes" hidden>See all taxes you paid, salary included</button>
         <div id="kind-notes"></div>
       </div>
     </div>
   </section>
+  </div>
+  <div class="panel" id="taxes" role="tabpanel" aria-labelledby="tab-taxes" hidden>
+    <iframe id="tax-frame" title="Taxes and social insurance"></iframe>
+  </div>
 </main>
 <div id="tip" role="tooltip"></div>
 <script type="application/json" id="data">__PAGE_DATA__</script>
@@ -285,12 +304,14 @@ function choose(index) {
   });
   document.getElementById("back").hidden = index === null;
   if (index === null) {
+    document.getElementById("to-taxes").hidden = true;
     document.getElementById("split-title").textContent = `All kinds, ${kinds.label}`;
     document.getElementById("split-summary").textContent = `Your gain ${signed(kinds.total, cents)} ${data.currency}; ${data.kinds.benchmark_label} ${signed(kinds.benchmark_gain, cents)} ${data.currency}.`;
     fillTable("Kind", kinds.parts.map((part) => ({ label: part.label, amount: part.amount, color: part.color })), "You in total", kinds.total);
     return;
   }
   const part = kinds.parts[index];
+  document.getElementById("to-taxes").hidden = !(data.taxes_html && part.label === "Taxes");
   document.getElementById("split-title").textContent = `${part.label}, ${kinds.label}`;
   const count = part.items.length;
   document.getElementById("split-summary").textContent = `${signed(part.amount, cents)} ${data.currency}, from ${count} ${count === 1 ? "item" : "items"}.`;
@@ -321,6 +342,26 @@ function selectPeriod(index) {
   choose(null);
 }
 selectPeriod(0);
+
+/* Tabs: Investments, and Taxes when a tax breakdown was given. The tax page sits in a frame and reports its height. */
+function showTab(name) {
+  for (const tab of ["investments", "taxes"]) {
+    document.getElementById(tab).hidden = tab !== name;
+    document.getElementById("tab-" + tab).setAttribute("aria-selected", String(tab === name));
+  }
+  hideTip();
+}
+if (data.taxes_html) {
+  document.getElementById("tabs").hidden = false;
+  const frame = document.getElementById("tax-frame");
+  frame.srcdoc = data.taxes_html;
+  window.addEventListener("message", (event) => {
+    if (event.source === frame.contentWindow && event.data && event.data.taxPageHeight) frame.style.height = event.data.taxPageHeight + "px";
+  });
+  document.getElementById("tab-investments").addEventListener("click", () => showTab("investments"));
+  document.getElementById("tab-taxes").addEventListener("click", () => showTab("taxes"));
+  document.getElementById("to-taxes").addEventListener("click", () => showTab("taxes"));
+}
 document.getElementById("back").addEventListener("click", () => choose(null));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
 </script>

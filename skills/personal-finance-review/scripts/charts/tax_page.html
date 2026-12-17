@@ -17,6 +17,12 @@
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 16px; }
+  .overall { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+  .stat { flex: 1 1 180px; background: var(--page); border-radius: 8px; padding: 10px 14px; }
+  .stat .name { color: var(--secondary); font-size: 13px; }
+  .stat .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .share { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .context { color: var(--secondary); font-size: 13px; margin: -8px 0 16px; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars { flex: 3 1 520px; min-width: 0; }
   .split { flex: 2 1 340px; min-width: 0; }
@@ -56,6 +62,8 @@
   <div class="card">
     <h1 id="title"></h1>
     <p class="subtitle" id="subtitle"></p>
+    <div class="overall" id="overall"></div>
+    <p class="context" id="context" hidden></p>
     <div class="layout">
       <section class="bars" aria-label="Totals by year">
         <svg id="bars" role="group"></svg>
@@ -231,6 +239,34 @@ function choose(index) {
 document.title = data.title;
 document.getElementById("title").textContent = data.title;
 document.getElementById("subtitle").textContent = data.subtitle;
+
+/* Overall: taxes, your share of social insurance, and both together, over all years, each as a share of gross pay. */
+(function overall() {
+  const box = document.getElementById("overall");
+  const bySection = (section) => sum(data.all.amounts.filter((_, part) => data.parts[part].section === section));
+  const taxes = bySection("taxes"), insurance = bySection("social_insurance");
+  const stats = [["Taxes paid", taxes], ["Social insurance, your share", insurance], ["Together", taxes + insurance]];
+  for (const [name, amount] of stats) {
+    const tile = document.createElement("div");
+    tile.className = "stat";
+    tile.innerHTML = `<div class="name">${name}</div><div class="amount">${whole.format(amount)} ${data.currency}</div>`
+      + `<div class="share">${share(amount, data.all.gross)} of gross pay ${whole.format(data.all.gross)}</div>`;
+    box.appendChild(tile);
+  }
+  const context = document.getElementById("context");
+  const lines = [];
+  if (data.employer_paid) lines.push(`Your employer paid another ${whole.format(data.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`);
+  if (data.context) lines.push(data.context);
+  context.textContent = lines.join(" ");
+  context.hidden = !lines.length;
+})();
+
+/* Inside another page, tell it how tall this page is, so it can show the whole page without a scroll bar. */
+if (window.parent !== window) {
+  const tell = () => window.parent.postMessage({ taxPageHeight: document.documentElement.scrollHeight }, "*");
+  new ResizeObserver(tell).observe(document.body);
+  tell();
+}
 document.getElementById("back").addEventListener("click", () => choose(null));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
 choose(null);

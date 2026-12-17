@@ -43,9 +43,11 @@ A chart is made from the result file only. Save the result with the project's st
 - Point at the gain lines to see a month end: your gain, the benchmark's and the gap.
 - Click a kind, or tab to it and press Enter, to list what is inside it: each asset, closed account, or account for interest, fees and taxes. The up and down arrow keys move between kinds. Escape or "Show all kinds" goes back to the list of kinds.
 - A comparison without `gain_by_group` gets no page; run the engine again.
+- **Taxes tab.** Draw with `--taxes <tax breakdown result>` and the page gets two tabs, Investments and Taxes. The Taxes tab is the tax page below, inside the comparison page. Clicking the Taxes bar on the Investments tab offers a link to it. The two tabs count a tax in different years: Investments in the year it was paid, Taxes in the year it was for. Example: tax on 2021 gains settled in 2024 counts in 2024 on Investments and in 2021 on Taxes. Tax on investments is in both; the page says not to add them up.
 
 ## The tax page
 
+- At the top: all taxes paid, your share of social insurance, and both together, each with its share of gross pay. A line below names the social insurance your employer paid on top of gross pay, which is in none of the figures.
 - Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
 - The share of gross pay leaves out tax-office charges; the page says so when a year has them. The result's own share includes them, so it can be 0.1 points higher.
 - The page has a light background only. No set of seven chart colors passes the color-blind checks on a dark background.

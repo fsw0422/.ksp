@@ -55,6 +55,14 @@ class TaxPageTests(unittest.TestCase):
         self.assertNotIn("</script><b>", tricky)
         self.assertEqual(embedded(tricky), {"label": "</script><b>"})
 
+    def test_overall_totals_split_taxes_from_insurance_and_name_the_employer_share(self):
+        self.result["totals"]["employer_paid"] = {"pension": "610", "health": "400"}
+        data = tax_page_data(self.result)
+        self.assertEqual([part["section"] for part in data["parts"]],
+                         ["taxes", "taxes", "social_insurance", "social_insurance", "social_insurance", "social_insurance"])
+        self.assertEqual(data["employer_paid"], 1010.0)
+        self.assertIsNone(data["context"])
+
     def test_page_loads_nothing_from_the_internet(self):
         page = pages_for(self.result)[0]["html"]
         self.assertNotRegex(page, r"(src|href)=\"https?:")
@@ -98,4 +106,13 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertNotIn("World <fund>", html)
         self.assertNotIn(PLACEHOLDER, html)
         self.assertEqual(embedded(html)["kinds"]["periods"][0]["parts"][0]["items"][0]["label"], "World <fund>")
+
+    def test_a_tax_breakdown_adds_a_taxes_tab_holding_the_tax_page(self):
+        self.assertIsNone(comparison_page_data(self.result())["taxes_html"])
+        taxes = with_gross(tax_result(*ROWS), 10000, 12000)
+        pages = pages_for(self.result(), taxes)
+        self.assertEqual([page["name"] for page in pages], ["comparison"])
+        inner = embedded(embedded(pages[0]["html"])["taxes_html"])
+        self.assertEqual(inner["years"], tax_page_data(taxes)["years"])
+        self.assertIn("year it was for", inner["context"])
 

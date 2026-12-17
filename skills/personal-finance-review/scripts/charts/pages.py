@@ -2,7 +2,8 @@
 
 The tax page shows the bars by year; a click on a year shows that year's pie and amounts beside the bars.
 The comparison page shows the gain lines, where pointing at a month shows both gains, and the gain by kind of
-investment, where a click on a kind lists what is inside it.
+investment, where a click on a kind lists what is inside it. Given a tax breakdown too, it gets a second tab with
+the tax page inside it.
 """
 
 import json
@@ -30,8 +31,10 @@ def tax_page_data(result):
         "title": f"Taxes and social insurance by year, {years}",
         "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split.",
         "currency": result["currency"],
-        "parts": [{"label": part["label"], "color": style.HUES[part["hue"]],
+        "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
                    "ink": style.DARK_LABEL if part["hue"] in style.DARK_LABEL_ON else style.LABEL_ON_FILL} for part in shown],
+        "employer_paid": round(sum(float(amount) for amount in (result["totals"].get("employer_paid") or {}).values()), 2),
+        "context": None,
         "years": [selection(str(row["year"]), row, shown) for row in result["rows"]],
         "all": selection(f"All years, {years}", result["totals"], shown),
     }
@@ -50,7 +53,11 @@ def period(label, start, end, found):
             "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"]}
 
 
-def comparison_page_data(result):
+TAX_TAB_NOTE = ("Here a tax counts in the year it was for. On the Investments tab, the Taxes bar counts a tax in the year it was paid: "
+                "tax on 2021 gains settled in 2024 counts in 2021 here and in 2024 there. Tax on investments is in both tabs; do not add them up.")
+
+
+def comparison_page_data(result, taxes=None):
     """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
     line, bars = comparison_charts(result)
     found = result["gain_by_group"]
@@ -66,6 +73,7 @@ def comparison_page_data(result):
             "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found)]
                        + [period(item["label"], item["start"], item["end"], item) for item in found.get("years", [])],
         },
+        "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
     }
 
 
@@ -75,12 +83,15 @@ def fill(data, template=TEMPLATE):
     return template.read_text(encoding="utf-8").replace(PLACEHOLDER, text)
 
 
-def pages_for(result):
-    """The interactive pages of a result: [{name, title, html}]. A tax breakdown and a comparison with gain by kind have one."""
+def pages_for(result, taxes=None):
+    """The interactive pages of a result: [{name, title, html}]. A tax breakdown and a comparison with gain by kind have one.
+
+    taxes, a tax breakdown result, adds a Taxes tab to the comparison page.
+    """
     if "views" in result:
         if not result.get("gain_by_group") or not result.get("month_end_series"):
             return []
-        data = comparison_page_data(result)
+        data = comparison_page_data(result, taxes)
         return [{"name": "comparison", "title": data["title"], "html": fill(data, COMPARISON_TEMPLATE)}]
     if "by_kind" not in (result.get("breakdowns") or {}):
         return []

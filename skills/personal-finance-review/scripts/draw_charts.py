@@ -10,7 +10,8 @@
 It needs matplotlib, which uv installs for the run. The result decides the charts:
 - a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark, and gain-by-group,
   bars of your gain by kind of investment with both totals, and the page comparison.html: the lines and the bars,
-  where a click on a kind lists what is inside it and a period selector shows one year at a time;
+  where a click on a kind lists what is inside it and a period selector shows one year at a time. With
+  --taxes tax-breakdown.json, that page gets a Taxes tab: the tax page, with overall totals and the split by year;
 - a tax breakdown (tax_breakdown.py): taxes-and-insurance-by-kind (pie), taxes-and-insurance-by-year (stacked bars)
   and social-insurance-by-part (pie), and the page taxes-and-insurance.html: the bars by year, where a click on
   a year shows that year's pie and amounts beside them;
@@ -34,10 +35,14 @@ def main(argv=None):
     parser.add_argument("result", help="Result file of portfolio_model.py, tax_breakdown.py or money_use.py")
     parser.add_argument("--output-dir", required=True, help="Folder for the image files; it is created when missing")
     parser.add_argument("--format", choices=["png", "svg"], default="png")
+    parser.add_argument("--taxes", help="A tax breakdown result (tax_breakdown.py): adds a Taxes tab to a comparison's page")
     args = parser.parse_args(argv)
     try:
         result = json.loads(Path(args.result).expanduser().read_text(encoding="utf-8"))
-        specs, pages = charts_for(result), pages_for(result)
+        taxes = json.loads(Path(args.taxes).expanduser().read_text(encoding="utf-8")) if args.taxes else None
+        if taxes is not None and "views" not in result:
+            raise InputError("--taxes adds a tab to a comparison's page; the first file must be a comparison")
+        specs, pages = charts_for(result), pages_for(result, taxes)
         folder = Path(args.output_dir).expanduser()
         folder.mkdir(parents=True, exist_ok=True)
         written = []
