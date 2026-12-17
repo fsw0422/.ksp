@@ -97,7 +97,8 @@ Amounts are decimal strings. Floats are rejected.
   ],
   "prepayments_for_open_years": [{"year": 2025, "due": "2025-03-10", "income_tax": "100", "surcharge": "5"}],
   "check_explanations": {},
-  "gaps": ["No bank statements are in the files, so payment dates are not checked."]
+  "gaps": ["No bank statements are in the files, so payment dates are not checked."],
+  "undeclared_losses": [{"year": 2025, "kind": "Crypto sold within a year", "amount": "-480.25", "detail": "Not in the assessment."}]
 }
 ```
 
@@ -105,6 +106,7 @@ Amounts are decimal strings. Floats are rejected.
 - `private_sale_gains_label` names the gains in the tables. Without it they are called "private sale gains".
 - Names that are not known inside `surcharge`, `credited`, `capital` and `prepaid` are rejected, so a typo cannot hide an amount.
 - `check_explanations` turns a `review` or `cannot_verify` check into `explained`. Use it only for the user's own statement, and quote it.
+- `undeclared_losses` lists losses that no assessment holds, such as a crypto sale never declared. They lowered no tax, so they stay out of every total. The summary lists them, and the tax page names them under the year. Each needs a year, a kind and an amount below zero.
 
 ## Run it
 
@@ -120,6 +122,7 @@ The result has these parts:
 - `breakdowns`: `by_kind` and `social_insurance`, the parts above zero as lists.
 - `years_in_progress`: years with a certificate, a broker tax flow or a prepayment and no assessment yet.
 - `money_use_years`: the same pay, insurance and tax in the shape [money-use.md](money-use.md) needs for a year.
+- `undeclared_losses`, sorted by year, outside the totals.
 - `checks`, `gaps` and `rules`, the sources of the tariff and surcharge.
 
 With the input above, the year comes to 19,365.82 of tax, 13,200.00 of insurance and 25.00 of charges: 32,590.82, or 40.7% of gross pay.

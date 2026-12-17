@@ -196,6 +196,7 @@ def tax_breakdown(data):
         "breakdowns": {"by_kind": pie_slices({**TAX_LABELS, **INSURANCE_LABELS}, kinds, gains_label),
                        "social_insurance": pie_slices(INSURANCE_LABELS, totals["social_insurance"], gains_label)},
         "years_in_progress": in_progress,
+        "undeclared_losses": sorted(parts["undeclared_losses"], key=lambda loss: loss["year"]),
         "money_use_years": [money_use_year(row) for row in rows],
         "checks": found.rows,
         "gaps": automatic_gaps(rows, [year["year"] for year in in_progress], parts["certs"], gains_label)

@@ -71,12 +71,15 @@
       <section class="split" aria-live="polite">
         <button type="button" id="back" hidden>Show all years</button>
         <h2 id="split-title"></h2>
+        <p class="note" id="empty" hidden></p>
+        <div id="split-body">
         <p class="summary" id="split-summary"></p>
         <svg class="pie" id="pie" viewBox="-110 -110 220 220" role="img"></svg>
         <table>
           <thead><tr><th>Part</th><th class="num">Amount</th><th class="num">Share</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
+        </div>
         <p class="note" id="note"></p>
       </section>
     </div>
@@ -219,8 +222,11 @@ function tableRows(parts, total) {
   row([["Total"], [cents.format(total), true], [total ? "100.0%" : "", true]], "total");
 }
 
-function choose(index) {
+function choose(index, told = false) {
   const selection = index === null ? data.all : data.years[index];
+  if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
+  document.getElementById("empty").hidden = true;
+  document.getElementById("split-body").hidden = false;
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -232,9 +238,35 @@ function choose(index) {
   document.getElementById("split-summary").textContent = `${cents.format(total)} ${data.currency}` +
     (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
   tableRows(parts, total);
-  document.getElementById("note").textContent = selection.charges
-    ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "";
+  const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
+  document.getElementById("note").textContent = [
+    selection.charges ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "",
+    ...losses.map((loss) => `Not declared, so in no figure here: ${loss.year}, ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
+      + (loss.detail ? " " + loss.detail : "")),
+  ].filter(Boolean).join(" ");
 }
+
+/* A year with no final assessment, chosen on the other tab: say so instead of a split. */
+function chooseMissing(label) {
+  choose(null, true);
+  columns.forEach((column) => column.classList.add("dim"));
+  document.getElementById("split-title").textContent = label;
+  document.getElementById("split-body").hidden = true;
+  document.getElementById("note").textContent = "";
+  const losses = data.undeclared_losses.filter((loss) => loss.year === label);
+  document.getElementById("empty").hidden = false;
+  document.getElementById("empty").textContent = `${label} has no final assessment yet, so its taxes are not counted. `
+    + losses.map((loss) => `Not declared: ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`).join(" ");
+}
+
+/* Inside the comparison page, its period selector chooses the year here. */
+window.addEventListener("message", (event) => {
+  if (event.source !== window.parent || !event.data || !("taxYear" in event.data)) return;
+  const label = event.data.taxYear, index = data.years.findIndex((year) => year.label === label);
+  if (label === null) choose(null, true);
+  else if (index >= 0) choose(index, true);
+  else chooseMissing(label);
+});
 
 document.title = data.title;
 document.getElementById("title").textContent = data.title;

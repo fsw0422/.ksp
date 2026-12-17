@@ -107,6 +107,22 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertNotIn(PLACEHOLDER, html)
         self.assertEqual(embedded(html)["kinds"]["periods"][0]["parts"][0]["items"][0]["label"], "World <fund>")
 
+    def test_one_period_selector_serves_both_tabs(self):
+        from charts.pages import shared_periods
+        kinds = [{"label": "All years, 2020 to 2026"}, {"label": "2020–2021"}, {"label": "2022"}, {"label": "2026"}]
+        self.assertEqual(shared_periods(kinds, ["2019", "2020", "2021", "2022"]), [
+            {"label": "All years", "investments": 0, "taxes": None},
+            {"label": "2019", "investments": None, "taxes": "2019"},   # taxes only
+            {"label": "2020", "investments": 1, "taxes": "2020"},      # a joined investment period
+            {"label": "2021", "investments": 1, "taxes": "2021"},
+            {"label": "2022", "investments": 2, "taxes": "2022"},
+            {"label": "2026", "investments": 3, "taxes": None}])       # no assessment yet
+
+    def test_undeclared_losses_reach_the_tax_page(self):
+        taxes = with_gross(tax_result(*ROWS), 10000, 12000)
+        taxes["undeclared_losses"] = [{"year": 2024, "kind": "Crypto", "amount": "-480.25", "detail": ""}]
+        self.assertEqual(tax_page_data(taxes)["undeclared_losses"], [{"year": "2024", "kind": "Crypto", "amount": -480.25, "detail": ""}])
+
     def test_a_tax_breakdown_adds_a_taxes_tab_holding_the_tax_page(self):
         self.assertIsNone(comparison_page_data(self.result())["taxes_html"])
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)

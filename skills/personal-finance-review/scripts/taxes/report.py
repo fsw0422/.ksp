@@ -136,6 +136,11 @@ def summary(result):
             "whole euros.", ""]
     for year in result["years_in_progress"]:
         out += in_progress(year)
+    if result.get("undeclared_losses"):
+        out += ["## Losses not declared (not in the totals)", "",
+                "These losses are in no assessment, so they lowered no tax. A loss counts only once it is declared.", ""]
+        out += [f"- {loss['year']}, {loss['kind']}: EUR {eur(loss['amount'])}" + (f". {loss['detail']}" if loss["detail"] else "")
+                for loss in result["undeclared_losses"]] + [""]
     out += ["## Employer's share (not in the totals)", "",
             f"The certificates show the employer paid EUR {eur(employer['pension'])} pension, EUR {eur(employer['health'])} "
             f"health and EUR {eur(employer['care'])} care on top of gross pay. The employer's unemployment share is not on "

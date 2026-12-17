@@ -33,6 +33,8 @@ def tax_page_data(result):
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
                    "ink": style.DARK_LABEL if part["hue"] in style.DARK_LABEL_ON else style.LABEL_ON_FILL} for part in shown],
+        "undeclared_losses": [{"year": str(loss["year"]), "kind": loss["kind"], "amount": round(float(loss["amount"]), 2),
+                               "detail": loss.get("detail") or ""} for loss in result.get("undeclared_losses") or []],
         "employer_paid": round(sum(float(amount) for amount in (result["totals"].get("employer_paid") or {}).values()), 2),
         "context": None,
         "years": [selection(str(row["year"]), row, shown) for row in result["rows"]],
@@ -57,11 +59,28 @@ TAX_TAB_NOTE = ("Here a tax counts in the year it was for. On the Investments ta
                 "tax on 2021 gains settled in 2024 counts in 2021 here and in 2024 there. Tax on investments is in both tabs; do not add them up.")
 
 
+def shared_periods(kinds, tax_years):
+    """The one period selector of a page with both tabs: all years, then every calendar year either tab knows.
+
+    Each choice says which investment period and which tax years it shows. Two joined investment years, such as
+    2020-2021, are one investment period, so choosing 2020 or 2021 shows that period on the Investments tab.
+    """
+    joined = {}
+    for index, item in enumerate(kinds[1:], start=1):
+        years = item["label"].split("–")
+        first, last = years[0], years[-1]  # a label is one year, such as 2022, or a span, such as 2020–2021
+        for year in range(int(first), int(last) + 1):
+            joined[str(year)] = index
+    years = sorted(set(joined) | set(tax_years), key=int)
+    return [{"label": kinds[0]["label"].split(",")[0], "investments": 0, "taxes": None}] + [
+        {"label": year, "investments": joined.get(year), "taxes": year if year in tax_years else None} for year in years]
+
+
 def comparison_page_data(result, taxes=None):
     """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
     line, bars = comparison_charts(result)
     found = result["gain_by_group"]
-    return {
+    data = {
         "title": line["title"], "currency": result["currency"],
         "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": line["notes"], "dates": line["x"],
                  "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"]} for item in line["series"]]},
@@ -75,6 +94,9 @@ def comparison_page_data(result, taxes=None):
         },
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
     }
+    if taxes is not None:
+        data["shared_periods"] = shared_periods(data["kinds"]["periods"], [str(row["year"]) for row in taxes["rows"]])
+    return data
 
 
 def fill(data, template=TEMPLATE):

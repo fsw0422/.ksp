@@ -144,6 +144,17 @@ class TaxBreakdownTest(unittest.TestCase):
         self.assertEqual(result["money_use_years"][0]["income_tax"],
                          {"assessed": "19365.82", "investment_tax_credited": "791.25", "office_charges": "25.00"})
 
+    def test_undeclared_losses_are_listed_and_stay_out_of_the_totals(self):
+        loss = {"year": 2025, "kind": "Crypto sold within a year", "amount": "-480.25", "detail": "Not in the assessment."}
+        with_loss, without = tax_breakdown(data(undeclared_losses=[loss])), tax_breakdown(data())
+        self.assertEqual(with_loss["undeclared_losses"], [loss])
+        self.assertEqual(with_loss["totals"], without["totals"])
+        self.assertIn("## Losses not declared (not in the totals)", report.summary(with_loss))
+        self.assertIn("2025, Crypto sold within a year: EUR -480.25", report.summary(with_loss))
+        for bad in ({**loss, "amount": "480.25"}, {**loss, "kind": ""}, {**loss, "year": "2025"}):
+            with self.subTest(bad=bad), self.assertRaises(checks.InputError):
+                tax_breakdown(data(undeclared_losses=[bad]))
+
     def test_report_rounds_a_share_once(self):
         row = {"total": "42649.00", "gross_pay": "100000.00", "social_insurance_total": "10000.00",
                "tax_by_source_with_surcharge": {"salary": "20000.00"}}

@@ -40,6 +40,7 @@ A chart is made from the result file only. Save the result with the project's st
 ## The comparison page
 
 - Choose a period at the top: all years, or one year (two joined years when a year end is unknown). The gain lines zoom in to it, and the bars show how much each kind added to or took from your gain in it.
+- With a Taxes tab, the one period selector sits above both tabs and offers every year either tab knows. Choosing a year shows it on both; clicking a year in the tax bars chooses it too. A year only one tab knows says so on the other: "No investments are counted in 2018", or "2026 has no final assessment yet". Choosing a year inside joined investment years, such as 2020, shows the joined period and says so.
 - Point at the gain lines to see a month end: your gain, the benchmark's and the gap.
 - Click a kind, or tab to it and press Enter, to list what is inside it: each asset, closed account, or account for interest, fees and taxes. The up and down arrow keys move between kinds. Escape or "Show all kinds" goes back to the list of kinds.
 - A comparison without `gain_by_group` gets no page; run the engine again.

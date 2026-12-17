@@ -90,6 +90,17 @@ def parse_prepayment(raw, index):
             "payment_seen": raw.get("payment_seen") is True}
 
 
+def parse_undeclared_loss(raw, index):
+    """A loss that no assessment holds, such as a crypto sale never declared. Listed, never added to the totals."""
+    where = f"undeclared_losses[{index}]"
+    raw = as_object(raw, where, required=True)
+    loss = amount(raw.get("amount"), f"{where}.amount")
+    if loss >= ZERO:
+        raise InputError(f"{where}.amount: a loss is below zero")
+    return {"year": whole_year(raw.get("year"), f"{where}.year"), "kind": checks.required_text(raw.get("kind"), f"{where}.kind"),
+            "amount": loss, "detail": raw.get("detail") or ""}
+
+
 def unique_by_year(items, label):
     by_year = {}
     for item in items:
@@ -125,6 +136,7 @@ def read(data):
         "brokers": many("broker_certificates", parse_broker),
         "flows": many("broker_tax_flows", parse_flow),
         "prepayments": many("prepayments_for_open_years", parse_prepayment),
+        "undeclared_losses": many("undeclared_losses", parse_undeclared_loss),
     }
     if not parts["assessments"]:
         raise InputError("assessments: at least one assessed year is required")
