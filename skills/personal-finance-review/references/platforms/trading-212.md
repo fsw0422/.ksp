@@ -2,7 +2,20 @@
 
 ## Get the records
 
-For a closed account there may be no trade export. Use the deposit and withdrawal history (PDF, one per year) and the annual statements. Transcribe the cash entries into a small file with date, time, amount, type (`deposit`, `fee`, `promotion`, `withdrawal`) and source page.
+For a closed account there may be no trade export. Use the deposit and withdrawal history (PDF), the annual statements, and the daily "Contract Note Statement" emails, which list every buy and sell with its ISIN, quantity and price. Transcribe the cash entries into a small file with date, time, amount, type (`deposit`, `fee`, `promotion`, `withdrawal`) and source page.
+
+Keep one `Trading212.csv` per year in `Transactions/Equities`, combining all of these, one row per event:
+
+```
+date,time,type,ticker,isin,quantity,price_eur,cash_eur,fees_eur,gain_eur,note
+```
+
+- `type`: `deposit`, `withdrawal`, `fee`, `free share`, `buy`, `sell` or `dividend`. `cash_eur` is signed: money into the account is positive, a buy is negative.
+- `gain_eur` on a sale comes from the annual statement, matched by date, ISIN and quantity. Without a statement, work it out first in, first out and say so in `note`. A year's gains must add up to the statement's realised result.
+- Contract-note times are GMT and the statement's are local, so match on the date. The same batch of trades can arrive in several emails; keep it once.
+- Check that the cash adds up to the payout, give or take cent rounding.
+
+Once the CSV is checked, the PDFs can go if the user wants: they stay in the email they came in.
 
 ## Mapping
 
