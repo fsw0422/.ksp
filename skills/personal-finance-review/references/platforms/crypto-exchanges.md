@@ -18,7 +18,7 @@ Build one table with a row for each change in an owned quantity: time, venue, co
 - Euros deposited from the bank are external money. Euros that return to a bank or a broker in scope are internal when they arrive there.
 - Where a file lacks deposits and withdrawals, the balances show them: a coin that is sold but was never bought came from somewhere else, and a euro balance that vanishes was withdrawn. List each such row as inferred, with its reason.
 - Each coin must end at zero or at the quantity last sent to an own wallet. Never value a wallet at zero because its balance is unknown: state the assumption that the coins are still there, and show the result without them. Ask the user whether the coins are still held.
-- Coins can leave an own wallet with no record anywhere, such as when they were sent to someone else who sold them. When the user says the money came back to them and the gain is not worth counting, treat the coins as money back on the day they left for the wallet, at about what they cost. Example (made-up numbers): 1,000 coins of DEMO that cost 2,500 euros went to a wallet on 10 March 2022 and were later sold through a friend for about what they cost. That is a 2,500 euro withdrawal on 10 March 2022, and the month-end values leave the DEMO coins out from that month on.
+- Coins can leave an own wallet with no record anywhere, such as when they were sent to someone else who sold them. When the user says the money came back to them, treat the coins as money back on the day they left for the wallet, at what came back. If nobody knows that amount, estimate it from the coin's closing price on the exchange where it was sold, that day, in euros at the ECB rate, less any share the seller kept; with no estimate, use about what the coins cost. Example (made-up numbers): 1,000 DEMO coins that cost 2,500 euros went to a wallet on 10 March 2022 and were sold through a friend, who kept half the profit. That day DEMO closed at the equivalent of 3.50 euros on the friend's exchange, so the coins fetched 3,500 euros and 3,000 came back: a 3,000 euro withdrawal on 10 March 2022, and the month-end values leave the DEMO coins out from that month on.
 
 Month-end holdings times month-end prices give the value over time. `value + euros out - euros in` is the result before tax.
 
@@ -28,8 +28,8 @@ Coin-to-coin trades carry no euro value, so the crypto outside the brokers enter
 
 - `deposit` for each euro transfer in, and `internal` for euros moved to another owned account,
 - one `buy` for each coin still held, at about what it cost in euros when bought,
-- one `withdrawal` for each coin whose money came back to the user off the records, at about what it cost, on the day it left for the wallet,
-- one `realized_lump` of `euros out + cost of coins held or given back - euros in` for everything sold or swapped.
+- one `withdrawal` for each coin whose money came back to the user off the records, at what came back, on the day it left for the wallet,
+- one `realized_lump` of `euros out + cost of coins held + money back for coins given back - euros in` for everything sold or swapped.
 
 The total is exact. The split between realized and unrealized depends on the approximate costs; say so.
 
