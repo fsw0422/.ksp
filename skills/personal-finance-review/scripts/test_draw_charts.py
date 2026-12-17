@@ -18,6 +18,9 @@ SPECS = [
      "notes": []},
     {"name": "pie", "kind": "pie", "title": "By kind", "subtitle": "EUR", "notes": [],
      "slices": [{"label": "Income tax on salary", "hue": "blue", "amount": 2200.0}, {"label": "A name long enough to need a second line", "hue": "yellow", "amount": 610.0}]},
+    {"name": "group-bars", "kind": "bars", "title": "Gain by kind", "subtitle": "EUR", "notes": ["Benchmark: Fund."],
+     "bars": [{"label": "ETFs", "value": 900.0, "hue": "aqua"}, {"label": "Bonds", "value": -150.0, "hue": "red"}],
+     "totals": [{"label": "You in total", "value": 750.0, "hue": "blue"}, {"label": "Benchmark in total", "value": 900.0, "hue": "orange"}]},
 ]
 
 

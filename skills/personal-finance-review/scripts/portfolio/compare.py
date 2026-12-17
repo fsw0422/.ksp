@@ -6,6 +6,7 @@ from .actual import ActualPortfolio
 from .benchmark import Benchmark
 from .common import D, ZERO, InputError, money, parse_day, xirr
 from .german_tax import GermanTax
+from .groups import gain_by_group
 from .report import serialize_actual, serialize_benchmark, serialize_view
 from .series import month_end_series, month_ends
 
@@ -151,6 +152,16 @@ def cash_checks(actual):
     return found
 
 
+def group_check(by_group):
+    difference = by_group.pop("difference")
+    unsorted = by_group.pop("not_grouped")
+    if unsorted:
+        return {"id": "gain-by-group-every-asset-grouped", "status": "review",
+                "detail": "Some gain has no group: give each asset one in actual.asset_groups and each realized_lump a group.", "difference": "0"}
+    return {"id": "gain-by-group-adds-up", "status": "matched" if abs(difference) < D("0.005") else "difference",
+            "detail": "The parts of the gain by group add up to the view's value minus net money in.", "difference": str(difference)}
+
+
 def explain(found, explanations):
     for check in found:
         note = explanations.get(check["id"])
@@ -168,9 +179,10 @@ def compare(model, base_dir, tax_mode=None):
     views = build_views(actual, untaxed, taxed, flows, end)
     basis = "after_tax" if mode == "de" else "before_tax"
     series = month_end_series(model.get("actual") or {}, base_dir, portfolio, actual["outside"], reference, views[basis], basis, days)
+    by_group = gain_by_group(portfolio.gain_parts, basis, actual["outside"]["net_paid"], views[basis], actual["net_external"])
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
-    found = explain(identity_checks(actual, untaxed, taxed, flows) + cash_checks(actual), explanations)
+    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group)] + cash_checks(actual), explanations)
     return {
         "schema_version": 1, "model": "cash-flow-matched benchmark", "currency": currency,
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,
@@ -180,6 +192,7 @@ def compare(model, base_dir, tax_mode=None):
         "benchmark_tax_by_year": benchmark_tax.year_rows(end.year) if benchmark_tax else None,
         "views": {name: serialize_view(view) for name, view in views.items()},
         "month_end_series": series,
+        "gain_by_group": by_group,
         "scenarios": [{**row, "actual_value": money(row["actual_value"]), "benchmark_value": money(row["benchmark_value"]), "difference": money(row["difference"])} for row in scenarios],
         "checks": found,
         "notes": NOTES + actual["liquidation_notes"],

@@ -174,7 +174,38 @@ def draw_pie(spec, fig, bottom, top):
     key(fig, x, y - 0.02, [{"label": "Total", "figures": [f"{total:,.0f}", "100.0%"]}], width)
 
 
-DRAWERS = {"line": (draw_line, 1), "stacked_bar": (draw_stacked, 0), "pie": (draw_pie, 0)}
+def draw_bars(spec, fig, bottom, top):
+    """Horizontal bars that can be below zero: the parts, a divider, then the totals."""
+    rows = spec["bars"] + spec["totals"]
+    places = list(range(len(spec["bars"]))) + [len(spec["bars"]) + 0.5 + index for index in range(len(spec["totals"]))]
+    label_width = 1.75
+    ax = axes(fig, LEFT + label_width, bottom + 0.1, style.WIDTH_IN - LEFT - label_width - RIGHT - 0.5, top - bottom - 0.2)
+    values = [row["value"] for row in rows]
+    low, high = min(0, min(values)), max(0, max(values))
+    room = (high - low) * 0.14
+    ax.set_xlim(low - (room if low < 0 else 0), high + room)
+    ax.set_ylim(places[-1] + 0.6, -0.6)
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.grid(axis="x", color=style.GRID, linewidth=style.HAIRLINE)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, labelsize=8.5, labelcolor=style.SECONDARY)
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: tick_label(value, max(abs(low), high))))
+    ax.axvline(0, color=style.BASELINE, linewidth=style.HAIRLINE, zorder=1.5)
+    ax.barh(places, values, height=0.62, color=[style.HUES[row["hue"]] for row in rows], linewidth=0, zorder=2)
+    ax.axhline(len(spec["bars"]) - 0.25, color=style.GRID, linewidth=style.HAIRLINE)
+    pad = (high - low) * 0.012
+    for place, row in zip(places, rows):
+        text = ("+" if row["value"] > 0 else "") + compact(row["value"])
+        ax.text(row["value"] + (pad if row["value"] >= 0 else -pad), place, text, va="center", fontsize=8,
+                ha="left" if row["value"] >= 0 else "right", color=style.INK)
+    ax.set_yticks(places, [row["label"] for row in rows])
+    for label, row in zip(ax.get_yticklabels(), rows):
+        label.set_color(style.INK)
+        label.set_fontweight("bold" if row in spec["totals"] else "normal")
+
+
+DRAWERS = {"bars": (draw_bars, 0), "line": (draw_line, 1), "stacked_bar": (draw_stacked, 0), "pie": (draw_pie, 0)}
 
 
 def draw(spec, path):

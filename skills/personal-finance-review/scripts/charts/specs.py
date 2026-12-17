@@ -123,14 +123,36 @@ def comparison_charts(result):
     def gains(name):
         return [None if row[name] is None else float(row[name]) for row in rows]
 
-    return [{
+    return [gain_line(result, series, rows, benchmark, gains)] + group_bars(result, benchmark)
+
+
+def gain_line(result, series, rows, benchmark, gains):
+    return {
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
         "series": [{"label": "You", "hue": "blue", "values": gains("actual_gain")},
                    {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain")}],
         "notes": series_notes(series),
-    }]
+    }
+
+
+def group_bars(result, benchmark):
+    """Bars of the gain by kind of investment, then your total and the benchmark's. A comparison without groups has none."""
+    found = result.get("gain_by_group")
+    if not found:
+        return []
+    bars = [{"label": part["group"], "value": float(part["amount"]), "hue": "aqua" if float(part["amount"]) >= 0 else "red"}
+            for part in found["parts"]]
+    totals = [{"label": "You in total", "value": float(found["total"]), "hue": "blue"},
+              {"label": "Benchmark in total", "value": float(found["benchmark_gain"]), "hue": "orange"}]
+    return [{"name": "gain-by-group", "kind": "bars", "title": f"Gain by kind of investment, {years_of(result['period'])}",
+             "subtitle": f"Value minus net money paid in, {result['currency']}, {BASIS[found['basis']]}",
+             "bars": bars, "totals": totals, "notes": [f"Benchmark: {benchmark}.", *GROUP_NOTES]}]
+
+
+GROUP_NOTES = ["Each kind holds its sales' results, what is still held minus its cost, and its dividends. "
+               "Interest on cash, fees and taxes are parts of their own."]
 
 
 def charts_for(result):

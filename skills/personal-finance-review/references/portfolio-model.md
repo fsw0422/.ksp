@@ -32,7 +32,7 @@ Top level: `currency`, `start_date` (the first external flow), `valuation_date`,
 | `interest` / `dividend` | `amount`, `tax` | Income |
 | `fee` | `fee`, optional `amount`, `mirror_to_benchmark` | Account fees; mirror only fees both sides would pay, such as deposit fees |
 | `tax` | `tax`, `tax_kind`, `asset_id`, `for_year` | Broker tax debits or refunds. `tax_kind: "vorabpauschale"` needs `for_year` |
-| `realized_lump` | `amount` | A closed account's total result when its trades are unavailable |
+| `realized_lump` | `amount`, `group` | A closed account's total result when its trades are unavailable. `group` is the kind of investment it held, such as `ETFs` |
 
 Other `actual` fields:
 
@@ -42,6 +42,7 @@ Other `actual` fields:
 - `vorabpauschale_checks`: an asset, its price series and `tax_class`, to compare with recorded Vorabpauschale tax.
 - `liquidation_refund_cap`: the tax already withheld this year, which limits a refund in the sell-today view.
 - `check_explanations`: an explanation, by check ID, for a `review`, `arithmetic_only` or `cannot_verify` result.
+- `asset_groups`: the kind of investment of each asset, by asset ID, such as `{"IE00BK5BQT80": "ETFs", "US0378331005": "Stocks"}`. Give every asset one, sold ones too; see "Gain by kind of investment" below.
 - `price_history` and `account_values`: what is known about past values, for the month-end series below.
 
 `benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
@@ -57,6 +58,7 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 - `views.before_tax`, `views.after_tax` and `views.after_tax_if_sold`: both values, the difference and annual returns.
 - `actual` and `benchmark_after_tax`: cash, invested value, realized and unrealized gains, income, fees, taxes, tax if sold, and per-asset realized gains and losses. The benchmark also lists its trades and Vorabpauschale events.
 - `month_end_series`: both sides at each month end, described below.
+- `gain_by_group`: your gain split by kind of investment, described below.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
 Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `review` and `difference`. Exit code 0 means all matched or explained, 3 means unresolved evidence or review, and 2 means a difference or invalid input.
@@ -86,3 +88,14 @@ When a price or an account value is missing, that row's `actual_value` is `null`
 ## Limits
 
 Only German private-investor rules are built in. The engine does not model distributing benchmark funds, foreign withholding credits, or crypto gains above the exemption limit, which need the personal income-tax rate. The before-tax view is an approximation.
+
+## Gain by kind of investment
+
+`gain_by_group` splits your gain in the comparison's view (value minus net money in) into parts:
+
+- **Each kind of investment**, such as ETFs, Stocks, Bonds, Crypto or Gold: its sales' results, what is still held minus its cost, and its dividends. The kind comes from `asset_groups`; without one, from the asset's `category` (`equities` becomes "Stocks and funds"). A `realized_lump` counts under its `group`.
+- **Interest on cash**, **Fees** (account fees; trading fees are already in each sale's result) and, after tax, **Taxes**: tax paid inside the accounts plus tax paid through tax returns.
+
+The parts are largest first, then interest, fees and taxes. They add up to `total`, your gain; the check `gain-by-group-adds-up` proves it. `benchmark_gain` is the benchmark's gain for comparison. When any part is "Not grouped", the check `gain-by-group-every-asset-grouped` asks for review.
+
+Group by what an asset holds: a bond ETF counts as Bonds, a gold ETC as Gold. For example, a user buys a world ETF that gains €900, sells a bond ETF at a €150 loss and pays €200 tax. The parts are ETFs +900, Bonds −150 and Taxes −200, and the total is +550.

@@ -136,7 +136,7 @@ class ComparisonChartTests(unittest.TestCase):
         return compare(model(events, self.PRICES, {asset: {"price": "20", "category": "equities", "tax_class": "equity_fund"}}), None)
 
     def test_gain_lines_for_both_sides(self):
-        chart, = charts_for(self.result("FUND"))
+        chart = charts_for(self.result("FUND"))[0]
         self.assertEqual((chart["name"], chart["kind"], chart["x"]), ("gain-by-month", "line", ["2024-01-31", "2024-02-29", "2024-03-28"]))
         self.assertEqual([(item["label"], item["hue"], item["values"]) for item in chart["series"]],
                          [("You", "blue", [180.0, 450.0, 900.0]), ("Fund", "orange", [180.0, 450.0, 900.0])])
@@ -144,9 +144,21 @@ class ComparisonChartTests(unittest.TestCase):
         self.assertEqual(chart["notes"], [])
 
     def test_unknown_months_are_gaps_with_a_note(self):
-        chart, = charts_for(self.result("A"))
+        chart = charts_for(self.result("A"))[0]
         self.assertEqual(chart["series"][0]["values"], [None, None, 900.0])
         self.assertEqual(chart["notes"], ["Your line has gaps: no known value at 2 of 3 month ends (broker: no price within 7 days for A, 2 times)."])
+
+    def test_gain_by_group_bars_are_colored_by_sign_and_end_with_both_totals(self):
+        result = self.result("FUND")
+        result["gain_by_group"] = {"basis": "after_tax", "total": "700.00", "benchmark_gain": "900.00",
+                                   "parts": [{"group": "ETFs", "amount": "900.00"}, {"group": "Taxes", "amount": "-200.00"}]}
+        bars = charts_for(result)[1]
+        self.assertEqual((bars["name"], bars["kind"]), ("gain-by-group", "bars"))
+        self.assertEqual([(row["label"], row["value"], row["hue"]) for row in bars["bars"]], [("ETFs", 900.0, "aqua"), ("Taxes", -200.0, "red")])
+        self.assertEqual([(row["label"], row["value"], row["hue"]) for row in bars["totals"]],
+                         [("You in total", 700.0, "blue"), ("Benchmark in total", 900.0, "orange")])
+        self.assertEqual(bars["notes"][0], "Benchmark: Fund.")
+        self.assertIn("after taxes paid so far", bars["subtitle"])
 
     def test_results_without_charts_are_rejected(self):
         old_result = self.result("FUND")

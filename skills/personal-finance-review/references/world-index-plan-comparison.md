@@ -33,7 +33,7 @@ Engine settings: `benchmark.reserve_amount`, `"invest_schedule": "monthly"`, `bu
 
 Start with the period, valuation date, scope and tax basis. Then one table with columns **You**, **Plan** and **Difference**: net money in, value after tax paid, gain, annual return (money-weighted), taxes paid, and tax and value if sold today.
 
-Then show the line chart of gain at each month end, drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). Say where your line has gaps and which values are estimates.
+Then show the line chart of gain at each month end and the bars of gain by kind of investment, both drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The bars need `asset_groups` and a `group` on each `realized_lump`. Say where your line has gaps and which values are estimates.
 
 Add what the request needs:
 

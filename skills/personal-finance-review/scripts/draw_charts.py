@@ -8,7 +8,8 @@
     uv run scripts/draw_charts.py result.json --output-dir charts
 
 It needs matplotlib, which uv installs for the run. The result decides the charts:
-- a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark;
+- a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark, and gain-by-group,
+  bars of your gain by kind of investment with both totals;
 - a tax breakdown (tax_breakdown.py): taxes-and-insurance-by-kind (pie), taxes-and-insurance-by-year (stacked bars)
   and social-insurance-by-part (pie), and the page taxes-and-insurance.html: the bars by year, where a click on
   a year shows that year's pie and amounts beside them;

@@ -15,6 +15,7 @@ A page (`.html`) is one file that works offline, with its data inside; open it i
 | Result of | File | Chart |
 |---|---|---|
 | `portfolio_model.py` | `gain-by-month` | Lines: your gain and the benchmark's at each month end. Gain is value minus net money in |
+| | `gain-by-group` | Bars: your gain by kind of investment (ETFs, stocks, bonds, crypto), then interest on cash, fees and taxes, and below them your total and the benchmark's |
 | `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
 | | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
 | | `social-insurance-by-part` | Pie |
@@ -28,6 +29,7 @@ Show each chart next to its table of exact amounts. A chart never replaces the t
 - **Gaps in your line.** A month end is drawn only when every account's value is known. The note under the chart says how many month ends are unknown and why. Example: "old_broker: no account value for this day, 11 times" means the account has no known value before its first statement, so your line starts later. To close a gap, supply prices or account values; see "Month-end series" in [portfolio-model.md](portfolio-model.md).
 - **Estimates.** The note names the accounts whose values were supplied as a whole. Say which of them are estimates.
 - **Joined parts in the tax charts.** The colors can keep seven parts apart. So tax on investment income and tax on private sale gains are one part, and church tax joins the solidarity surcharge. The label names what is inside, for example "Tax on investment income and crypto gains". The table keeps them apart.
+- **Gain by kind.** A kind can lose money, so this is bars, not a pie: gains point right, losses left. The bars add up to "You in total", and the check `gain-by-group-adds-up` proves it. A bar named "Not grouped" means an asset or a closed account has no group yet; see "Gain by kind of investment" in [portfolio-model.md](portfolio-model.md).
 - **Left out.** Tax-office charges and negative parts are not drawn. A note says so, and the tables keep them.
 
 ## Draw again instead of storing

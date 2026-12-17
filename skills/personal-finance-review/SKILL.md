@@ -72,7 +72,7 @@ For the user's portfolio-performance comparison, use the configured **90% VWCE /
 Use concise tables for yearly income, deductions, returns, asset categories and checks as requested. A reconciliation table should show expected amount, calculated amount, difference, source and status. Cite the actual supporting records and price sources; do not expose personal data in repository fixtures.
 
 - Give every part-of-whole breakdown, such as where pay went or the parts of social insurance, a pie chart next to the table of exact amounts.
-- Draw the standard charts with `scripts/draw_charts.py`, so that a chart looks the same in every app: the pies, the stacked bars by year of a tax breakdown, and the gain lines of a comparison. For a tax breakdown it also writes a page where a click on a year shows that year's pie.
+- Draw the standard charts with `scripts/draw_charts.py`, so that a chart looks the same in every app: the pies, the stacked bars by year of a tax breakdown, and the gain lines and gain-by-kind bars of a comparison. For a tax breakdown it also writes a page where a click on a year shows that year's pie.
 - Explain a term, such as social insurance, with one worked example from the records that reproduces a recorded amount.
 - Show multi-year totals before single years, and use an example to explain why single years swing.
 

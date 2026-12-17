@@ -14,6 +14,7 @@ class Ledger:
         self.lots = defaultdict(deque)
         self.realized = defaultdict(lambda: {"gains": ZERO, "losses": ZERO, "sales": 0})
         self.lumps = []
+        self.income_by_asset = defaultdict(lambda: ZERO)
         self.totals = defaultdict(lambda: ZERO)
         self.flows = defaultdict(lambda: ZERO)
         self.shared_fees = defaultdict(lambda: ZERO)
@@ -97,6 +98,7 @@ def sell(ledger, event):
 
 def income(ledger, event):
     ledger.totals["income"] += event["amount"]
+    ledger.income_by_asset[event["asset_id"]] += event["amount"]
 
 
 def fee(ledger, event):
@@ -106,7 +108,7 @@ def fee(ledger, event):
 
 
 def realized_lump(ledger, event):
-    ledger.lumps.append({"date": str(event["date"]), "amount": event["amount"], "label": event["label"], "source": event["source"]})
+    ledger.lumps.append({"date": str(event["date"]), "amount": event["amount"], "label": event["label"], "source": event["source"], "group": event["group"]})
 
 
 HANDLERS = {

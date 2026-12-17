@@ -6,6 +6,7 @@ import finance_checks as checks
 
 from .common import ACTUAL_QTY_EPS, D, ONE, ZERO, InputError, dec, money, opt_dec, parse_day
 from .german_tax import acquisition_factor
+from .groups import actual_parts, parse_groups
 from .ledger import Ledger
 from .prices import PriceSeries
 
@@ -28,7 +29,7 @@ def parse_event(index, raw):
         "quantity": opt_dec(raw.get("quantity"), f"{where}.quantity"),
         "asset_id": raw.get("asset_id"), "id": raw.get("id"), "source": raw.get("source"),
         "label": raw.get("label"), "mirror": bool(raw.get("mirror_to_benchmark", False)),
-        "tax_kind": raw.get("tax_kind"), "for_year": raw.get("for_year"),
+        "tax_kind": raw.get("tax_kind"), "for_year": raw.get("for_year"), "group": raw.get("group"),
     }
     validate_event(where, event)
     return event
@@ -48,6 +49,8 @@ def validate_event(where, event):
         raise InputError(f"{where}: put tax amounts in the tax field")
     if kind == "tax" and event["tax_kind"] == "vorabpauschale" and event["for_year"] is None:
         raise InputError(f"{where}: a Vorabpauschale tax needs for_year")
+    if kind != "realized_lump" and event["group"] is not None:
+        raise InputError(f"{where}: only a realized_lump takes a group; other events get theirs from actual.asset_groups")
     if kind != "fee" and event["mirror"]:
         raise InputError(f"{where}: only fees can be mirrored to the benchmark")
 
@@ -85,6 +88,7 @@ class ActualPortfolio:
         self.declared_closing_cash = spec.get("declared_closing_cash", {})
         self.vp_checks = spec.get("vorabpauschale_checks", [])
         self.explanations = spec.get("check_explanations", {})
+        self.groups = parse_groups(spec.get("asset_groups"))
 
     def run(self, start, end, tax, base_dir, days=()):
         events = sorted(self.events, key=lambda event: (event["date"], event["index"]))
@@ -95,6 +99,8 @@ class ActualPortfolio:
         self.states = ledger.states
         holdings = self._holdings(ledger.lots)
         result = self._summary(ledger, holdings)
+        self.gain_parts = actual_parts(ledger.realized, holdings, ledger.lumps, ledger.income_by_asset, ledger.totals["account_fees"],
+                                       ledger.totals["taxes"], self.groups, self.valuation)
         result["declared_closing_cash"] = self._declared_cash(ledger.cash)
         result["outside"] = self._outside_taxes(tax)
         result["tax_if_sold"], result["liquidation_notes"] = self._liquidation(tax, holdings, ledger.lots, end)
