@@ -1,21 +1,12 @@
 {
   "permissions": {
-    "defaultMode": "default",
     "deny": [
       "mcp__claude-in-chrome",
       "mcp__playwright-chromium-browser__browser_close"
-    ]
+    ],
+    "defaultMode": "auto"
   },
   "model": "opus[1m]",
-  "enabledPlugins": {
-    "skills@fsw0422": false,
-    "playwright-chromium-browser@fsw0422": false
-  },
-  "tui": "fullscreen",
-  "preferredNotifChannel": "iterm2",
-  "agentPushNotifEnabled": true,
-  "autoMemoryEnabled": false,
-  "autoDreamEnabled": false,
   "hooks": {
     "PreToolUse": [
       {
@@ -29,5 +20,15 @@
         ]
       }
     ]
-  }
+  },
+  "enabledPlugins": {
+    "skills@fsw0422": false,
+    "playwright-chromium-browser@fsw0422": false
+  },
+  "tui": "fullscreen",
+  "autoMemoryEnabled": false,
+  "autoDreamEnabled": false,
+  "theme": "auto",
+  "preferredNotifChannel": "iterm2",
+  "agentPushNotifEnabled": true
 }
