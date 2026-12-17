@@ -25,9 +25,9 @@ Each year folder has two subfolders:
 - `Tax` holds documents made for taxes: payroll tax certificates, tax assessments, ELSTER data, German broker tax certificates and crypto tax reports.
 - `Transactions` holds records of money and trades, split by kind. `Transactions/Equities` has broker exports, deposit statements, trade lists and a foreign broker's yearly statement, such as Trading 212's. `Transactions/Crypto` has exchange exports, such as Binance, Bitfinex or KuCoin files.
 
-Search all of them. File a new record by what it is, in the year it covers; an export that spans several years goes in the year it was made. Only documents that exist for taxes go under `Tax`.
+Search all of them. File a new record by what it is, in the year it covers. Split an export that spans several years into one file per year, by the date in each row. Only documents that exist for taxes go under `Tax`.
 
-The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/Binance.csv`. Keep a date range in the name only when the file covers more than its folder's year, such as `Binance-2025-2026-transactions.csv`.
+The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/Binance.csv`. When one place gives two kinds of export, name them by kind, such as `Binance.csv` for the transaction history and `Binance-spot-trades.csv`.
 
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
 
