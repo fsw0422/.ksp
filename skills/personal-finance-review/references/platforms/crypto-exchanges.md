@@ -7,7 +7,7 @@
 | Binance | Yearly statement CSV: `UTC_Time`, `Account`, `Operation`, `Coin`, `Change`, `Remark` | Every change of every balance, including euro deposits and coin withdrawals | Where a withdrawn coin went |
 | Bitfinex | Trade history CSV: `PAIR`, `AMOUNT`, `PRICE`, `FEE`, `FEE CURRENCY`, `DATE` (dd-mm-yy) | Trades and their fees. Codes: `UST` is USDT, `EUT` is EURT, `IOT` is IOTA | Deposits and withdrawals |
 | KuCoin | Account history CSV | Deposits and withdrawals | Trades |
-| CoinTracking | Yearly tax report (PDF) | Gains for tax: within a year, after a year, other income | Holdings and transfers |
+| CoinTracking | Yearly tax report (PDF); the account's trade list | Gains for tax: within a year, after a year, other income | Holdings and transfers. A trade list imported from trade histories alone has no withdrawals, so its balances still show coins that left long ago |
 | Own wallets | none | | Everything; only the last transfer into them is known |
 
 ## One ledger of what is owned
@@ -17,7 +17,8 @@ Build one table with a row for each change in an owned quantity: time, venue, co
 - A coin that moves between an exchange and an own wallet, or between two exchanges, stays owned. Keep the row, but leave it out of the totals.
 - Euros deposited from the bank are external money. Euros that return to a bank or a broker in scope are internal when they arrive there.
 - Where a file lacks deposits and withdrawals, the balances show them: a coin that is sold but was never bought came from somewhere else, and a euro balance that vanishes was withdrawn. List each such row as inferred, with its reason.
-- Each coin must end at zero or at the quantity last sent to an own wallet. Never value a wallet at zero because its balance is unknown: state the assumption that the coins are still there, and show the result without them.
+- Each coin must end at zero or at the quantity last sent to an own wallet. Never value a wallet at zero because its balance is unknown: state the assumption that the coins are still there, and show the result without them. Ask the user whether the coins are still held.
+- Coins can leave an own wallet with no record anywhere, such as when they were sent to someone else who sold them. When the user says the money came back to them and the gain is not worth counting, treat the coins as money back on the day they left for the wallet, at about what they cost. Example (made-up numbers): 1,000 coins of DEMO that cost 2,500 euros went to a wallet on 10 March 2022 and were later sold through a friend for about what they cost. That is a 2,500 euro withdrawal on 10 March 2022, and the month-end values leave the DEMO coins out from that month on.
 
 Month-end holdings times month-end prices give the value over time. `value + euros out - euros in` is the result before tax.
 
@@ -27,7 +28,8 @@ Coin-to-coin trades carry no euro value, so the crypto outside the brokers enter
 
 - `deposit` for each euro transfer in, and `internal` for euros moved to another owned account,
 - one `buy` for each coin still held, at about what it cost in euros when bought,
-- one `realized_lump` of `euros out + cost of coins held - euros in` for everything sold or swapped.
+- one `withdrawal` for each coin whose money came back to the user off the records, at about what it cost, on the day it left for the wallet,
+- one `realized_lump` of `euros out + cost of coins held or given back - euros in` for everything sold or swapped.
 
 The total is exact. The split between realized and unrealized depends on the approximate costs; say so.
 
