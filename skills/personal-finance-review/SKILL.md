@@ -20,7 +20,12 @@ Paths to scripts in this skill are relative to its directory; use their absolute
 
 If several matching folders exist, resolve the intended one from the task or ask. If the local Drive folder is unavailable, use an available authorized Drive connector or ask for its location; do not create an empty replacement folder or use an unrelated directory.
 
-Each year folder holds records that many reports use, such as broker and exchange exports and deposit statements. Documents made for taxes sit in that year's `Tax` subfolder: payroll tax certificates, tax assessments, ELSTER data, broker tax certificates and crypto tax reports. Search both levels. File a new document under `Tax` only if it exists for taxes; transaction and deposit logs stay in the year folder.
+Each year folder has two subfolders:
+
+- `Tax` holds documents made for taxes: payroll tax certificates, tax assessments, ELSTER data, German broker tax certificates and crypto tax reports.
+- `Transactions` holds records of money and trades, split by kind. `Transactions/Equities` has broker exports, deposit statements, trade lists and a foreign broker's yearly statement, such as Trading 212's. `Transactions/Crypto` has exchange exports, such as Binance, Bitfinex or KuCoin files.
+
+Search all of them. File a new record by what it is, in the year it covers; an export that spans several years goes in the year it was made. Only documents that exist for taxes go under `Tax`.
 
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
 
