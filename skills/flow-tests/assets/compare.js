@@ -5,18 +5,26 @@
   var list = document.getElementById('flow');
   var query = new URLSearchParams(location.search);
   var state = { from: query.get('from') || '', only: query.get('only') === '1' };
-  var family = null, shown = null;
+  var family = null, shown = null, started = false;
 
   C.family().then(function (found) {
     family = found;
     C.heads = family ? family.heads : [];
     var choices = family ? family.heads.reduce(function (sum, head) { return sum + 1 + head.snapshots.length; }, 0) : 0;
-    if (choices < 2) return;  // a map alone has nothing to compare with
+    if (choices >= 2) start();  // a map alone has nothing to compare with
+    if (family) C.watchWalks(family, function (walks) {
+      if (walks.length) start();  // a map alone still shows that it is being walked
+      if (started) C.showWalks();
+    });
+  });
+  function start() {
+    if (started) return;
+    started = true;
     C.drawBar(family, idOf(state.from), { pick: pick, only: showOnly, branches: branches });
     document.documentElement.classList.toggle('only-changed', state.only);
     document.getElementById('compare-only').checked = state.only;
     compare();
-  });
+  }
 
   // A map's place in the address: its path on the server, or "parent" on a page that holds its parent's map.
   function idOf(value) {

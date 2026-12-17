@@ -23,6 +23,7 @@
     C.showPicked = function (fromId) {
       from = fromId;
       picked.textContent = '';
+      if (C.walks.length) picked.append(C.light('walking', walkingSays(C.walks)));
       var here = el('b', '', C.runName(family.heads, family.here) || 'this map');
       // With nothing compared, the button names only the run that this page shows.
       if (!from) return picked.append(here, el('span', 'open', ' ▾'));
@@ -31,6 +32,16 @@
                     placeTag(places[1]), el('span', 'open', ' ▾'));
     };
     C.showPicked(from);
+    // The walks that are running now: a light that glows in the button, and their rows in the table while it is open.
+    C.showWalks = function () {
+      C.showPicked(from);
+      var sheet = document.getElementById('compare-runs');
+      if (sheet && sheet.open && sheet.walking) sheet.walking(C.walks);
+    };
+    function walkingSays(walks) {
+      return (walks.length === 1 ? 'A walk is running now: ' : C.counted(walks.length, 'walk') + ' are running now: ') +
+        walks.map(function (walk) { return C.walkSays(walk, family.heads.length) || 'just started'; }).join('; ');
+    }
     function placeTag(where) { return where ? el('span', 'place', ' ' + where) : ''; }
     picked.addEventListener('click', function () { openRuns(family, from, on); });
     document.getElementById('compare-branches').hidden = !C.hasBranches(family);
@@ -84,6 +95,7 @@
     inside.appendChild(buttons);
     sheet.appendChild(inside);
     sheet.onclick = function (event) { if (event.target === sheet) sheet.close(); };
+    sheet.walking = table.walking;
     update();
     sheet.showModal();
   }

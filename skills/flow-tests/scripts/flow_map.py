@@ -45,6 +45,7 @@ from screen_tree import each, join, place  # noqa: E402
 import snapshots  # noqa: E402
 import tests_log  # noqa: E402
 from walked_code import walked_on  # noqa: E402
+import walking  # noqa: E402
 
 NO_RUN = {'new': [], 'again': [], 'gone': []}  # what changed when the page is drawn again without a run
 ON_ITS_OWN = argparse.Namespace(parent=None, code=[], tests=None)  # a map that no change's options touch
@@ -177,6 +178,7 @@ def draw_map(folder, saved, changed, code_notes=(), walked=()):
     drawn_with.drew_map(folder, saved['flows'], walked)
     shown = sorted({picture for screen in screens for picture in screen.own.values()} | set(tabs.pictures))
     (folder / 'pictures.json').write_text(json.dumps(shown, indent=2) + '\n', encoding='utf-8')
+    walking.keep(folder)
     report(folder, flows, len(screens), shown, changed)
     walked = {rule for flow in flows for step in flow['steps'] for rule in rules_of(step['name'])}
     for note in (list(code_notes) + change_notes(folder, saved, clashing) + notes(flows) + tabs.notes

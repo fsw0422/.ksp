@@ -110,7 +110,7 @@ Set it up with the user's OK, when the product has both a frontend and a backend
 
 A new e2e repository can walk in all three environments from its first day, even when only this machine is in use yet. Production and a test environment are then one entry away, and need no rebuild.
 
-- **One command walks, and takes the environment's name,** such as `./run.sh test local`, `./run.sh test staging`, or `./run.sh test production`. Only `local` starts anything. The others walk at the address that their entry gives.
+- **One command walks, and takes the environment's name,** such as `./run.sh test local`, `./run.sh test staging`, or `./run.sh test production`. Only `local` starts anything. The others walk at the address that their entry gives. Run it through flow-tests' [`walking.py`](../../flow-tests/SKILL.md#a-walk-that-is-running), such as `walking.py <map folder> --environment staging -- ./run.sh test staging`, so the map shows the walk while it runs.
 - **Each environment is one entry: a file of its own,** such as `environments/staging.yaml`, which the command reads. It holds the environment's facts, as [Choose where to walk](spec-from-code.md#choose-where-to-walk) lists them. Its address is one of them, and lives nowhere else: only its secrets stay in the untracked `.env`, such as `STAGING_BUYER_PASSWORD`. An environment without an entry can't be walked. The README names no environment.
 - **Each flow test names the environments that it may run in,** and the command runs only those. A path that production's sandbox doesn't cover never names production, so no run can walk it there by mistake.
 - **The command refuses production** until its entry holds the sandbox that the user accepted.

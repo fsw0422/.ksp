@@ -12,6 +12,7 @@
     return fetch(address, { cache: 'no-cache' }).then(function (answer) { return answer.ok ? answer.json() : null; })
       .catch(function () { return null; });
   }
+  C.json = json;
   C.text = function (address) {
     return fetch(address, { cache: 'no-cache' }).then(function (answer) { return answer.ok ? answer.text() : null; })
       .catch(function () { return null; });

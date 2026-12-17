@@ -171,4 +171,5 @@ To dig further, read `adb logcat -d` for the app and `ActivityManager`, `adb log
 - **The PIN** comes from `.env`, and is typed at most once.
 - **The app** runs with its animations on, and the tests read the screen with `uiautomator2`.
 - **The pictures** follow the flow-tests format, with a `pause` in the recording for the PIN.
-- **Nothing you started** is left running, except the server that shows the flow map, and nothing you didn't start is stopped.
+- **The run goes through flow-tests' `walking.py`,** so the map shows the walk while it runs, as flow-tests' [A walk that is running](../flow-tests/SKILL.md#a-walk-that-is-running) says.
+- **Nothing you started** is left running, except the server that shows the flow map, which flow-tests' `map_server.py` started, and nothing you didn't start is stopped.

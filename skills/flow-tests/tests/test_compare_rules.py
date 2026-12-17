@@ -83,6 +83,20 @@ class CompareRules(unittest.TestCase):
         self.assertEqual(['main 2026-01-03 10:00', 'main 2026-01-01 10:00', 'main a run kept earlier', '2026-01-03 10:00',
                           '2026-01-01 10:00'], self.found['runs']['names'])
 
+    def test_a_walk_that_is_alive_shows_with_its_map_s_name_the_newest_first(self):
+        self.assertEqual([['change', '2026-01-03 10:05', ''], ['main', '2026-01-03 10:00', 'staging']],
+                         self.found['walking']['walks'])
+
+    def test_a_walk_s_note_names_the_commit_of_the_flow_tests_that_it_walks_and_one_that_names_none_has_no_note(self):
+        self.assertEqual([['', None], ['walking at c7c7c7c', 'c7c7c7c7c7c7']], self.found['walking']['notes'])
+
+    def test_no_walk_shows_without_the_file_or_without_a_family(self):
+        self.assertEqual([[], [], []], self.found['walking']['none'])
+
+    def test_a_running_walk_says_since_when_and_where_and_its_branch_among_several(self):
+        self.assertEqual(['main, since 2026-01-03 10:00, in staging', 'since 2026-01-03 10:00, in staging',
+                          'change, since 2026-01-03 10:05'], self.found['walking']['says'])
+
 
 if __name__ == '__main__':
     unittest.main()

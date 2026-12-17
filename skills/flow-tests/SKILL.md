@@ -16,7 +16,7 @@ A flow with no screen, such as a call to a public API, needs no platform skill. 
 
 A run with pictures goes like this:
 
-1. **The tests run.** Each one takes its step pictures and, with clips on, records frames and inputs beside it, in [the format below](#the-pictures-of-a-run).
+1. **The tests run,** through [`walking.py`](#a-walk-that-is-running), so the map shows the walk while it runs. Each one takes its step pictures and, with clips on, records frames and inputs beside it, in [the format below](#the-pictures-of-a-run).
 2. **This skill's script draws them:** [a clip of each step, and the flow sheets](#draw-the-clips-and-sheets).
 3. **Its map script joins all flows** on [one page](#one-map-of-all-flows).
 
@@ -447,6 +447,7 @@ Compare  [001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-0
 ```
 
 - **Its button opens a table of runs.** A run is a map as one run left it: a branch's map now, marked "head", or one of its [snapshots](#compare-two-maps). The newest run is on top. Each row says when the run walked and how its flows ended, such as "27 passed, 1 failed". A branch's map now is tagged "head" beside its time. Where the family has more than one branch, each run is tagged with its branch too, such as "main head" or "pause-limit".
+- **A light on the left of each row says whether its walk is over:** a fixed green for a run that finished, and a glowing orange for a walk that is running now, as [A walk that is running](#a-walk-that-is-running) says.
 - **A second tag names where the run's flows were walked,** as each run's `walk.json` said, such as "staging". A map whose flows were walked in several environments names each, the newest walk's first: "production, staging" after a catch-up in production's sandbox that walked some of the flows. A run on a mock has no such tag.
 
   A run taken in before its walk wrote `walk.json` has no tag either. Where it's known where those runs walked, such as when the e2e repository had only one environment then, say so once, and the map notes it on each flow that names none, in the map and in its snapshots:
@@ -468,7 +469,7 @@ Compare  [001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-0
   before pause landed  2026-12-08 14:40  main              staging   11 passed   2cb957d Walk the player            922e403 pages             f44912f pages
   ```
 
-- **A run is named by the date and time that it walked,** such as `2026-12-08 13:04 → 2026-12-08 16:57`, or else by the commit of the flow tests that it walked. The bar, the list beside the screens, a step's card, and a page's "Compared with" and "From" lines all name it so. The table says the rest: its commits, "head" for a branch's map now, where it walked, and, in the first column, "Note", the name that a snapshot was kept under. Its branch comes first only where the family has more than one, such as `001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-09 10:12`. The name that a snapshot was kept under, such as "before pause landed", shows only in that column, since it says why the run was kept, and not when. A snapshot of the same run that its branch's map shows now has no row of its own: that row carries its name too, such as "after pause landed" on the row of "main head".
+- **A run is named by the date and time that it walked,** such as `2026-12-08 13:04 → 2026-12-08 16:57`, or else by the commit of the flow tests that it walked. The bar, the list beside the screens, a step's card, and a page's "Compared with" and "From" lines all name it so. The table says the rest: its commits, "head" for a branch's map now, where it walked, and, in the "Note" column, the name that a snapshot was kept under. Its branch comes first only where the family has more than one, such as `001-initial 2026-12-08 16:57 → 001-initial-verify-reminder 2026-12-09 10:12`. The name that a snapshot was kept under, such as "before pause landed", shows only in that column, since it says why the run was kept, and not when. A snapshot of the same run that its branch's map shows now has no row of its own: that row carries its name too, such as "after pause landed" on the row of "main head".
 - **After an amend that only adds a walk's lines to the message,** the run is on the new commit: the newest commit of the repository's branches with the same tree.
 - **The bar names what the page shows,** such as `2026-12-08 13:04` for one run alone, or `2026-12-08 13:04 → 2026-12-09 10:12` for a comparison, and opens the table of runs. Where the two runs walked in different environments, each name has its environment beside it, such as `2026-12-08 13:04 staging-eu02 → 2026-12-09 10:12 dev01-eu01`, since a difference between them may come from the environment and not the code. Two runs in the same place, or one that doesn't say, show none. Above the table, "From → To" says what a comparison would compare:
 
@@ -513,6 +514,48 @@ What keeps a comparison true:
 - **A flow that the parent changed after this change walked it** is marked in the list: walk it again here. It's the same flow that `--land` refuses, as [A change's map](#a-changes-map) says.
 - **`digests.json`** in each map holds a fingerprint of each picture, flow and drawn page, so the page compares two maps without loading every picture.
 - **A published change's map** holds its parent's flows and pages, without the parent's pictures. Served alone, it still compares itself with its parent: it marks what changed and the words, and shows only its own pictures.
+
+### A walk that is running
+
+Run every walk's command through this skill's script, so the map shows the walk while it runs:
+
+```sh
+python3 -I <this skill's folder>/scripts/walking.py <map folder> [--environment <name>] [--tests <checkout>] -- <the walk's command>
+```
+
+For example, a walk of two flows in staging, for the `001-initial` map (made up):
+
+```sh
+python3 -I /Users/kev/.ksp/skills/flow-tests/scripts/walking.py /Users/kev/projects/shop/flow-map/001-initial/web --environment staging -- ./run.sh test staging tests/pause.spec.ts tests/sign-in.spec.ts
+```
+
+While it runs, the table of runs has a row on top for it, and the bar's button shows the same light:
+
+```text
+Compare  [(orange) 2026-12-09 10:12 ▾]
+
+                   Note                Walked                          Flows        shop-e2e (flow tests)
+(orange, glowing)  walking at 8d41e07  2026-12-09 14:03  staging       Walking now  8d41e07 Walk the pause at its limit
+(green)            walked at 4c1d2e9   2026-12-09 10:12  head staging  12 passed    4c1d2e9 Limit the pause to an hour
+(green)                                2026-12-08 16:57  staging       11 passed    122a64e Pause a lesson
+```
+
+- **The map folder is the one that the run will be drawn into,** the same one that `flow_map.py` gets after the run. `--environment` names where the walk walks, as the run's `walk.json` will. Leave it out on a mock.
+- **The command is the one that runs the tests,** such as `npx playwright test` or the e2e repository's `./run.sh test staging`, with its own arguments after it. The drawing of the sheets and the map comes after, and not through this script.
+- **It only runs the command and lists the walk.** The command's output and exit code pass through, so a failed walk still fails. While the command runs, `walking.json` in the folder of all maps names the map, when the walk started, and where.
+- **The page shows the walk within 5 seconds, without a reload.** Its row says when the walk started, its branch where the family has several, and where it walks. A walk has no run to open yet, so its row can't be clicked.
+- **Its row names the flow tests' commit that it walks,** in that repository's column, with the commit's subject, and its Note says so too, such as `walking at 8d41e07`, as a run that finished says `walked at 4c1d2e9`. The script reads the commit when the walk starts, from the checkout that the map keeps from a draw with `--tests`. A checkout with changes not committed says so beside the commit. For a map that keeps no such checkout yet, such as before its first draw, give `--tests <checkout>`, as to `flow_map.py`.
+- **The other repositories' cells stay empty until the run is drawn.** Which code a run walked comes from the draw's `--code`, or from the map's pages, and a walk in a deployed environment walks whatever runs there. The light in the bar's button shows it with the table closed, and its title says the same as the row.
+- **Each run that finished has a fixed green light,** on the left of its row. A map that was never walked, such as a change's map on its first day, has none.
+- **Several walks at once each get a row,** such as two sessions that walk two branches' maps. A walk of a map that isn't in the page's family doesn't show on that page.
+- **A map alone, which has no bar, gets one while it is walked,** and keeps it until the page is reloaded. A family with no Note column gets one while a walk with a note runs.
+- **The light goes out when the command ends,** also when it fails or is stopped. The new run shows once the map is drawn and the page is reloaded.
+- **A walk that was killed stops showing by itself,** within 20 seconds. The script says every 5 seconds that the walk is alive, and the page counts a walk that didn't say so for 20 seconds as stopped.
+- **Each draw gives the folder of all maps its `walking.json`,** with no walk in it, so a page that asks for it gets an answer. A published page, which can read no other file, shows no walk.
+
+> Example: one session walked the `main` map in staging for 8 minutes. The user had the map open in another tab and couldn't tell whether the walk was still going, or which of the rows was the new one. With the script, the table's top row glows orange with "Walking now" until the walk ends.
+
+**Why a file, and not the server:** the map's server only hands out files, so every session, and a walk started from a terminal, can say that it walks by writing one. **Why a sign of life:** a walk that is killed can't take its line out, and a light that glows for a walk that died would be worse than none.
 
 ### A map pinned at commits
 
@@ -597,24 +640,45 @@ The user may call the map the screenflow, such as "open the screenflow". Once th
 
 ```mermaid
 flowchart TD
-    Drawn[The map is drawn] --> Which{Which browser does browser-pilot pick?}
-    Which -->|The Claude desktop app's browser| Pane[Start the flow-map server with preview_start]
-    Which -->|Another, such as Playwright in a CLI| Other[Run the same server in the background, and open it in a new tab]
-    Which -->|None| Tell[Tell the user where index.html is]
+    Drawn[The map is drawn] --> Serve[Start the map's server with map_server.py]
+    Serve --> Which{Which browser does browser-pilot pick?}
+    Which -->|The Claude desktop app's browser| Pane[Attach the pane to the server, with the flow-map entry]
+    Which -->|Another, such as Playwright in a CLI| Other[Open the map's address in a new tab]
+    Which -->|None| Tell[Tell the user the map's address]
 ```
 
-- **Serve the folder of all maps, because a `file://` page won't open.** Neither the Claude desktop app's browser pane nor the `playwright-chromium-browser` server opens one. Serve the folder that holds every map, such as `<workspace>/flow-map/`, with Python's `http.server`, on `127.0.0.1` only, and on a port that nothing else uses, such as 8765. One server then shows every branch's map, each at its own address, such as `http://localhost:8765/001-initial-pause-limit/android/`.
-- **In the Claude desktop app, start it with `preview_start`,** by its name, `flow-map`, then go to the map's address. Add this entry once, under `configurations` in the session folder's `.claude/launch.json`, with that folder's full path:
+- **Serve the folder of all maps, because a `file://` page won't open.** Neither the Claude desktop app's browser pane nor the `playwright-chromium-browser` server opens one. Start the server with this skill's script, on the folder that holds every map, such as `<workspace>/flow-map/`:
 
-  ```json
-  {"name": "flow-map", "runtimeExecutable": "python3", "runtimeArgs": ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "<workspace>/flow-map"], "port": 8765}
+  ```sh
+  python3 -I <this skill's folder>/scripts/map_server.py <workspace>/flow-map [--port 8765]
   ```
 
-- **With another browser,** such as the `playwright-chromium-browser` server in a CLI, run `python3 -I -m http.server 8765 --bind 127.0.0.1 --directory <workspace>/flow-map` in the background, and open the map's address in a new tab.
-- **With no browser tool at all, tell the user where `index.html` is.** Don't run `open` on it: that opens the user's own browser.
-- **A later run reuses the server** while it still runs, and a reload shows the new map.
+  ```text
+  Serving /Users/kev/projects/shop/flow-map at http://127.0.0.1:8765/, as process 21619.
+  It keeps running after this session ends, until the machine restarts. To stop it: kill 21619
+    http://127.0.0.1:8765/001-initial/android/
+    http://127.0.0.1:8765/001-initial-pause-limit/android/
+  ```
 
-> Example: a run drew the map and only named `flow-map/index.html`, so the user had to ask where the page that joins all the screens was. With the entry above, `preview_start` opened the map at `http://localhost:8765/001-initial/android/`, in the Claude desktop app's browser pane.
+  One server shows every branch's map, each at its own address, which the script lists. It is Python's `http.server`, on `127.0.0.1` only.
+- **The server outlives the session that started it.** The script starts it as a process of its own, in its own session, with no terminal and no pipe of the session's. So the end of the session, of its shell, or of its background tasks doesn't stop it. Only a restart of the machine does, or a kill of its process.
+- **Never start the server another way,** such as `python3 -m http.server` as a background task of the session, or with `nohup` or `&` in the session's shell. Such a server ends with the session, and the user's open map stops answering.
+- **Never stop the server,** not at the end of a run and not to "clean up": the user keeps the map open across sessions. Stop it only when the user asks, with the `kill` that the script printed.
+- **A later run reuses the server.** Run the script again each time: while the server still runs, it says `Already serving …` and starts nothing, and a reload shows the new map. After a restart of the machine, it starts the server again.
+- **When the port is taken by something else,** the script says so and starts nothing. Give another port with `--port`, such as `--port 8766`, and use that address.
+- **In the Claude desktop app, attach the browser pane to that server,** with an entry that has a `url` and no command. The app then starts no server of its own, which would end with the session. Add the entry once, under `configurations` in the session folder's `.claude/launch.json`:
+
+  ```json
+  {"name": "flow-map", "url": "http://127.0.0.1:8765", "port": 8765}
+  ```
+
+  Start the server with the script first. Then open the pane with `preview_start`, by the entry's name, `flow-map`, and go to the map's address. The `url` is the server's address alone: the app refuses one with a path. Replace an older `flow-map` entry that has a `runtimeExecutable`, since it starts a server that ends with the session, and can't have the port while the script's server runs.
+- **With another browser,** such as the `playwright-chromium-browser` server in a CLI, open the map's address in a new tab.
+- **With no browser tool at all, tell the user the map's address.** Don't run `open` on it: that opens the user's own browser.
+
+> Example: a run drew the map and only named `flow-map/index.html`, so the user had to ask where the page that joins all the screens was. Open the map at its own address at the end of each run, such as `http://127.0.0.1:8765/001-initial/android/`.
+
+> Example: a session started the server as one of its background tasks. The Mac restarted, the session ended, and the user's open map answered nothing, with no walk running. A server that the script started would have kept running until the restart, and the next run's script would have started it again.
 
 **Why `127.0.0.1` only:** `http.server` listens on every network interface unless `--bind` says otherwise, so other devices on the network could open the map. Its pictures show whatever the screens showed, such as the test account's address.
 
@@ -625,6 +689,7 @@ flowchart TD
 - **Each step with no screen** has its text, taken from what really happened, with no secret in it.
 - **Each page** of the map folder is drawn, and the map's report has no line about it.
 - **No frame and no picture** shows a secret, and the recording has a `pause` line where one was typed.
-- **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user).
+- **Each walk ran through `walking.py`,** so the map showed it while it ran.
+- **The sheets are drawn,** then the map, and the map is [open for the user](#open-the-map-for-the-user), on the server that `map_server.py` started, which is left running.
 - **A branch's run went into its own map,** [with `--code`](#a-changes-map), and each flow that the report says to walk again was walked, or named to the user.
 - **Nothing was installed** on the machine, and each missing tool was named.

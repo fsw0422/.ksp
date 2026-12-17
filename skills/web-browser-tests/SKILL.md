@@ -183,4 +183,5 @@ To dig further, read the `error-context.md` that Playwright writes in the failed
 - **Where the tests walk a running product,** the base URL is production only inside a sandbox that the user accepted.
 - **Each secret** comes from the environment, stays out of names, and is typed inside `flow.secret(field, act)`, with the trace off and no HTML or blob report.
 - **The pictures** come from one project, such as `chromium`.
-- **Nothing you started** is left running, except the server that shows the flow map, and nothing you didn't start is stopped.
+- **The run goes through flow-tests' `walking.py`,** so the map shows the walk while it runs, as flow-tests' [A walk that is running](../flow-tests/SKILL.md#a-walk-that-is-running) says.
+- **Nothing you started** is left running, except the server that shows the flow map, which flow-tests' `map_server.py` started, and nothing you didn't start is stopped.

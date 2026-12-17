@@ -11,7 +11,7 @@ global.fetch = (address) => {
   const held = files[address];
   return Promise.resolve({ ok: held !== undefined, json: () => Promise.resolve(held), text: () => Promise.resolve('') });
 };
-['compare-diff.js', 'compare-maps.js', 'compare-flows.js', 'compare-runs.js'].forEach((name) => {
+['compare-diff.js', 'compare-maps.js', 'compare-walking.js', 'compare-flows.js', 'compare-runs.js'].forEach((name) => {
   vm.runInThisContext(fs.readFileSync(path.join(process.argv[2], name), 'utf8'), { filename: name });
 });
 const C = global.FlowCompare;
@@ -99,6 +99,23 @@ const cases = {
                          C.barPlaces(heads, 'main-old', 'main'), C.barPlaces(heads, 'feature', 'main')],
              branchesButton: [C.hasBranches({ heads: heads, embedded: false }), C.hasBranches({ heads: [heads[0]], embedded: false }),
                               C.hasBranches({ heads: heads, embedded: true })] };
+  },
+
+  // What walking.json lists: a walk of main's map, a later one of the change's, one that gave no sign of life for
+  // too long, and one of a map that isn't in this family.
+  async walking() {
+    const heads = [{ map: { id: at('walks', 'main'), label: 'main' } }, { map: { id: at('walks', 'change'), label: 'change' } }];
+    const told = { walks: [
+      { map: 'main/android', started: '2026-01-03 10:00', environment: 'staging', alive: 1000,
+        tests: { name: 'shop-e2e', commit: 'c7c7c7c7c7c7', subject: 'Walk the pause' } },
+      { map: 'change/android', started: '2026-01-03 10:05', alive: 995 },
+      { map: 'main/android', started: '2026-01-03 09:00', alive: 970 },
+      { map: 'other/android', started: '2026-01-03 10:06', alive: 1000 }] };
+    const found = C.walkingOf(heads, told, 1005);
+    return { walks: found.map((walk) => [walk.label, walk.started, walk.environment]),
+             notes: found.map((walk) => [walk.note, walk.tests && walk.tests.commit]),
+             none: [C.walkingOf(heads, null, 1005), C.walkingOf(heads, {}, 1005), C.walkingOf([], told, 1005)],
+             says: [C.walkSays(found[1], 2), C.walkSays(found[1], 1), C.walkSays(found[0], 2)] };
   },
 
   // The parent changed "same" after the change's map was drawn, and landed another walk of "again".

@@ -8,6 +8,8 @@
   --removed-soft: #fbe6e3;
   --edited: #8a5a00;
   --edited-soft: #fbf0d4;
+  --walk-done: #1f9d55;
+  --walk-running: #f08c00;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -17,6 +19,8 @@
     --removed-soft: #45211f;
     --edited: #f0b95a;
     --edited-soft: #3d3016;
+    --walk-done: #3ecf7c;
+    --walk-running: #ffa630;
   }
 }
 
@@ -272,6 +276,23 @@ dialog.runs-dialog { width: min(96vw, 1400px); max-width: none; }
 .runs td.commit code { font: 11.5px var(--data); color: var(--pick); }
 .runs td.commit .subject { margin-left: 8px; }
 .runs td.commit.differs code { font-weight: 700; color: var(--ink); }
+/* A light on the left of each run: a fixed green for a walk that finished, a glowing orange for one that runs now */
+.light { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.light.done { background: var(--walk-done); }
+.light.walking { background: var(--walk-running); animation: walk-glow 1.4s ease-in-out infinite; }
+@keyframes walk-glow {
+  0%, 100% { box-shadow: 0 0 2px 0 var(--walk-running); opacity: 0.7; }
+  50% { box-shadow: 0 0 9px 3px var(--walk-running); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .light.walking { animation: none; box-shadow: 0 0 7px 2px var(--walk-running); }
+}
+.runs th:first-child, .runs td.lit { width: 9px; padding-right: 0; }
+.runs.noteless .kept { display: none; }
+.runs tbody tr.walking { cursor: default; }
+.runs tbody tr.walking:hover { background: none; }
+.runs tbody tr.walking td.flows { color: var(--walk-running); font-weight: 600; }
+.compare .picked .light { margin: 0 8px 0 4px; }
 .runs-dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
 /* In a comparison, a sequence's number or box whose step was added, changed or removed is ringed in its color. The

@@ -4,12 +4,15 @@
    run is tagged with its branch too. A second tag names the environments that the run's flows were walked in, such
    as "staging". The first column says the name that a snapshot was kept under, such as "after
    pause landed", also on a row that stands for a snapshot of the same run. A click on a run opens it, or fills
-   "from" or "to" while the dialog asks for one. */
+   "from" or "to" while the dialog asks for one.
+
+   A light on the left of each row says whether its walk is over: a fixed green for a run that finished, and a
+   glowing orange for a walk that is running now, which has a row of its own on top and can't be picked yet. */
 (function (C) {
   'use strict';
   var el = C.el;
   var ROLES = { tests: 'The flow tests that this run walked', code: 'The code that this run walked',
-                pages: "The code that this map's pages were read from" };
+                pages: "The code that this map's pages were read from", walking: 'The flow tests that this walk walks' };
 
   // A map's run, as its map says. A map drawn before maps said so, or one that a published page holds, still says
   // when its flows were walked, and how they ended.
@@ -103,16 +106,18 @@
   function rank(outcome) { return outcome === 'passed' ? 0 : outcome === 'failed' ? 1 : 2; }
 
   // The table, with `marks.from` and `marks.to` marked. `on.choose(id)` gets the run clicked. While `marks.slot`
-  // asks for "from" or "to", the run on the other side can't be clicked. `whole.mark()` marks it again after a change.
+  // asks for "from" or "to", the run on the other side can't be clicked. `whole.mark()` marks it again after a change,
+  // and `whole.walking(walks)` shows the walks that are running now on top.
   C.drawRuns = function (heads, marks, on) {
     var runs = C.runsOf(heads);
     var whole = el('div', 'runs-view'), hint = el('p', 'hint');
     whole.appendChild(hint);
     var table = el('table', 'runs');
     var titles = table.appendChild(el('thead')).appendChild(el('tr'));
-    var kept = runs.rows.some(function (row) { return row.names.length; });  // a family with no snapshot name has no column
-    (kept ? ['Note', 'Walked', 'Flows'] : ['Walked', 'Flows']).forEach(function (title) {
-      titles.appendChild(el('th', '', title));
+    // A family with no snapshot name shows no Note column, until a walk that is running has a note.
+    var kept = runs.rows.some(function (row) { return row.names.length; });
+    ['', 'Note', 'Walked', 'Flows'].forEach(function (title) {
+      titles.appendChild(el('th', title === 'Note' ? 'kept' : '', title));
     });
     runs.repositories.forEach(function (name) {
       var title = titles.appendChild(el('th', 'repository', name));
@@ -137,7 +142,9 @@
       });
       pick.setAttribute('aria-label', C.runName(heads, row.id));
       row.pick = pick;
-      if (kept) drawn.appendChild(el('td', 'kept', row.names.join(', ')));
+      var lit = drawn.appendChild(el('td', 'lit'));
+      if (row.run.walked) lit.appendChild(C.light('done', 'This walk finished'));
+      drawn.appendChild(el('td', 'kept', row.names.join(', ')));
       var walked = drawn.appendChild(el('td', 'walked'));
       walked.appendChild(pick);
       var tag = C.runTag(row, runs.branches);
@@ -149,6 +156,27 @@
       row.drawn = drawn;
       drawn.addEventListener('click', function () { if (!pick.disabled) on.choose(row.id); });
       return drawn;
+    }
+    // A walk that is running: its note, when it started, its branch where the family has several, where it walks,
+    // and the flow tests' commit that it walks. It has no run to open yet, so a click does nothing.
+    function walkingLine(walk) {
+      var drawn = el('tr', 'walking');
+      drawn.appendChild(el('td', 'lit')).appendChild(C.light('walking', 'Walking now: ' + C.walkSays(walk, runs.branches)));
+      drawn.appendChild(el('td', 'kept', walk.note));
+      var walked = drawn.appendChild(el('td', 'walked', walk.started));
+      if (runs.branches > 1) walked.appendChild(el('span', 'tag', walk.label));
+      if (walk.environment) walked.appendChild(el('span', 'tag place', walk.environment)).title = 'Walking in ' + walk.environment;
+      drawn.appendChild(el('td', 'flows', 'Walking now'));
+      runs.repositories.forEach(function (name) {
+        var walks = walk.tests && walk.tests.name === name;
+        drawn.appendChild(cell(name, walks ? Object.assign({ role: 'walking' }, walk.tests) : null));
+      });
+      return drawn;
+    }
+    function walking(walks) {
+      Array.prototype.forEach.call(body.querySelectorAll('tr.walking'), function (old) { old.remove(); });
+      walks.slice().reverse().forEach(function (walk) { body.insertBefore(walkingLine(walk), body.firstChild); });
+      table.classList.toggle('noteless', !kept && !walks.some(function (walk) { return walk.note; }));
     }
     function cell(name, repository) {
       var drawn = el('td', 'commit');
@@ -186,7 +214,9 @@
           (from ? ' Amber is "from", blue is "to", and a commit in bold differs from the "from" run\'s.' : '');
     }
     whole.mark = mark;
+    whole.walking = walking;
     mark();
+    walking(C.walks);
     return whole;
   };
 })(window.FlowCompare = window.FlowCompare || {});
