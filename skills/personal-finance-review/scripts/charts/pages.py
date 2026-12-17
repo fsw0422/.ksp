@@ -9,6 +9,8 @@ the tax page inside it.
 import json
 from pathlib import Path
 
+from finance_checks import InputError, required_text
+
 from . import style
 from .specs import BASIS, comparison_charts, part_amount, tax_parts, years_of
 
@@ -20,7 +22,8 @@ PLACEHOLDER = "__PAGE_DATA__"
 def selection(label, values, parts):
     """The amounts of one year, or of all years, in the order of the parts."""
     return {"label": label, "amounts": [round(part_amount(values, part), 2) for part in parts],
-            "gross": round(float(values["gross_pay"]), 2), "charges": round(float(values.get("tax_office_charges", 0)), 2)}
+            "gross": round(float(values["gross_pay"]), 2), "charges": round(float(values.get("tax_office_charges", 0)), 2),
+            "employer_paid": round(sum(float(amount) for amount in (values.get("employer_paid") or {}).values()), 2)}
 
 
 def tax_page_data(result):
@@ -28,7 +31,7 @@ def tax_page_data(result):
     shown = [part for part in parts if part_amount(result["totals"], part) > 0]
     years = years_of(result["period"])
     return {
-        "title": f"Taxes and social insurance by year, {years}",
+        "title": f"Taxes and social insurance by year, {years}", "year_title": "Taxes and social insurance, {year}",
         "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split.",
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
@@ -36,7 +39,6 @@ def tax_page_data(result):
         "gaps": list(result.get("gaps") or []),
         "undeclared_losses": [{"year": str(loss["year"]), "kind": loss["kind"], "amount": round(float(loss["amount"]), 2),
                                "detail": loss.get("detail") or ""} for loss in result.get("undeclared_losses") or []],
-        "employer_paid": round(sum(float(amount) for amount in (result["totals"].get("employer_paid") or {}).values()), 2),
         "context": None,
         "years": [selection(str(row["year"]), row, shown) for row in result["rows"]],
         "all": selection(f"All years, {years}", result["totals"], shown),
@@ -77,7 +79,34 @@ def shared_periods(kinds, tax_years):
         {"label": year, "investments": joined.get(year), "taxes": year if year in tax_years else None} for year in years]
 
 
-def comparison_page_data(result, taxes=None):
+POLICY_AREAS = {"investments": "Investments", "taxes": "Salary", "both": "Salary and investments"}
+
+
+def policy_data(raw):
+    """The policy notes above the tabs, sorted by year. Each needs a year, an area, a title, an effect and a web source."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("notes"), list):
+        raise InputError("policy notes: expected an object with a list of notes")
+    found = []
+    for index, note in enumerate(raw["notes"]):
+        where = f"policy notes[{index}]"
+        if not isinstance(note, dict) or type(note.get("year")) is not int:
+            raise InputError(f"{where}.year: use a whole year")
+        if note.get("area") not in POLICY_AREAS:
+            raise InputError(f"{where}.area: use one of {', '.join(POLICY_AREAS)}")
+        if note.get("status", "law") not in ("law", "proposal"):
+            raise InputError(f"{where}.status: use law or proposal")
+        source = required_text(note.get("source"), f"{where}.source")
+        if not source.startswith("https://"):
+            raise InputError(f"{where}.source: use an https address")
+        found.append({"year": str(note["year"]), "area": POLICY_AREAS[note["area"]], "proposal": note.get("status") == "proposal",
+                      "title": required_text(note.get("title"), f"{where}.title"),
+                      "effect": required_text(note.get("effect"), f"{where}.effect"), "source": source})
+    return {"title": required_text(raw.get("title"), "policy notes.title"), "scope": raw.get("scope") or "",
+            "checked_on": required_text(raw.get("checked_on"), "policy notes.checked_on"),
+            "notes": sorted(found, key=lambda note: note["year"])}
+
+
+def comparison_page_data(result, taxes=None, policy=None):
     """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
     line, bars = comparison_charts(result)
     found = result["gain_by_group"]
@@ -93,6 +122,7 @@ def comparison_page_data(result, taxes=None):
             "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found)]
                        + [period(item["label"], item["start"], item["end"], item) for item in found.get("years", [])],
         },
+        "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
     }
     if taxes is not None:
@@ -106,15 +136,16 @@ def fill(data, template=TEMPLATE):
     return template.read_text(encoding="utf-8").replace(PLACEHOLDER, text)
 
 
-def pages_for(result, taxes=None):
+def pages_for(result, taxes=None, policy=None):
     """The interactive pages of a result: [{name, title, html}]. A tax breakdown and a comparison with gain by kind have one.
 
-    taxes, a tax breakdown result, adds a Taxes tab to the comparison page.
+    taxes, a tax breakdown result, adds a Taxes tab to the comparison page. policy, a file of policy notes, adds a card
+    above the tabs with what changed in the chosen year.
     """
     if "views" in result:
         if not result.get("gain_by_group") or not result.get("month_end_series"):
             return []
-        data = comparison_page_data(result, taxes)
+        data = comparison_page_data(result, taxes, policy)
         return [{"name": "comparison", "title": data["title"], "html": fill(data, COMPARISON_TEMPLATE)}]
     if "by_kind" not in (result.get("breakdowns") or {}):
         return []

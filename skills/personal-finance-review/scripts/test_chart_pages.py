@@ -60,7 +60,7 @@ class TaxPageTests(unittest.TestCase):
         data = tax_page_data(self.result)
         self.assertEqual([part["section"] for part in data["parts"]],
                          ["taxes", "taxes", "social_insurance", "social_insurance", "social_insurance", "social_insurance"])
-        self.assertEqual(data["employer_paid"], 1010.0)
+        self.assertEqual(data["all"]["employer_paid"], 1010.0)
         self.assertIsNone(data["context"])
 
     def test_page_loads_nothing_from_the_internet(self):
@@ -106,6 +106,24 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertNotIn("World <fund>", html)
         self.assertNotIn(PLACEHOLDER, html)
         self.assertEqual(embedded(html)["kinds"]["periods"][0]["parts"][0]["items"][0]["label"], "World <fund>")
+
+    def test_policy_notes_are_sorted_and_checked(self):
+        from finance_checks import InputError
+        note = {"year": 2024, "area": "taxes", "title": "A <new> rule", "effect": "It costs more.", "source": "https://example.org/a"}
+        policy = {"title": "Policy", "checked_on": "2026-01-01", "notes": [note, {**note, "year": 2023, "status": "proposal"}]}
+        self.assertIsNone(comparison_page_data(self.result())["policy"])
+        html = pages_for(self.result(), policy=policy)[0]["html"]
+        self.assertNotIn("<new>", html)
+        self.assertEqual([(item["year"], item["proposal"]) for item in embedded(html)["policy"]["notes"]], [("2023", True), ("2024", False)])
+        for change in ({"year": "2024"}, {"area": "other"}, {"title": ""}, {"source": "javascript:alert(1)"}, {"status": "maybe"}):
+            with self.subTest(change=change), self.assertRaises(InputError):
+                pages_for(self.result(), policy={**policy, "notes": [{**note, **change}]})
+
+    def test_the_policy_notes_for_germany_are_valid(self):
+        from pathlib import Path
+        from charts.pages import policy_data
+        raw = json.loads((Path(__file__).parents[1] / "references/policy-notes-germany.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(policy_data(raw)["notes"]), len(raw["notes"]))
 
     def test_one_period_selector_serves_both_tabs(self):
         from charts.pages import shared_periods

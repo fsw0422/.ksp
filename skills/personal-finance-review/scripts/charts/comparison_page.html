@@ -59,6 +59,13 @@
                  font-size: 15px; color: var(--secondary); }
   .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
   .panel { display: grid; gap: 20px; }
+  .policy { padding: 12px 24px; }
+  .policy[hidden] { display: none; }
+  .policy summary { cursor: pointer; font-weight: 600; }
+  .policy h3 { font-size: 13px; margin: 12px 0 0; color: var(--secondary); }
+  .policy ul { margin: 6px 0 0; padding-left: 18px; }
+  .policy li { margin: 5px 0; font-size: 13px; }
+  .policy .tag { color: var(--secondary); font-size: 12px; white-space: nowrap; }
   .empty { color: var(--secondary); padding: 16px 24px; margin: 0; }
   .empty[hidden], section[hidden] { display: none; }
   .panel[hidden] { display: none; }
@@ -72,6 +79,11 @@
 <body>
 <main>
   <nav class="card periods" aria-label="Period"><span class="label">Period</span><span id="periods"></span></nav>
+  <details class="card policy" id="policy" hidden>
+    <summary><span id="policy-title"></span></summary>
+    <div id="policy-list"></div>
+    <p class="note" id="policy-scope"></p>
+  </details>
   <div class="tabs" role="tablist" id="tabs" hidden>
     <button type="button" role="tab" id="tab-investments" aria-controls="investments" aria-selected="true">Investments</button>
     <button type="button" role="tab" id="tab-taxes" aria-controls="taxes" aria-selected="false">Taxes</button>
@@ -342,9 +354,30 @@ function tellTaxes(choice) {
   const frame = document.getElementById("tax-frame");
   if (data.taxes_html && frame.contentWindow) frame.contentWindow.postMessage({ taxYear: choice.investments === 0 ? null : choice.label }, "*");
 }
+/* What changed in tax and money policy: open for one year, folded for all years. */
+function showPolicy(choice) {
+  if (!data.policy) return;
+  const all = choice.investments === 0, [first, last] = [choice.label.split("–")[0], choice.label.split("–").pop()];
+  const found = data.policy.notes.filter((note) => all || (note.year >= first && note.year <= last));
+  const box = document.getElementById("policy"), list = document.getElementById("policy-list");
+  box.hidden = false;
+  box.open = !all;
+  document.getElementById("policy-title").textContent = `${data.policy.title}, ${all ? "all years" : choice.label}`
+    + (found.length ? ` (${found.length})` : "");
+  document.getElementById("policy-scope").textContent = `${data.policy.scope} Checked on ${data.policy.checked_on}.`;
+  list.replaceChildren();
+  if (!found.length) list.innerHTML = `<p class="note">No notable change is listed for ${escape(choice.label)}.</p>`;
+  for (const year of [...new Set(found.map((note) => note.year))]) {
+    if (first !== last || all) list.insertAdjacentHTML("beforeend", `<h3>${escape(year)}</h3>`);
+    list.insertAdjacentHTML("beforeend", "<ul>" + found.filter((note) => note.year === year).map((note) =>
+      `<li><strong>${escape(note.title)}</strong> <span class="tag">${escape(note.area)}${note.proposal ? ", proposal only" : ""}</span><br>`
+      + `${escape(note.effect)} <a href="${escape(note.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("") + "</ul>");
+  }
+}
 function selectChoice(index, fromTaxes = false) {
   const choice = choices[index];
   pressed(index);
+  showPolicy(choice);
   const none = choice.investments === null || choice.investments === undefined;
   document.getElementById("no-investments").hidden = !none;
   document.querySelectorAll("#investments > section").forEach((section) => { section.hidden = none; });

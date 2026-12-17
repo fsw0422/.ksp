@@ -18,6 +18,7 @@
   h1 { font-size: 20px; margin: 0 0 4px; }
   .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 16px; }
   .overall { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+  .overall[hidden] { display: none; }
   .stat { flex: 1 1 180px; background: var(--page); border-radius: 8px; padding: 10px 14px; }
   .stat .name { color: var(--secondary); font-size: 13px; }
   .stat .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
@@ -236,6 +237,8 @@ function choose(index, told = false) {
   if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
   document.getElementById("empty").hidden = true;
   document.getElementById("split-body").hidden = false;
+  document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
+  overall(selection);
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -273,6 +276,9 @@ function chooseMissing(label) {
   choose(null, true);
   columns.forEach((column) => column.classList.add("dim"));
   document.getElementById("split-title").textContent = label;
+  document.getElementById("title").textContent = data.year_title.replace("{year}", label);
+  document.getElementById("overall").hidden = true;
+  showContext(0);
   document.getElementById("split-body").hidden = true;
   document.getElementById("note").textContent = "";
   const losses = data.undeclared_losses.filter((loss) => loss.year === label);
@@ -294,26 +300,30 @@ document.title = data.title;
 document.getElementById("title").textContent = data.title;
 document.getElementById("subtitle").textContent = data.subtitle;
 
-/* Overall: taxes, your share of social insurance, and both together, over all years, each as a share of gross pay. */
-(function overall() {
+/* Taxes, your share of social insurance, and both together, for the chosen year or all years, each as a share of gross pay. */
+function overall(selection) {
   const box = document.getElementById("overall");
-  const bySection = (section) => sum(data.all.amounts.filter((_, part) => data.parts[part].section === section));
+  box.replaceChildren();
+  const bySection = (section) => sum(selection.amounts.filter((_, part) => data.parts[part].section === section));
   const taxes = bySection("taxes"), insurance = bySection("social_insurance");
   const stats = [["Taxes paid", taxes], ["Social insurance, your share", insurance], ["Together", taxes + insurance]];
   for (const [name, amount] of stats) {
     const tile = document.createElement("div");
     tile.className = "stat";
     tile.innerHTML = `<div class="name">${name}</div><div class="amount">${whole.format(amount)} ${data.currency}</div>`
-      + `<div class="share">${share(amount, data.all.gross)} of gross pay ${whole.format(data.all.gross)}</div>`;
+      + (selection.gross ? `<div class="share">${share(amount, selection.gross)} of gross pay ${whole.format(selection.gross)}</div>` : "");
     box.appendChild(tile);
   }
-  const context = document.getElementById("context");
+  box.hidden = false;
+  showContext(selection.employer_paid);
+}
+function showContext(employerPaid) {
   const lines = [];
-  if (data.employer_paid) lines.push(`Your employer paid another ${whole.format(data.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`);
+  if (employerPaid) lines.push(`Your employer paid another ${whole.format(employerPaid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`);
   if (data.context) lines.push(data.context);
-  context.textContent = lines.join(" ");
-  context.hidden = !lines.length;
-})();
+  document.getElementById("context").textContent = lines.join(" ");
+  document.getElementById("context").hidden = !lines.length;
+}
 
 /* Inside another page, tell it how tall this page is, so it can show the whole page without a scroll bar. */
 if (window.parent !== window) {
