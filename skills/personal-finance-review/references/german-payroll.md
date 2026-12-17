@@ -59,10 +59,11 @@ A fifth part, accident insurance, is paid only by the employer.
 
 Explain with one worked example that reproduces a recorded amount. Payroll rounds every month, so work out the monthly amount, round it to cents, then multiply by the months paid. Example: with a monthly cap of €8,000 and a pension rate of 9.3%, someone paid above the cap pays €744.00 a month, or €8,928.00 for the year. That's what line 23a would show. Look up the year's caps and rates from an official source, such as the yearly *Sozialversicherungs-Rechengrößen* and the insurer's published extra rate. Don't rely on memory.
 
-Use the money-use engine's `social_insurance` breakdown for totals by part, and show it as a table plus a pie chart.
+Use the money-use engine's `social_insurance` breakdown for totals by part, and show it as a table plus a pie chart. The tax breakdown ([tax-breakdown.md](tax-breakdown.md)) gives the same parts for each year, beside the taxes.
 
 ## Reading payroll PDFs
 
+- For a one-page text PDF printed by DATEV or CloudPay, `uv run scripts/read_payroll_certificates.py file.pdf` reads every numbered line by its position and leaves out names and IDs. Check its result with the relations below. For a scan or another layout, read by position yourself, as follows.
 - Payroll software prints the same form differently. One prints `6.05375` for €6,053.75, joining euros and cents. Another prints `8.983 80`. The text order can also differ from the page layout, so an amount may come before or after its label.
 - Match amounts to form lines by their position on the page, not by text order. On macOS, `osascript -l JavaScript scripts/pdf_lines.js file.pdf` prints each text line with its page, y and x. An amount sits at about the same height as its line label, in the amount column. PDF y grows upward. You can also look at the rendered page.
 - Cross-check with a known relation. For example, the employee and employer statutory pension shares (23a and 22a) are equal.

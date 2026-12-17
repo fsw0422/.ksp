@@ -41,6 +41,8 @@ Use consistent boundaries. Count the same return once, never both as bank income
 | `other_asset_purchases` | Property or other assets paid from everyday accounts |
 | `everyday_accounts` | Opening and closing balances from statements, or `null` when unknown |
 
+When a tax breakdown exists ([tax-breakdown.md](tax-breakdown.md)), its `money_use_years` already holds `gross_pay`, `employee_insurance` and `income_tax` for each assessed year, from the same certificates and assessments.
+
 ## Run it
 
 ```sh

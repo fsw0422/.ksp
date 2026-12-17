@@ -1,6 +1,6 @@
 ---
 name: personal-finance-review
-description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash, a monthly world-index plan with an emergency fund or another benchmark, market scenarios, and updates. Has notes on Trade Republic, Trading 212 and crypto exchange records. Look first for the Google Drive Finance folder.
+description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, taxes and social insurance paid by kind and year, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash, a monthly world-index plan with an emergency fund or another benchmark, market scenarios, and updates. Has notes on Trade Republic, Trading 212 and crypto exchange records. Look first for the Google Drive Finance folder.
 ---
 
 # Personal Finance Review
@@ -16,7 +16,7 @@ python3 scripts/finance_checks.py discover
 python3 scripts/finance_checks.py inventory --output /path/to/Finance/.personal-finance/source-inventory.json
 ```
 
-Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library.
+Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library, except one that you run with `uv run`: `scripts/read_payroll_certificates.py` needs pdfplumber.
 
 If several matching folders exist, resolve the intended one from the task or ask. If the local Drive folder is unavailable, use an available authorized Drive connector or ask for its location; do not create an empty replacement folder or use an unrelated directory.
 
@@ -31,6 +31,7 @@ When the records come through a Drive connector instead of the local folder, wor
 - For payroll, assessments, insurance, broker or crypto reconciliation, read [records-and-reconciliation.md](references/records-and-reconciliation.md).
 - For German payslips, payroll certificates and social insurance, also read [german-payroll.md](references/german-payroll.md).
 - For spending, or where pay went, read [money-use.md](references/money-use.md) and calculate it with `scripts/money_use.py`.
+- For which taxes and social insurance were paid, by kind and year, read [tax-breakdown.md](references/tax-breakdown.md) and calculate it with `scripts/tax_breakdown.py`.
 - For performance, a balance sheet, funding attribution, benchmarks or market scenarios, read [portfolio-comparisons.md](references/portfolio-comparisons.md).
 - For "my portfolio versus 90% VWCE" specifically, also read [vwce-90-comparison.md](references/vwce-90-comparison.md). It resumes the user's saved comparison and explains the required output.
 - For "my portfolio versus buying a world index fund every month", with or without an emergency fund, also read [world-index-plan-comparison.md](references/world-index-plan-comparison.md).
