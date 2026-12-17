@@ -33,6 +33,7 @@ def tax_page_data(result):
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
                    "ink": style.DARK_LABEL if part["hue"] in style.DARK_LABEL_ON else style.LABEL_ON_FILL} for part in shown],
+        "gaps": list(result.get("gaps") or []),
         "undeclared_losses": [{"year": str(loss["year"]), "kind": loss["kind"], "amount": round(float(loss["amount"]), 2),
                                "detail": loss.get("detail") or ""} for loss in result.get("undeclared_losses") or []],
         "employer_paid": round(sum(float(amount) for amount in (result["totals"].get("employer_paid") or {}).values()), 2),

@@ -23,6 +23,11 @@
   .stat .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
   .stat .share { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
   .context { color: var(--secondary); font-size: 13px; margin: -8px 0 16px; }
+  .gaps { margin: 20px 0 0; border-top: 1px solid var(--grid); padding-top: 12px; }
+  .gaps h2 { font-size: 14px; margin: 0 0 6px; }
+  .gaps ul { margin: 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
+  .gaps li { margin: 3px 0; }
+  .gaps[hidden] { display: none; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars { flex: 3 1 520px; min-width: 0; }
   .split { flex: 2 1 340px; min-width: 0; }
@@ -83,6 +88,10 @@
         <p class="note" id="note"></p>
       </section>
     </div>
+    <section class="gaps" id="gaps" hidden aria-label="Notes and gaps">
+      <h2>Notes and gaps</h2>
+      <ul id="gap-list"></ul>
+    </section>
   </div>
 </main>
 <div id="tip" role="tooltip"></div>
@@ -239,12 +248,25 @@ function choose(index, told = false) {
     (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
   tableRows(parts, total);
   const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
+  const yearGaps = index === null ? [] : data.gaps.filter((gap) => gap.startsWith(selection.label + ","));
   document.getElementById("note").textContent = [
+    ...yearGaps,
     selection.charges ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "",
     ...losses.map((loss) => `Not declared, so in no figure here: ${loss.year}, ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
       + (loss.detail ? " " + loss.detail : "")),
   ].filter(Boolean).join(" ");
 }
+
+/* Every gap and note of the breakdown, below the chart. One that starts with a year, such as "2021, ...", also shows under that year. */
+(function gaps() {
+  const list = document.getElementById("gap-list");
+  for (const gap of data.gaps) {
+    const item = document.createElement("li");
+    item.textContent = gap;
+    list.appendChild(item);
+  }
+  document.getElementById("gaps").hidden = !data.gaps.length;
+})();
 
 /* A year with no final assessment, chosen on the other tab: say so instead of a split. */
 function chooseMissing(label) {

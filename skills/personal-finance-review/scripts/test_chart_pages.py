@@ -118,6 +118,12 @@ class ComparisonPageTests(unittest.TestCase):
             {"label": "2022", "investments": 2, "taxes": "2022"},
             {"label": "2026", "investments": 3, "taxes": None}])       # no assessment yet
 
+    def test_gaps_reach_the_tax_page(self):
+        taxes = with_gross(tax_result(*ROWS), 10000, 12000)
+        taxes["gaps"] = ["2024, not declared: a small gain."]
+        self.assertEqual(tax_page_data(taxes)["gaps"], ["2024, not declared: a small gain."])
+        self.assertEqual(tax_page_data(with_gross(tax_result(*ROWS), 10000, 12000))["gaps"], [])
+
     def test_undeclared_losses_reach_the_tax_page(self):
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)
         taxes["undeclared_losses"] = [{"year": 2024, "kind": "Crypto", "amount": "-480.25", "detail": ""}]

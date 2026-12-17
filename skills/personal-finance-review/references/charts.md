@@ -48,6 +48,7 @@ A chart is made from the result file only. Save the result with the project's st
 
 ## The tax page
 
+- Below the chart: the breakdown's notes and gaps. A note that starts with a year and a comma, such as "2021, not declared ...", also shows under that year's split.
 - At the top: all taxes paid, your share of social insurance, and both together, each with its share of gross pay. A line below names the social insurance your employer paid on top of gross pay, which is in none of the figures.
 - Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
 - The share of gross pay leaves out tax-office charges; the page says so when a year has them. The result's own share includes them, so it can be 0.1 points higher.
