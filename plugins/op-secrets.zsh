@@ -9,6 +9,12 @@
 # (variable names and titles — never values) is cached on disk to skip the
 # ~3s `op item list`; new or renamed items are picked up by running
 # refresh-op-secrets, which relists live and rewrites the cache.
+#
+# The background job waits KSP_PLUGIN_OP_SECRETS_BOOT_WAIT seconds (120 by
+# default) for 1Password to unlock. If it gives up, such as after a boot where
+# 1Password stayed locked, the first command tries once more in the
+# foreground and says what it is doing. If that fails too, it prints the steps
+# to load the secrets by hand, and the command runs without them.
 KSP_PLUGIN_OP_SECRETS_VAULT=${KSP_PLUGIN_OP_SECRETS_VAULT:-Employee}
 _OP_SECRETS_ROWS_CACHE="$HOME/.cache/op-secrets/rows.tsv"
 
@@ -178,17 +184,66 @@ _op_secrets_apply() {
 	return 0
 }
 
+# List, cache, read and apply in this shell, with no retry. Returns 1 when
+# the list fails, 2 when the vault has no items, 3 when a value can't be read.
+_op_secrets_load_now() {
+	local rows sep out
+	rows=$(_op_secret_rows_live) || return 1
+	[[ -n "$rows" ]] || return 2
+	_op_secrets_write_cache "$rows"
+	sep=$(uuidgen)
+	out=$(_op_secrets_read_all "$sep" <<< "$rows") || return 3
+	_op_secrets_apply "$sep" <<< "$out" || return 3
+}
+
+# The startup fetch gave up, such as after a boot where 1Password stayed
+# locked past the wait. The user is at the keyboard now, so try once more in
+# the foreground, where the 1Password prompt can be answered.
+_op_secrets_retry() {
+	print -u2 "op-secrets: the secrets did not load when this shell started (1Password was locked or not ready)."
+	print -u2 "op-secrets: trying again before this command runs. Unlock 1Password, or approve its prompt."
+	_op_secrets_launch_1password
+	_op_secrets_load_now
+	case $? in
+	0)
+		print -u2 "op-secrets: $_OP_SECRETS_SUMMARY."
+		return 0
+		;;
+	2)
+		print -u2 "op-secrets: vault '$KSP_PLUGIN_OP_SECRETS_VAULT' has no API Credential items, so there is nothing to load."
+		return 1
+		;;
+	esac
+	print -u2 -l \
+		"op-secrets: the secrets are still not loaded, so this command runs without them. To fix it:" \
+		"  1. Open 1Password and unlock it." \
+		"  2. Run refresh-op-secrets in this shell." \
+		"  3. Start this command again, since it began without the secrets."
+	return 1
+}
+
 _op_secrets_drain() {
 	[[ -n "$_OP_SECRETS_FD" ]] || return 0
 	local fd=$_OP_SECRETS_FD sep=$_OP_SECRETS_SEP
-	unset _OP_SECRETS_FD _OP_SECRETS_SEP
+	local left=$(( ${_OP_SECRETS_DEADLINE:-0} - $(date +%s) ))
+	local -a reply
+	unset _OP_SECRETS_FD _OP_SECRETS_SEP _OP_SECRETS_DEADLINE
 	whence add-zsh-hook >/dev/null && add-zsh-hook -d preexec _op_secrets_drain
-	if ! _op_secrets_apply "$sep" <&$fd; then
+	# The startup fetch is still running, so this command is about to wait
+	# for it: say so, or the shell just looks frozen.
+	if zmodload zsh/zselect 2>/dev/null && ! zselect -t 100 -r $fd; then
+		if (( left > 0 )); then
+			print -u2 "op-secrets: holding this command until the secrets load. Unlock 1Password, or approve its prompt (waits up to ${left}s more)."
+		else
+			print -u2 "op-secrets: holding this command until the secrets load. Answer the 1Password prompt."
+		fi
+	fi
+	if _op_secrets_apply "$sep" <&$fd; then
 		exec {fd}<&-
-		print -u2 "op-secrets: secrets not loaded (1Password locked?); run refresh-op-secrets."
 		return 0
 	fi
 	exec {fd}<&-
+	_op_secrets_retry
 	return 0
 }
 
@@ -196,23 +251,21 @@ refresh-op-secrets() {
 	# Cancel any pending async startup fetch: this run supersedes it.
 	if [[ -n "$_OP_SECRETS_FD" ]]; then
 		exec {_OP_SECRETS_FD}<&-
-		unset _OP_SECRETS_FD _OP_SECRETS_SEP
+		unset _OP_SECRETS_FD _OP_SECRETS_SEP _OP_SECRETS_DEADLINE
 		whence add-zsh-hook >/dev/null && add-zsh-hook -d preexec _op_secrets_drain
 	fi
-	local rows sep out
-	rows=$(_op_secret_rows_live) || return 1
-	if [[ -z "$rows" ]]; then
+	_op_secrets_load_now
+	case $? in
+	0) print -r -- "refresh-op-secrets: $_OP_SECRETS_SUMMARY." ;;
+	2)
 		print -u2 "refresh-op-secrets: no API Credential items in vault '$KSP_PLUGIN_OP_SECRETS_VAULT'."
 		return 1
-	fi
-	_op_secrets_write_cache "$rows"
-	sep=$(uuidgen)
-	if ! out=$(_op_secrets_read_all "$sep" <<< "$rows"); then
-		print -u2 "refresh-op-secrets: failed to load secrets (is 1Password unlocked?)."
+		;;
+	*)
+		print -u2 "refresh-op-secrets: failed to load secrets. Open 1Password and unlock it, then run refresh-op-secrets again."
 		return 1
-	fi
-	_op_secrets_apply "$sep" <<< "$out" || return 1
-	print -r -- "refresh-op-secrets: $_OP_SECRETS_SUMMARY."
+		;;
+	esac
 }
 
 _op_secrets_wanted_env() {
@@ -230,9 +283,15 @@ _op_secrets_wanted_env() {
 	return 1
 }
 
-if [[ -o interactive ]] && _op_secrets_wanted_env; then
+# Start the background fetch, and make the first command wait for it.
+_op_secrets_start() {
 	autoload -Uz add-zsh-hook
 	_OP_SECRETS_SEP=$(uuidgen)
-	exec {_OP_SECRETS_FD}< <(_op_secrets_emit "$_OP_SECRETS_SEP" $(( $(date +%s) + ${KSP_PLUGIN_OP_SECRETS_BOOT_WAIT:-120} )) 2>/dev/null)
+	_OP_SECRETS_DEADLINE=$(( $(date +%s) + ${KSP_PLUGIN_OP_SECRETS_BOOT_WAIT:-120} ))
+	exec {_OP_SECRETS_FD}< <(_op_secrets_emit "$_OP_SECRETS_SEP" "$_OP_SECRETS_DEADLINE" 2>/dev/null)
 	add-zsh-hook preexec _op_secrets_drain
+}
+
+if [[ -o interactive ]] && _op_secrets_wanted_env; then
+	_op_secrets_start
 fi
