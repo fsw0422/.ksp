@@ -66,9 +66,16 @@ Claude Code settings deny `browser_close`, and a `PreToolUse` hook refuses
 closing tabs and opens the browser on the first browser action. Other tools
 open it with `browser.sh start` when a browser tool cannot connect.
 
-The browser opens with one blank tab and closes it by itself once another
-page opens. It does not use `--no-startup-window`: a Chromium started without
-a window ignores Cmd+Q and the Dock icon.
+The browser opens with the windows and tabs it had when it last quit, also
+after a crash or a restart of the computer, plus one blank tab that it closes
+by itself once another page is open. It does not use `--no-startup-window`: a
+Chromium started without a window ignores Cmd+Q and the Dock icon.
+
+After a restart, macOS may reopen Chrome for Testing by itself, without the
+shared profile, so it shows no tabs and no sign-ins. Quit that copy: the
+shared browser opens with its tabs on the next browser action, or with
+`browser.sh start`. A window that was closed before the browser quit comes
+back with Cmd+Shift+T, or from History → Recently Closed.
 
 If the browser binary is missing on a new machine, install it once:
 

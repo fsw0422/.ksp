@@ -1,7 +1,7 @@
 #!/bin/bash
 # One shared, long-running Playwright Chromium for every agent session (macOS).
 #   serve  Start Playwright MCP attached to the shared browser; .mcp.json runs this.
-#   start  Open the shared browser unless it is already running.
+#   start  Open the shared browser, with its previous tabs, unless it is already running.
 #   stop   Quit the shared browser cleanly. Use it when Cmd+Q does not respond.
 #   hook   Claude Code PreToolUse hook: refuse tab closing, then make sure the browser runs.
 #   path   Print the browser program, for tools that start their own throwaway copy.
@@ -56,6 +56,17 @@ page_ids() {
 		jq -r --arg url "${1:-}" '.[] | select(.type == "page" and ($url == "" or .url == $url)) | .id'
 }
 
+# Marks the last exit as a normal one, so --restore-last-session also brings the tabs
+# back after a crash, a kill, or a forced restart of the computer. Chromium otherwise
+# opens empty then and only offers a "Restore pages?" bubble.
+mark_clean_exit() {
+	local prefs
+	for prefs in "${profile}"/*/Preferences; do
+		[[ -f "${prefs}" ]] || continue
+		sed -i '' 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "${prefs}"
+	done
+}
+
 start() {
 	local app busy="Another browser is using ${profile} without the shared port ${port}. Quit it with Cmd+Q, then retry."
 	browser_up && return 0
@@ -73,10 +84,13 @@ start() {
 	# so the profile's installed extensions (Claude in Chrome among them) and default
 	# apps stay off and cannot open tabs of their own. --disable-infobars hides Chrome
 	# for Testing's "only for automated testing" bar, which shows on every window,
-	# along with Chrome's other infobars. The last three keep tabs that
-	# are not in front running at full speed. It opens one blank tab instead of using
-	# --no-startup-window: a browser started without a window ignores Cmd+Q and the
-	# Dock icon. tidy closes that blank tab once an agent opens a real page.
+	# along with Chrome's other infobars. The three after it keep tabs that
+	# are not in front running at full speed. --restore-last-session opens the windows
+	# and tabs the browser had when it last quit. It also opens one blank tab instead
+	# of using --no-startup-window: a browser started without a window ignores Cmd+Q
+	# and the Dock icon. tidy closes that blank tab once another page is open, which
+	# is right away when tabs came back.
+	mark_clean_exit
 	open -na "${app}" --args \
 		--user-data-dir="${profile}" \
 		--remote-debugging-port="${port}" \
@@ -92,6 +106,7 @@ start() {
 		--disable-background-timer-throttling \
 		--disable-backgrounding-occluded-windows \
 		--disable-renderer-backgrounding \
+		--restore-last-session \
 		"${startup_url}"
 	for _ in {1..50}; do
 		if browser_up; then
