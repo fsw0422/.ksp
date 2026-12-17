@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from . import style
-from .specs import comparison_charts, part_amount, tax_parts, years_of
+from .specs import BASIS, comparison_charts, part_amount, tax_parts, years_of
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -37,21 +37,34 @@ def tax_page_data(result):
     }
 
 
+def period(label, start, end, found):
+    """One choice of the period selector: the bars of the gain by kind, with what is inside each kind, and both totals."""
+    def color(amount):
+        return style.HUES["aqua" if amount >= 0 else "red"]
+
+    parts = [{"label": part["group"], "amount": float(part["amount"]), "color": color(float(part["amount"])),
+              "items": [{"label": item["label"], "amount": float(item["amount"])} for item in part["items"]]} for part in found["parts"]]
+    totals = [{"label": "You in total", "amount": float(found["total"]), "color": style.HUES["blue"]},
+              {"label": "Benchmark in total", "amount": float(found["benchmark_gain"]), "color": style.HUES["orange"]}]
+    return {"label": label, "start": start, "end": end, "parts": parts, "totals": totals,
+            "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"]}
+
+
 def comparison_page_data(result):
     """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
     line, bars = comparison_charts(result)
-    parts = result["gain_by_group"]["parts"]
+    found = result["gain_by_group"]
     return {
         "title": line["title"], "currency": result["currency"],
-        "line": {"subtitle": line["subtitle"], "notes": line["notes"], "dates": line["x"],
+        "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": line["notes"], "dates": line["x"],
                  "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"]} for item in line["series"]]},
         "kinds": {
-            "title": bars["title"], "subtitle": bars["subtitle"] + ". Click a kind for what is inside it.", "notes": bars["notes"],
-            "parts": [{"label": bar["label"], "amount": bar["value"], "color": style.HUES[bar["hue"]],
-                       "items": [{"label": item["label"], "amount": float(item["amount"])} for item in part.get("items", [])]}
-                      for bar, part in zip(bars["bars"], parts)],
-            "totals": [{"label": item["label"], "amount": item["value"], "color": style.HUES[item["hue"]]} for item in bars["totals"]],
-            "total": bars["totals"][0]["value"], "benchmark_gain": bars["totals"][1]["value"], "benchmark_label": (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"],
+            "title": "Gain by kind of investment", "subtitle": bars["subtitle"] + ". Click a kind for what is inside it.",
+            "period_subtitle": f"How much each kind added to or took from your gain in {{period}}, {result['currency']}, "
+                               f"{BASIS[found['basis']]}. Click a kind for what is inside it.",
+            "notes": bars["notes"], "benchmark_label": (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"],
+            "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found)]
+                       + [period(item["label"], item["start"], item["end"], item) for item in found.get("years", [])],
         },
     }
 

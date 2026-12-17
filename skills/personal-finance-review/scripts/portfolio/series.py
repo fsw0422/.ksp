@@ -109,9 +109,8 @@ def row(day, paid_in, actual_value, benchmark_value, unknown):
     return out
 
 
-def month_end_series(spec, base_dir, portfolio, outside, benchmark, view, basis, days):
+def month_end_series(history, portfolio, outside, benchmark, view, basis, days):
     """Rows for each month end, and a last row that is the valuation itself."""
-    history = ValueHistory(spec, portfolio.events, benchmark, base_dir)
     rows = []
     for day in days[:-1]:
         state = portfolio.states[day]

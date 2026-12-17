@@ -16,7 +16,7 @@ A page (`.html`) is one file that works offline, with its data inside; open it i
 |---|---|---|
 | `portfolio_model.py` | `gain-by-month` | Lines: your gain and the benchmark's at each month end. Gain is value minus net money in |
 | | `gain-by-group` | Bars: your gain by kind of investment (ETFs, stocks, bonds, crypto), then interest on cash, fees and taxes, and below them your total and the benchmark's |
-| | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, and the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund |
+| | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, and the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund. A period selector shows any one year |
 | `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
 | | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
 | | `social-insurance-by-part` | Pie |
@@ -39,6 +39,7 @@ A chart is made from the result file only. Save the result with the project's st
 
 ## The comparison page
 
+- Choose a period at the top: all years, or one year (two joined years when a year end is unknown). The gain lines zoom in to it, and the bars show how much each kind added to or took from your gain in it.
 - Point at the gain lines to see a month end: your gain, the benchmark's and the gap.
 - Click a kind, or tab to it and press Enter, to list what is inside it: each asset, closed account, or account for interest, fees and taxes. The up and down arrow keys move between kinds. Escape or "Show all kinds" goes back to the list of kinds.
 - A comparison without `gain_by_group` gets no page; run the engine again.

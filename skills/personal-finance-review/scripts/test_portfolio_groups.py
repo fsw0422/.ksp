@@ -77,5 +77,30 @@ class GainByGroupTests(unittest.TestCase):
             compare(data, None)
 
 
+
+class ByYearTests(unittest.TestCase):
+    BENCH = [("2023-01-02", "10"), ("2023-12-29", "12"), ("2024-03-28", "15")]
+
+    def result(self, year_end_price=True):
+        data = model([deposit("2023-01-02", "1000"), trade("2023-01-02", "buy", "A", "10", "-100"),
+                      trade("2024-02-01", "sell", "A", "-5", "90")], self.BENCH,
+                     {"A": {"price": "20", "category": "equities", "tax_class": "equity_fund"}})
+        points = [{"date": "2023-12-29", "price": "15"}] if year_end_price else []
+        data["actual"].update(asset_groups={"A": "ETFs"}, price_history={"A": {"points": points + [{"date": "2024-03-28", "price": "20"}]}})
+        return compare(data, None)
+
+    def test_each_year_is_the_change_in_the_parts_and_adds_up_to_the_gain_line(self):
+        result = self.result()
+        years = result["gain_by_group"]["years"]
+        # 2023: 10 held at 15 that cost 100 (+50). 2024: sold 5 for 90 that cost 50 (+40), 5 held at 20 that cost 50 (+50): +40 more.
+        self.assertEqual([(year["label"], year["total"], year["parts"][0]["amount"]) for year in years], [("2023", "50.00", "50.00"), ("2024", "40.00", "40.00")])
+        self.assertEqual(years[0]["parts"][0]["items"], [{"label": "A", "amount": "50.00"}])
+        self.assertEqual((years[0]["start"], years[0]["end"], years[1]["start"]), (None, "2023-12-31", "2023-12-31"))
+        self.assertEqual(check(result, "gain-by-group-by-year-adds-up")["status"], "matched")
+
+    def test_a_year_end_without_a_known_value_joins_its_year_with_the_next(self):
+        years = self.result(year_end_price=False)["gain_by_group"]["years"]
+        self.assertEqual([(year["label"], year["total"]) for year in years], [("2023\u20132024", "90.00")])
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,7 @@ class Ledger:
         self.realized = defaultdict(lambda: {"gains": ZERO, "losses": ZERO, "sales": 0})
         self.lumps = []
         self.by_source = {kind: defaultdict(lambda: ZERO) for kind in ("income", "fees", "taxes")}  # for the gain by kind
+        self.account_flows = defaultdict(lambda: ZERO)  # money in from outside or from own accounts, by account
         self.totals = defaultdict(lambda: ZERO)
         self.flows = defaultdict(lambda: ZERO)
         self.shared_fees = defaultdict(lambda: ZERO)
@@ -45,6 +46,10 @@ class Ledger:
                 "cash": dict(self.cash), "units": {key: quantity for key, quantity in self.units.items() if quantity > ACTUAL_QTY_EPS},
                 "taxes": self.totals["taxes"], "net_money_in": self.totals["external"] + self.totals["bonuses"],
                 "in_transit": -self.internal_net,
+                "realized": {asset: bucket["gains"] + bucket["losses"] for asset, bucket in self.realized.items()},
+                "cost": {asset: sum((lot["cost"] for lot in lots), ZERO) for asset, lots in self.lots.items()},
+                "by_source": {kind: dict(found) for kind, found in self.by_source.items()},
+                "account_flows": dict(self.account_flows),
             }
 
     def close_day(self):
@@ -73,11 +78,13 @@ class Ledger:
 
 def external(ledger, event):
     ledger.flows[event["date"]] += event["amount"]
+    ledger.account_flows[event["account"]] += event["amount"]
     ledger.totals["bonuses" if event["type"] == "bonus" else "external"] += event["amount"]
 
 
 def internal(ledger, event):
     ledger.internal_net += event["amount"]
+    ledger.account_flows[event["account"]] += event["amount"]
 
 
 def buy(ledger, event):

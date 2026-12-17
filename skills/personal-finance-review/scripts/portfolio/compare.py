@@ -6,9 +6,10 @@ from .actual import ActualPortfolio
 from .benchmark import Benchmark
 from .common import D, ZERO, InputError, money, parse_day, xirr
 from .german_tax import GermanTax
-from .groups import gain_by_group
+from .groups import gain_by_group, shown_parts
 from .report import serialize_actual, serialize_benchmark, serialize_view
-from .series import month_end_series, month_ends
+from .series import ValueHistory, month_end_series, month_ends
+from .yearly import by_year
 
 EXPLAINABLE = {"review", "arithmetic_only", "cannot_verify"}
 NOTES = [
@@ -162,6 +163,12 @@ def group_check(by_group):
             "detail": "The parts of the gain by group add up to the view's value minus net money in.", "difference": str(difference)}
 
 
+def year_check(misses):
+    return {"id": "gain-by-group-by-year-adds-up", "status": "difference" if misses else "matched",
+            "detail": "At each known year end the parts of the gain by kind add up to the gain line. " + "; ".join(misses[:3]),
+            "difference": str(len(misses))}
+
+
 def explain(found, explanations):
     for check in found:
         note = explanations.get(check["id"])
@@ -178,11 +185,14 @@ def compare(model, base_dir, tax_mode=None):
     untaxed, taxed, benchmark_tax, reference = run_benchmarks(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days)
     views = build_views(actual, untaxed, taxed, flows, end)
     basis = "after_tax" if mode == "de" else "before_tax"
-    series = month_end_series(model.get("actual") or {}, base_dir, portfolio, actual["outside"], reference, views[basis], basis, days)
+    history = ValueHistory(model.get("actual") or {}, portfolio.events, reference, base_dir)
+    series = month_end_series(history, portfolio, actual["outside"], reference, views[basis], basis, days)
     by_group = gain_by_group(portfolio.gain_parts, basis, actual["outside"]["net_paid"], views[basis], actual["net_external"])
+    final = shown_parts(portfolio.gain_parts, basis, actual["outside"]["net_paid"])
+    by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"])
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
-    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group)] + cash_checks(actual), explanations)
+    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses)] + cash_checks(actual), explanations)
     return {
         "schema_version": 1, "model": "cash-flow-matched benchmark", "currency": currency,
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,

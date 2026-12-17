@@ -87,15 +87,15 @@ class ComparisonPageTests(unittest.TestCase):
         data = comparison_page_data(self.result())
         self.assertEqual([item["label"] for item in data["line"]["series"]], ["You", "Fund"])
         self.assertEqual(data["line"]["dates"], ["2024-01-31", "2024-02-29"])
-        etfs = data["kinds"]["parts"][0]
+        etfs = data["kinds"]["periods"][0]["parts"][0]
         self.assertEqual((etfs["label"], etfs["amount"], etfs["color"]), ("ETFs", 900.0, HUES["aqua"]))
         self.assertEqual(etfs["items"], [{"label": "World <fund>", "amount": 900.0}])
-        self.assertEqual([item["label"] for item in data["kinds"]["totals"]], ["You in total", "Benchmark in total"])
+        self.assertEqual([item["label"] for item in data["kinds"]["periods"][0]["totals"]], ["You in total", "Benchmark in total"])
         self.assertEqual(data["kinds"]["benchmark_label"], "Fund")
 
     def test_names_cannot_end_the_data_block(self):
         html = pages_for(self.result())[0]["html"]
         self.assertNotIn("World <fund>", html)
         self.assertNotIn(PLACEHOLDER, html)
-        self.assertEqual(embedded(html)["kinds"]["parts"][0]["items"][0]["label"], "World <fund>")
+        self.assertEqual(embedded(html)["kinds"]["periods"][0]["parts"][0]["items"][0]["label"], "World <fund>")
 

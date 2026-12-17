@@ -49,6 +49,10 @@
            border-radius: 6px; padding: 4px 10px; cursor: pointer; margin-bottom: 12px; }
   button:hover { background: var(--page); }
   button[hidden] { display: none; }
+  .periods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 24px; }
+  .periods .label { color: var(--secondary); font-size: 13px; margin-right: 6px; }
+  .periods button { margin: 0; border-radius: 999px; padding: 4px 12px; }
+  .periods button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
   #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
          border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2;
          font-variant-numeric: tabular-nums; }
@@ -56,6 +60,7 @@
 </head>
 <body>
 <main>
+  <nav class="card periods" aria-label="Period"><span class="label">Period</span><span id="periods"></span></nav>
   <section class="card" aria-label="Gain over time">
     <h1 id="title"></h1>
     <p class="subtitle" id="line-subtitle"></p>
@@ -139,8 +144,13 @@ function showTip(event, html) {
 function hideTip() { tip.style.display = "none"; }
 
 /* Gain over time: one line for you and one for the benchmark. Pointing at the chart shows that month end. */
-function drawLines() {
-  const line = data.line, svg = document.getElementById("lines");
+function drawLines(period) {
+  const full = data.line, svg = document.getElementById("lines");
+  svg.replaceChildren();
+  document.getElementById("legend").replaceChildren();
+  const keep = full.dates.map((day, index) => [day, index]).filter(([day]) => (!period.start || day >= period.start) && day <= period.end).map(([, index]) => index);
+  const line = { dates: keep.map((index) => full.dates[index]),
+                 series: full.series.map((item) => ({ ...item, values: keep.map((index) => item.values[index]) })) };
   const W = 1040, H = 340, LEFT = 52, RIGHT = 60, TOP = 12, BOTTOM = 28;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const days = line.dates.map((day) => Date.parse(day + "T00:00:00Z"));
@@ -153,10 +163,12 @@ function drawLines() {
     el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
     el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = short(tick, reach);
   }
-  const firstYear = new Date(days[0]).getUTCFullYear(), lastYear = new Date(days[days.length - 1]).getUTCFullYear();
-  for (let year = firstYear + 1; year <= lastYear; year++) {
-    const at = x(Date.UTC(year, 0, 1));
-    el("text", { x: at, y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = year;
+  const first = new Date(days[0]), lastDay = days[days.length - 1];
+  const monthly = lastDay - days[0] < 800 * 86400000;  /* two years or less: a tick at each month, else at each year */
+  for (let month = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1)); month <= lastDay;
+       month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + (monthly ? 1 : 12 - month.getUTCMonth()), 1))) {
+    const name = monthly ? month.toLocaleString("en-US", { month: "short", timeZone: "UTC" }) + (month.getUTCMonth() === 0 ? " " + month.getUTCFullYear() : "") : month.getUTCFullYear();
+    if (monthly || month.getUTCMonth() === 0) el("text", { x: x(month.getTime()), y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = name;
   }
   const legend = document.getElementById("legend");
   for (const item of line.series) {
@@ -199,10 +211,11 @@ function drawLines() {
 }
 
 /* Gain by kind: bars that can be below zero, then both totals. A click on a kind lists what is inside it. */
-const kinds = data.kinds;
+let kinds = data.kinds.periods[0];
 let rowsOfBars = [];
 function drawKinds() {
   const svg = document.getElementById("kinds");
+  svg.replaceChildren();
   const all = [...kinds.parts.map((part) => ({ ...part, total: false })), ...kinds.totals.map((item) => ({ ...item, total: true }))];
   const ROW = 34, NAME = 170, W = 600, RIGHT = 70, TOP = 8;
   const gapRow = 14, H = TOP + ROW * all.length + gapRow + 26;
@@ -272,13 +285,13 @@ function choose(index) {
   });
   document.getElementById("back").hidden = index === null;
   if (index === null) {
-    document.getElementById("split-title").textContent = "All kinds";
-    document.getElementById("split-summary").textContent = `Your gain ${signed(kinds.total, cents)} ${data.currency}; ${kinds.benchmark_label} ${signed(kinds.benchmark_gain, cents)} ${data.currency}.`;
+    document.getElementById("split-title").textContent = `All kinds, ${kinds.label}`;
+    document.getElementById("split-summary").textContent = `Your gain ${signed(kinds.total, cents)} ${data.currency}; ${data.kinds.benchmark_label} ${signed(kinds.benchmark_gain, cents)} ${data.currency}.`;
     fillTable("Kind", kinds.parts.map((part) => ({ label: part.label, amount: part.amount, color: part.color })), "You in total", kinds.total);
     return;
   }
   const part = kinds.parts[index];
-  document.getElementById("split-title").textContent = part.label;
+  document.getElementById("split-title").textContent = `${part.label}, ${kinds.label}`;
   const count = part.items.length;
   document.getElementById("split-summary").textContent = `${signed(part.amount, cents)} ${data.currency}, from ${count} ${count === 1 ? "item" : "items"}.`;
   fillTable("Inside", part.items, part.label + " in total", part.amount);
@@ -287,15 +300,29 @@ function choose(index) {
 document.title = data.title;
 document.getElementById("title").textContent = data.title;
 document.getElementById("line-subtitle").textContent = data.line.subtitle;
-document.getElementById("kinds-title").textContent = kinds.title;
-document.getElementById("kinds-subtitle").textContent = kinds.subtitle;
 notes("line-notes", data.line.notes);
-notes("kind-notes", kinds.notes);
-drawLines();
-drawKinds();
+notes("kind-notes", data.kinds.notes);
+const periodButtons = data.kinds.periods.map((period, index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = period.label;
+  button.addEventListener("click", () => selectPeriod(index));
+  document.getElementById("periods").appendChild(button);
+  return button;
+});
+function selectPeriod(index) {
+  kinds = data.kinds.periods[index];
+  periodButtons.forEach((button, at) => button.setAttribute("aria-pressed", String(at === index)));
+  document.getElementById("kinds-title").textContent = `${data.kinds.title}, ${kinds.label}`;
+  document.getElementById("title").textContent = index ? `${data.line.title}, ${kinds.label}` : data.title;
+  document.getElementById("kinds-subtitle").textContent = index ? data.kinds.period_subtitle.replace("{period}", kinds.label) : data.kinds.subtitle;
+  drawLines(kinds);
+  drawKinds();
+  choose(null);
+}
+selectPeriod(0);
 document.getElementById("back").addEventListener("click", () => choose(null));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
-choose(null);
 </script>
 </body>
 </html>

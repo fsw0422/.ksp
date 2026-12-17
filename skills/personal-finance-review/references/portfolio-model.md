@@ -102,3 +102,12 @@ Each part lists what is inside it in `items`, largest first: each asset by its l
 The parts are largest first, then interest, fees and taxes. They add up to `total`, your gain; the check `gain-by-group-adds-up` proves it. `benchmark_gain` is the benchmark's gain for comparison. When any part is "Not grouped", the check `gain-by-group-every-asset-grouped` asks for review.
 
 Group by what an asset holds: a bond ETF counts as Bonds, a gold ETC as Gold. For example, a user buys a world ETF that gains €900, sells a bond ETF at a €150 loss and pays €200 tax. The parts are ETFs +900, Bonds −150 and Taxes −200, and the total is +550.
+
+### Year by year
+
+`gain_by_group.years` has the same parts for each year: how much each kind added to or took from your gain in that year. At each year end the engine puts the parts together again from what it knew that day: each asset's results so far, what was held at that day's price minus its cost, and income, fees and taxes so far. An account known only by its total result counts with its `account_values` point minus the money that went into it. A year's parts are the change since the year before.
+
+- Each year has `label`, `start` (the year end before it, or none for the first), `end`, `parts` with their `items`, `total` and `benchmark_gain`.
+- A year end where a value is unknown, such as before an account's first `account_values` point, joins its year with the next. For example, "2020–2021".
+- The check `gain-by-group-by-year-adds-up` proves that at each year end the parts add up to the gain line.
+
