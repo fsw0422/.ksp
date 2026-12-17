@@ -45,7 +45,7 @@ Start with the period, valuation date, scope and tax basis. Then one table with 
 | Annual return | Money-weighted (XIRR), after tax paid and if sold today |
 | After a 50% market fall | Cash unchanged; state which assets fall |
 
-Then show the line chart of gain at each month end and the bars of gain by kind of investment, both drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The bars need `asset_groups` and a `group` on each `realized_lump`. The project's builder must pass `price_history`, and `account_values` where an account is known only by its total result. Without them your line has gaps: say so, and see "Month-end series" in [portfolio-model.md](portfolio-model.md).
+Then show the line chart of gain at each month end and the bars of gain by kind of investment, both drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The bars need `asset_groups` and a `group` on each `realized_lump`. Send the page `comparison.html` too, where a click on a kind lists what is inside it. The project's builder must pass `price_history`, and `account_values` where an account is known only by its total result. Without them your line has gaps: say so, and see "Month-end series" in [portfolio-model.md](portfolio-model.md).
 
 When the user asks about realized results, add a short per-asset table of gains and losses. Show the before-tax view only as a labeled reference.
 

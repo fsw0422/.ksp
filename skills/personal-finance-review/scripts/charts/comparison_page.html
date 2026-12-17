@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparison</title>
+<style>
+  /* Light only, like the tax page: the chart colors are checked on a light background. */
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f9f9f9; --ink: #191919; --secondary: #666666;
+    --grid: #e7e7e7; --baseline: #c2c2c2; --border: rgba(11, 11, 11, 0.10);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body { margin: 0; background: var(--page); color: var(--ink); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 2px; }
+  .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 12px; }
+  .legend { display: flex; gap: 18px; font-size: 13px; color: var(--secondary); margin-bottom: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px;
+                         vertical-align: 3px; background: var(--hue); }
+  .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .bars { flex: 3 1 520px; min-width: 0; }
+  .split { flex: 2 1 340px; min-width: 0; }
+  @media (max-width: 860px) { .layout { flex-direction: column; } .bars, .split { flex-basis: auto; width: 100%; } }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: inherit; }
+  .tick { fill: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .kind { cursor: pointer; outline: none; }
+  .kind .hit { fill: transparent; }
+  .kind:hover .hit, .kind:focus-visible .hit { fill: rgba(11, 11, 11, 0.04); }
+  .kind:focus-visible .hit { stroke: var(--ink); stroke-width: 1.5; }
+  .kind.dim .bar { opacity: 0.3; }
+  .kind.chosen .name { font-weight: 700; }
+  .name { fill: var(--ink); font-size: 13px; text-anchor: end; }
+  .total .name { font-weight: 700; }
+  .value { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .split .summary { color: var(--secondary); font-size: 13px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { color: var(--secondary); font-weight: 400; text-align: left; padding: 4px 0; }
+  td { padding: 5px 0; border-top: 1px solid var(--grid); }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; white-space: nowrap; }
+  tr.total td { font-weight: 600; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+  .note { color: var(--secondary); font-size: 12px; margin: 8px 0 0; }
+  button { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--baseline);
+           border-radius: 6px; padding: 4px 10px; cursor: pointer; margin-bottom: 12px; }
+  button:hover { background: var(--page); }
+  button[hidden] { display: none; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+         border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2;
+         font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card" aria-label="Gain over time">
+    <h1 id="title"></h1>
+    <p class="subtitle" id="line-subtitle"></p>
+    <div class="legend" id="legend"></div>
+    <svg id="lines" role="img"></svg>
+    <div id="line-notes"></div>
+  </section>
+  <section class="card" aria-label="Gain by kind of investment">
+    <h2 id="kinds-title"></h2>
+    <p class="subtitle" id="kinds-subtitle"></p>
+    <div class="layout">
+      <div class="bars"><svg id="kinds" role="group"></svg></div>
+      <div class="split" aria-live="polite">
+        <button type="button" id="back" hidden>Show all kinds</button>
+        <h2 id="split-title"></h2>
+        <p class="summary" id="split-summary"></p>
+        <table>
+          <thead><tr><th id="split-head">Kind</th><th class="num">Gain</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="kind-notes"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script type="application/json" id="data">__PAGE_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const cents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MINUS = "−";
+const signed = (value, format = whole) => (value > 0 ? "+" : value < 0 ? MINUS : "") + format.format(Math.abs(value));
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function el(name, attributes = {}, parent) {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function short(value, reach) {
+  if (value === 0) return "0";
+  const text = reach >= 1e6 ? value / 1e6 + "M" : reach >= 1e4 ? value / 1e3 + "K" : whole.format(value);
+  return text.replace("-", MINUS);
+}
+
+function compact(value) {
+  const text = Math.abs(value) >= 1e4 ? (Math.abs(value) / 1e3).toFixed(1) + "K" : whole.format(Math.abs(value));
+  return (value > 0 ? "+" : value < 0 ? MINUS : "") + text;
+}
+
+function niceStep(span, count) {
+  const raw = span / count, power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * power).find((step) => step >= raw);
+}
+
+function ticks(low, high, count) {
+  const step = niceStep(high - low || 1, count);
+  const start = Math.floor(low / step) * step, end = Math.ceil(high / step) * step;
+  const list = [];
+  for (let tick = start; tick <= end + step / 1e6; tick += step) list.push(Math.round(tick / step) * step);
+  return list;
+}
+
+function notes(target, list) {
+  const box = document.getElementById(target);
+  for (const text of list) { const p = document.createElement("p"); p.className = "note"; p.textContent = text; box.appendChild(p); }
+}
+
+const tip = document.getElementById("tip");
+function showTip(event, html) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  tip.style.left = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.max(8, event.clientY - tip.offsetHeight - 10) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+/* Gain over time: one line for you and one for the benchmark. Pointing at the chart shows that month end. */
+function drawLines() {
+  const line = data.line, svg = document.getElementById("lines");
+  const W = 1040, H = 340, LEFT = 52, RIGHT = 60, TOP = 12, BOTTOM = 28;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const days = line.dates.map((day) => Date.parse(day + "T00:00:00Z"));
+  const known = line.series.flatMap((item) => item.values.filter((value) => value !== null));
+  const marks = ticks(Math.min(0, ...known), Math.max(0, ...known), 5);
+  const low = marks[0], high = marks[marks.length - 1], reach = Math.max(Math.abs(low), Math.abs(high));
+  const x = (time) => LEFT + (W - LEFT - RIGHT) * (time - days[0]) / ((days[days.length - 1] - days[0]) || 1);
+  const y = (value) => TOP + (H - TOP - BOTTOM) * (high - value) / (high - low);
+  for (const tick of marks) {
+    el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
+    el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = short(tick, reach);
+  }
+  const firstYear = new Date(days[0]).getUTCFullYear(), lastYear = new Date(days[days.length - 1]).getUTCFullYear();
+  for (let year = firstYear + 1; year <= lastYear; year++) {
+    const at = x(Date.UTC(year, 0, 1));
+    el("text", { x: at, y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = year;
+  }
+  const legend = document.getElementById("legend");
+  for (const item of line.series) {
+    const span = document.createElement("span");
+    span.style.setProperty("--hue", item.color);
+    span.textContent = item.label;
+    legend.appendChild(span);
+    let path = "", open = false;
+    item.values.forEach((value, index) => {
+      if (value === null) { open = false; return; }
+      path += `${open ? "L" : "M"}${x(days[index]).toFixed(1)},${y(value).toFixed(1)} `;
+      open = true;
+    });
+    el("path", { d: path, fill: "none", stroke: item.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    const last = item.values.map((value, index) => [value, index]).filter(([value]) => value !== null).pop();
+    if (last) {
+      el("circle", { cx: x(days[last[1]]), cy: y(last[0]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      el("text", { x: x(days[last[1]]) + 8, y: y(last[0]) + 4, class: "value" }, svg).textContent = compact(last[0]);
+    }
+  }
+  svg.setAttribute("aria-label", line.series.map((item) => `${item.label}: ${compact(item.values[item.values.length - 1] ?? 0)} at the end`).join("; "));
+  const guide = el("line", { y1: TOP, y2: H - BOTTOM, stroke: "var(--baseline)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = line.series.map((item) => el("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: LEFT, y: TOP, width: W - LEFT - RIGHT, height: H - TOP - BOTTOM, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", (event) => {
+    const box = svg.getBoundingClientRect(), at = (event.clientX - box.left) * W / box.width;
+    let index = 0;
+    days.forEach((time, i) => { if (Math.abs(x(time) - at) < Math.abs(x(days[index]) - at)) index = i; });
+    guide.setAttribute("x1", x(days[index])); guide.setAttribute("x2", x(days[index])); guide.setAttribute("visibility", "visible");
+    const values = line.series.map((item) => item.values[index]);
+    dots.forEach((dot, i) => {
+      dot.setAttribute("visibility", values[i] === null ? "hidden" : "visible");
+      if (values[i] !== null) { dot.setAttribute("cx", x(days[index])); dot.setAttribute("cy", y(values[i])); }
+    });
+    const rows = line.series.map((item, i) => `${escape(item.label)}: ${values[i] === null ? "not known" : signed(values[i]) + " " + data.currency}`);
+    if (values.every((value) => value !== null)) rows.push(`Gap: ${whole.format(Math.abs(values[1] - values[0]))} ${data.currency}`);
+    showTip(event, `<strong>${line.dates[index]}</strong><br>${rows.join("<br>")}`);
+  });
+  hit.addEventListener("mouseleave", () => { hideTip(); guide.setAttribute("visibility", "hidden"); dots.forEach((dot) => dot.setAttribute("visibility", "hidden")); });
+}
+
+/* Gain by kind: bars that can be below zero, then both totals. A click on a kind lists what is inside it. */
+const kinds = data.kinds;
+let rowsOfBars = [];
+function drawKinds() {
+  const svg = document.getElementById("kinds");
+  const all = [...kinds.parts.map((part) => ({ ...part, total: false })), ...kinds.totals.map((item) => ({ ...item, total: true }))];
+  const ROW = 34, NAME = 170, W = 600, RIGHT = 70, TOP = 8;
+  const gapRow = 14, H = TOP + ROW * all.length + gapRow + 26;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const values = all.map((item) => item.amount);
+  const marks = ticks(Math.min(0, ...values), Math.max(0, ...values), 5);
+  const low = marks[0], high = marks[marks.length - 1], reach = Math.max(Math.abs(low), Math.abs(high));
+  const start = NAME + (low < 0 ? 56 : 0);  /* room for the value labels of bars below zero */
+  const x = (value) => start + (W - start - RIGHT) * (value - low) / (high - low);
+  const top = (index) => TOP + ROW * index + (all[index].total ? gapRow : 0);
+  const bottom = top(all.length - 1) + ROW;
+  for (const tick of marks) {
+    el("line", { x1: x(tick), x2: x(tick), y1: TOP, y2: bottom, stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
+    el("text", { x: x(tick), y: bottom + 18, "text-anchor": "middle", class: "tick" }, svg).textContent = short(tick, reach);
+  }
+  el("line", { x1: 8, x2: W - 8, y1: top(kinds.parts.length) - gapRow / 2, y2: top(kinds.parts.length) - gapRow / 2, stroke: "var(--grid)", "stroke-width": 1 }, svg);
+  rowsOfBars = all.map((item, index) => {
+    const y0 = top(index), group = el("g", { class: item.total ? "total" : "kind" }, svg);
+    if (!item.total) {
+      group.setAttribute("tabindex", 0);
+      group.setAttribute("role", "button");
+      group.setAttribute("aria-pressed", "false");
+      group.setAttribute("aria-label", `${item.label}: ${signed(item.amount)} ${data.currency}. Show what is inside.`);
+      el("rect", { class: "hit", x: 2, y: y0 + 2, width: W - 4, height: ROW - 4, rx: 6 }, group);
+    }
+    const left = x(Math.min(0, item.amount)), width = Math.max(1, Math.abs(x(item.amount) - x(0)));
+    el("rect", { class: "bar", x: left, y: y0 + 8, width, height: ROW - 16, rx: 3, fill: item.color }, group);
+    el("text", { class: "name", x: NAME - 10, y: y0 + ROW / 2 + 4 }, group).textContent = item.label;
+    const after = item.amount >= 0;
+    el("text", { class: "value", x: x(item.amount) + (after ? 6 : -6), y: y0 + ROW / 2 + 4, "text-anchor": after ? "start" : "end" }, group).textContent = compact(item.amount);
+    if (!item.total) {
+      group.addEventListener("click", () => choose(index));
+      group.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(index); }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const count = kinds.parts.length;
+          rowsOfBars[(index + (event.key === "ArrowDown" ? 1 : -1) + count) % count].focus();
+        }
+      });
+      group.addEventListener("mousemove", (event) => showTip(event, `<strong>${escape(item.label)}</strong><br>${signed(item.amount, cents)} ${data.currency}<br>Click for what is inside`));
+      group.addEventListener("mouseleave", hideTip);
+    }
+    return group;
+  });
+}
+
+function fillTable(head, rows, totalLabel, total) {
+  document.getElementById("split-head").textContent = head;
+  const body = document.getElementById("rows");
+  body.replaceChildren();
+  const add = (html, amount, className) => {
+    const tr = document.createElement("tr");
+    if (className) tr.className = className;
+    tr.innerHTML = `<td>${html}</td><td class="num">${signed(amount, cents)}</td>`;
+    body.appendChild(tr);
+  };
+  for (const row of rows) add((row.color ? `<span class="swatch" style="background:${row.color}"></span>` : "") + escape(row.label), row.amount);
+  add(escape(totalLabel), total, "total");
+}
+
+function choose(index) {
+  rowsOfBars.slice(0, kinds.parts.length).forEach((group, at) => {
+    group.classList.toggle("dim", index !== null && at !== index);
+    group.classList.toggle("chosen", at === index);
+    group.setAttribute("aria-pressed", String(at === index));
+  });
+  document.getElementById("back").hidden = index === null;
+  if (index === null) {
+    document.getElementById("split-title").textContent = "All kinds";
+    document.getElementById("split-summary").textContent = `Your gain ${signed(kinds.total, cents)} ${data.currency}; ${kinds.benchmark_label} ${signed(kinds.benchmark_gain, cents)} ${data.currency}.`;
+    fillTable("Kind", kinds.parts.map((part) => ({ label: part.label, amount: part.amount, color: part.color })), "You in total", kinds.total);
+    return;
+  }
+  const part = kinds.parts[index];
+  document.getElementById("split-title").textContent = part.label;
+  const count = part.items.length;
+  document.getElementById("split-summary").textContent = `${signed(part.amount, cents)} ${data.currency}, from ${count} ${count === 1 ? "item" : "items"}.`;
+  fillTable("Inside", part.items, part.label + " in total", part.amount);
+}
+
+document.title = data.title;
+document.getElementById("title").textContent = data.title;
+document.getElementById("line-subtitle").textContent = data.line.subtitle;
+document.getElementById("kinds-title").textContent = kinds.title;
+document.getElementById("kinds-subtitle").textContent = kinds.subtitle;
+notes("line-notes", data.line.notes);
+notes("kind-notes", kinds.notes);
+drawLines();
+drawKinds();
+document.getElementById("back").addEventListener("click", () => choose(null));
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
+choose(null);
+</script>
+</body>
+</html>

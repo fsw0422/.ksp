@@ -1,4 +1,4 @@
-"""Split your gain by kind of investment, such as ETFs, stocks, bonds and crypto.
+"""Split your gain by kind of investment, such as ETFs, stocks, bonds and crypto, and list what is inside each kind.
 
 Each asset's realized and unrealized gains and its dividends go to the asset's group. Interest on cash, fees and taxes
 are parts of their own. The parts add up to the gain of the comparison's view: value minus net money in.
@@ -13,59 +13,75 @@ from .common import ZERO, InputError, money
 GROUP_OF_CATEGORY = {"equities": "Stocks and funds", "bonds": "Bonds", "crypto": "Crypto", "gold": "Gold", "cash": "Cash"}
 INTEREST, FEES, TAXES, NOT_GROUPED = "Interest on cash", "Fees", "Taxes", "Not grouped"
 LAST = (INTEREST, FEES, TAXES)
+RETURNS = "Tax paid through tax returns"
 
 
-def parse_groups(raw):
-    """actual.asset_groups: the group of each asset, by asset ID, such as {"IE00BK5BQT80": "ETFs"}."""
+def parse_groups(raw, name):
+    """actual.asset_groups, asset_labels or account_labels: a name by asset or account ID, such as {"IE00BK5BQT80": "ETFs"}."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise InputError("actual.asset_groups must map asset IDs to group names")
-    return {asset_id: checks.required_text(group, f"actual.asset_groups.{asset_id}") for asset_id, group in raw.items()}
+        raise InputError(f"actual.{name} must map IDs to names")
+    return {asset_id: checks.required_text(value, f"actual.{name}.{asset_id}") for asset_id, value in raw.items()}
 
 
-def group_of(asset_id, groups, valuation):
-    if asset_id in groups:
-        return groups[asset_id]
-    if asset_id in valuation:
-        return GROUP_OF_CATEGORY.get(valuation[asset_id]["category"], valuation[asset_id]["category"].capitalize())
-    return NOT_GROUPED
+def group_of(asset_id, portfolio):
+    if asset_id in portfolio.groups:
+        return portfolio.groups[asset_id]
+    item = portfolio.valuation.get(asset_id)
+    return GROUP_OF_CATEGORY.get(item["category"], item["category"].capitalize()) if item else NOT_GROUPED
 
 
-def actual_parts(realized, holdings, lumps, income_by_asset, account_fees, taxes, groups, valuation):
-    """Before-tax parts of value minus net money in, plus the taxes paid inside the accounts."""
-    parts = defaultdict(lambda: ZERO)
-    for asset_id, bucket in realized.items():
-        parts[group_of(asset_id, groups, valuation)] += bucket["gains"] + bucket["losses"]
+def label_of(asset_id, portfolio):
+    item = portfolio.valuation.get(asset_id)
+    return portfolio.labels.get(asset_id) or (item["label"] if item and item["label"] != asset_id else asset_id)
+
+
+def actual_parts(ledger, holdings, portfolio):
+    """{group: {item label: amount}}: before-tax parts of value minus net money in, plus taxes paid inside the accounts."""
+    parts = defaultdict(lambda: defaultdict(lambda: ZERO))
+
+    def add(asset_id, amount):
+        parts[group_of(asset_id, portfolio)][label_of(asset_id, portfolio)] += amount
+
+    for asset_id, bucket in ledger.realized.items():
+        add(asset_id, bucket["gains"] + bucket["losses"])
     for holding in holdings:
-        parts[group_of(holding["asset_id"], groups, valuation)] += holding["unrealized"]
-    for lump in lumps:
-        parts[lump["group"] or NOT_GROUPED] += lump["amount"]
-    for asset_id, amount in income_by_asset.items():
-        parts[INTEREST if asset_id is None else group_of(asset_id, groups, valuation)] += amount
-    parts[FEES] += account_fees
-    parts[TAXES] += taxes
-    return dict(parts)
+        add(holding["asset_id"], holding["unrealized"])
+    for lump in ledger.lumps:
+        parts[lump["group"] or NOT_GROUPED][lump["label"] or "Closed account"] += lump["amount"]
+    for (asset_id, account), amount in ledger.by_source["income"].items():
+        if asset_id is None:
+            parts[INTEREST][portfolio.account_labels.get(account, account)] += amount
+        else:
+            add(asset_id, amount)
+    for kind, group in (("fees", FEES), ("taxes", TAXES)):
+        for account, amount in ledger.by_source[kind].items():
+            if amount:
+                parts[group][portfolio.account_labels.get(account, account)] += amount
+    return parts
 
 
 def view_parts(parts, basis, outside_tax_paid):
     """The parts for the comparison's view: before tax leaves taxes out; after tax adds tax paid through tax returns."""
-    shown = dict(parts)
+    shown = {group: dict(items) for group, items in parts.items()}
     if basis == "before_tax":
         shown.pop(TAXES, None)
-    else:
-        shown[TAXES] = shown.get(TAXES, ZERO) - outside_tax_paid
-    groups = sorted((name for name in shown if name not in LAST), key=lambda name: -abs(shown[name]))
-    return [{"group": name, "amount": shown[name]} for name in groups + [name for name in LAST if name in shown]]
+    elif outside_tax_paid:
+        shown.setdefault(TAXES, {})[RETURNS] = -outside_tax_paid
+    totals = {group: sum(items.values(), ZERO) for group, items in shown.items()}
+    groups = sorted((name for name in shown if name not in LAST), key=lambda name: -abs(totals[name]))
+    return [{"group": name, "amount": totals[name],
+             "items": [{"label": label, "amount": money(amount)} for label, amount in sorted(shown[name].items(), key=lambda item: -abs(item[1]))]}
+            for name in groups + [name for name in LAST if name in shown]]
 
 
 def gain_by_group(parts, basis, outside_tax_paid, view, net_money_in):
     rows = view_parts(parts, basis, outside_tax_paid)
     total = sum((row["amount"] for row in rows), ZERO)
-    actual_gain = view["actual_value"] - net_money_in
     return {
-        "basis": basis, "parts": [{"group": row["group"], "amount": money(row["amount"])} for row in rows],
+        "basis": basis, "parts": [{**row, "amount": money(row["amount"])} for row in rows],
         "total": money(total), "benchmark_gain": money(view["benchmark_value"] - net_money_in),
-        "difference": total - actual_gain,
+        "difference": total - (view["actual_value"] - net_money_in),
         "not_grouped": [row["group"] for row in rows if row["group"] == NOT_GROUPED],
     }

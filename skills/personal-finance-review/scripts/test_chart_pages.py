@@ -4,7 +4,7 @@ import json
 import re
 import unittest
 
-from charts.pages import PLACEHOLDER, fill, pages_for, tax_page_data
+from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
 from test_chart_specs import tax_result, year_row
 
@@ -63,3 +63,39 @@ class TaxPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ComparisonPageTests(unittest.TestCase):
+    def result(self, with_groups=True):
+        from portfolio.compare import compare
+        from portfolio_fixtures import deposit, model, trade
+        prices = [("2024-01-02", "10"), ("2024-01-31", "12"), ("2024-02-29", "20")]
+        data = model([deposit("2024-01-02", "1000"), trade("2024-01-02", "buy", "FUND", "90", "-900")], prices,
+                     {"FUND": {"price": "20", "category": "equities", "tax_class": "equity_fund", "label": "World <fund>"}})
+        if with_groups:
+            data["actual"]["asset_groups"] = {"FUND": "ETFs"}
+        result = compare(data, None)
+        if not with_groups:
+            result.pop("gain_by_group")
+        return result
+
+    def test_a_comparison_gets_one_page_and_one_without_gain_by_kind_gets_none(self):
+        self.assertEqual([page["name"] for page in pages_for(self.result())], ["comparison"])
+        self.assertEqual(pages_for(self.result(with_groups=False)), [])
+
+    def test_page_has_both_lines_and_each_kind_with_what_is_inside(self):
+        data = comparison_page_data(self.result())
+        self.assertEqual([item["label"] for item in data["line"]["series"]], ["You", "Fund"])
+        self.assertEqual(data["line"]["dates"], ["2024-01-31", "2024-02-29"])
+        etfs = data["kinds"]["parts"][0]
+        self.assertEqual((etfs["label"], etfs["amount"], etfs["color"]), ("ETFs", 900.0, HUES["aqua"]))
+        self.assertEqual(etfs["items"], [{"label": "World <fund>", "amount": 900.0}])
+        self.assertEqual([item["label"] for item in data["kinds"]["totals"]], ["You in total", "Benchmark in total"])
+        self.assertEqual(data["kinds"]["benchmark_label"], "Fund")
+
+    def test_names_cannot_end_the_data_block(self):
+        html = pages_for(self.result())[0]["html"]
+        self.assertNotIn("World <fund>", html)
+        self.assertNotIn(PLACEHOLDER, html)
+        self.assertEqual(embedded(html)["kinds"]["parts"][0]["items"][0]["label"], "World <fund>")
+

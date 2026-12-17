@@ -16,6 +16,7 @@ A page (`.html`) is one file that works offline, with its data inside; open it i
 |---|---|---|
 | `portfolio_model.py` | `gain-by-month` | Lines: your gain and the benchmark's at each month end. Gain is value minus net money in |
 | | `gain-by-group` | Bars: your gain by kind of investment (ETFs, stocks, bonds, crypto), then interest on cash, fees and taxes, and below them your total and the benchmark's |
+| | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, and the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund |
 | `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
 | | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
 | | `social-insurance-by-part` | Pie |
@@ -36,6 +37,12 @@ Show each chart next to its table of exact amounts. A chart never replaces the t
 
 A chart is made from the result file only. Save the result with the project's state and draw the charts into the temporary copy when they are needed. A comparison saved before `month_end_series` existed has no chart: run the engine again first.
 
+## The comparison page
+
+- Point at the gain lines to see a month end: your gain, the benchmark's and the gap.
+- Click a kind, or tab to it and press Enter, to list what is inside it: each asset, closed account, or account for interest, fees and taxes. The up and down arrow keys move between kinds. Escape or "Show all kinds" goes back to the list of kinds.
+- A comparison without `gain_by_group` gets no page; run the engine again.
+
 ## The tax page
 
 - Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
@@ -45,7 +52,7 @@ A chart is made from the result file only. Save the result with the project's st
 ## Change a chart
 
 - What each chart shows is in `scripts/charts/specs.py`. Drawing is in `scripts/charts/draw.py`. Colors and sizes are in `scripts/charts/style.py`.
-- A page's data is made in `scripts/charts/pages.py`; its layout and clicks are in `scripts/charts/tax_page.html`, plain HTML and JavaScript with no outside libraries.
+- A page's data is made in `scripts/charts/pages.py`, from the same specs as the pictures. Its layout and clicks are in `scripts/charts/tax_page.html` and `scripts/charts/comparison_page.html`, plain HTML and JavaScript with no outside libraries.
 - A part keeps its color in every chart. For example, pension insurance is always yellow.
 - Two parts that touch must never get a pair of colors from `CLASHES`. Those pairs are too alike, for colour-blind readers or for everyone; the list comes from the palette's validator. The five colors in `ANY_NEIGHBOURS` may touch in any order.
 - A part between two others can be zero. Example: in a year without solidarity surcharge, tax on investments sits directly on pension insurance, so that pair must not clash either. `test_chart_specs.py` checks these cases.

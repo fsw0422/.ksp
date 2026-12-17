@@ -88,7 +88,9 @@ class ActualPortfolio:
         self.declared_closing_cash = spec.get("declared_closing_cash", {})
         self.vp_checks = spec.get("vorabpauschale_checks", [])
         self.explanations = spec.get("check_explanations", {})
-        self.groups = parse_groups(spec.get("asset_groups"))
+        self.groups = parse_groups(spec.get("asset_groups"), "asset_groups")
+        self.labels = parse_groups(spec.get("asset_labels"), "asset_labels")
+        self.account_labels = parse_groups(spec.get("account_labels"), "account_labels")
 
     def run(self, start, end, tax, base_dir, days=()):
         events = sorted(self.events, key=lambda event: (event["date"], event["index"]))
@@ -99,8 +101,7 @@ class ActualPortfolio:
         self.states = ledger.states
         holdings = self._holdings(ledger.lots)
         result = self._summary(ledger, holdings)
-        self.gain_parts = actual_parts(ledger.realized, holdings, ledger.lumps, ledger.income_by_asset, ledger.totals["account_fees"],
-                                       ledger.totals["taxes"], self.groups, self.valuation)
+        self.gain_parts = actual_parts(ledger, holdings, self)
         result["declared_closing_cash"] = self._declared_cash(ledger.cash)
         result["outside"] = self._outside_taxes(tax)
         result["tax_if_sold"], result["liquidation_notes"] = self._liquidation(tax, holdings, ledger.lots, end)

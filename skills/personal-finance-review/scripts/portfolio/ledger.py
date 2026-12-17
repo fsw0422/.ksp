@@ -14,7 +14,7 @@ class Ledger:
         self.lots = defaultdict(deque)
         self.realized = defaultdict(lambda: {"gains": ZERO, "losses": ZERO, "sales": 0})
         self.lumps = []
-        self.income_by_asset = defaultdict(lambda: ZERO)
+        self.by_source = {kind: defaultdict(lambda: ZERO) for kind in ("income", "fees", "taxes")}  # for the gain by kind
         self.totals = defaultdict(lambda: ZERO)
         self.flows = defaultdict(lambda: ZERO)
         self.shared_fees = defaultdict(lambda: ZERO)
@@ -62,11 +62,13 @@ class Ledger:
     def apply(self, event):
         self.cash[event["account"]] += event["amount"] + event["fee"] + event["tax"]
         self.totals["taxes"] += event["tax"]
+        self.by_source["taxes"][event["account"]] += event["tax"]
         handler = HANDLERS.get(event["type"])
         if handler:
             handler(self, event)
         if event["type"] not in {"buy", "sell"}:
             self.totals["account_fees"] += event["fee"]
+            self.by_source["fees"][event["account"]] += event["fee"]
 
 
 def external(ledger, event):
@@ -98,11 +100,12 @@ def sell(ledger, event):
 
 def income(ledger, event):
     ledger.totals["income"] += event["amount"]
-    ledger.income_by_asset[event["asset_id"]] += event["amount"]
+    ledger.by_source["income"][(event["asset_id"], event["account"])] += event["amount"]
 
 
 def fee(ledger, event):
     ledger.totals["account_fees"] += event["amount"]
+    ledger.by_source["fees"][event["account"]] += event["amount"]
     if event["mirror"]:
         ledger.shared_fees[event["date"]] += event["amount"] + event["fee"]
 

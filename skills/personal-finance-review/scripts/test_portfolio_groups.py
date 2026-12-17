@@ -61,6 +61,16 @@ class GainByGroupTests(unittest.TestCase):
         self.assertEqual(parts_of(result)["Not grouped"], "50.00")
         self.assertEqual(check(result, "gain-by-group-every-asset-grouped")["status"], "review")
 
+    def test_each_kind_lists_what_is_inside_it_by_asset_lump_and_account_name(self):
+        data = model(events(), PRICES, HELD)
+        data["actual"].update(asset_groups={"A": "ETFs"}, asset_labels={"A": "World ETF"}, account_labels={"broker": "Broker"})
+        data["actual"]["events"][-1]["label"] = "Old exchange, closed"
+        items = {part["group"]: part["items"] for part in compare(data, None)["gain_by_group"]["parts"]}
+        self.assertEqual(items["ETFs"], [{"label": "World ETF", "amount": "43.00"}])
+        self.assertEqual(items["Crypto"], [{"label": "Old exchange, closed", "amount": "50.00"}])
+        self.assertEqual(items["Interest on cash"], [{"label": "Broker", "amount": "5.00"}])
+        self.assertEqual(items["Fees"], [{"label": "Broker", "amount": "-2.00"}])
+
     def test_only_a_realized_lump_takes_a_group(self):
         data = model([deposit("2024-01-02", "1000"), {**trade("2024-01-02", "buy", "A", "10", "-100"), "group": "ETFs"}], PRICES, HELD)
         with self.assertRaisesRegex(InputError, "only a realized_lump takes a group"):

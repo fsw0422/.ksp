@@ -43,6 +43,7 @@ Other `actual` fields:
 - `liquidation_refund_cap`: the tax already withheld this year, which limits a refund in the sell-today view.
 - `check_explanations`: an explanation, by check ID, for a `review`, `arithmetic_only` or `cannot_verify` result.
 - `asset_groups`: the kind of investment of each asset, by asset ID, such as `{"IE00BK5BQT80": "ETFs", "US0378331005": "Stocks"}`. Give every asset one, sold ones too; see "Gain by kind of investment" below.
+- `asset_labels` and `account_labels`: short names to show for assets and accounts, by ID, such as `{"main_broker": "Main broker"}`. Without them a held asset shows its valuation `label`, and others show their ID.
 - `price_history` and `account_values`: what is known about past values, for the month-end series below.
 
 `benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
@@ -95,6 +96,8 @@ Only German private-investor rules are built in. The engine does not model distr
 
 - **Each kind of investment**, such as ETFs, Stocks, Bonds, Crypto or Gold: its sales' results, what is still held minus its cost, and its dividends. The kind comes from `asset_groups`; without one, from the asset's `category` (`equities` becomes "Stocks and funds"). A `realized_lump` counts under its `group`.
 - **Interest on cash**, **Fees** (account fees; trading fees are already in each sale's result) and, after tax, **Taxes**: tax paid inside the accounts plus tax paid through tax returns.
+
+Each part lists what is inside it in `items`, largest first: each asset by its label, each `realized_lump` by its `label`, and interest, fees and taxes by account. Tax paid through tax returns is an item of its own. Give a lump a short `label`, since it is shown.
 
 The parts are largest first, then interest, fees and taxes. They add up to `total`, your gain; the check `gain-by-group-adds-up` proves it. `benchmark_gain` is the benchmark's gain for comparison. When any part is "Not grouped", the check `gain-by-group-every-asset-grouped` asks for review.
 
