@@ -45,7 +45,7 @@ When the records come through a Drive connector instead of the local folder, wor
 - Before fetching prices, read [price-sources.md](references/price-sources.md).
 - Before running the comparison engine `scripts/portfolio_model.py`, read [portfolio-model.md](references/portfolio-model.md) for its input, tax rules and outputs.
 - Before using the check helper `scripts/finance_checks.py`, read [check-inputs.md](references/check-inputs.md) for the input contract, evidence statuses and commands.
-- Before showing a chart, read [charts.md](references/charts.md) and draw it with `scripts/draw_charts.py`.
+- Before showing a chart, read [charts.md](references/charts.md) and draw it with `scripts/draw_charts.py`. When the user asks for the report or the page, serve the drawn folder with `scripts/serve_page.py` in the background and open the URL it prints in the built-in browser, rather than sending the `.html` file.
 
 Read only the references needed for the request. Use an available PDF or spreadsheet skill when its file-handling workflow is relevant. These instructions also work through ordinary local extraction and analysis tools; specialized tools are not required dependencies.
 

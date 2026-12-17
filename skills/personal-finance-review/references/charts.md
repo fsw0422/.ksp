@@ -8,7 +8,13 @@ uv run scripts/draw_charts.py comparison-2026-12-15-after-tax.json --output-dir 
 
 It needs matplotlib, which `uv` installs for the run. `--format svg` writes SVG files instead. The command prints the files it wrote and each chart's notes.
 
-A page (`.html`) is one file that works offline, with its data inside; open it in a browser. Send it as a file. A picture cannot be clicked, so the pictures stay for places that show only images.
+A page (`.html`) is one file that works offline, with its data inside. To show it, serve its folder on this computer and open the URL, because a page opened as a local file or sent as a file can show with its scripts off, and its tabs and period selector then do nothing:
+
+```sh
+python3 scripts/serve_page.py charts      # in the background; prints "Open http://127.0.0.1:8781/comparison.html"
+```
+
+Open the printed URL in the app's built-in browser, following the `browser-pilot` skill, and leave the server running for the user; stop it only when they ask. It listens on 127.0.0.1 only, serves only the folder given, and takes the first free port from 8781. After drawing again into the same folder, reload the page; the running server serves the new files. Send the page as a file only where no browser can reach this computer, such as a phone. A picture cannot be clicked, so the pictures stay for places that show only images.
 
 ## Which charts a result gets
 
