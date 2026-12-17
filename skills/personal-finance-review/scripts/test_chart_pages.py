@@ -109,13 +109,17 @@ class ComparisonPageTests(unittest.TestCase):
 
     def test_policy_notes_are_sorted_and_checked(self):
         from finance_checks import InputError
-        note = {"year": 2024, "area": "taxes", "title": "A <new> rule", "effect": "It costs more.", "source": "https://example.org/a"}
-        policy = {"title": "Policy", "checked_on": "2026-01-01", "notes": [note, {**note, "year": 2023, "status": "proposal"}]}
+        note = {"year": 2024, "area": "taxes", "title": "A <new> rule", "effect": "It costs more.", "source": "https://example.org/a",
+                "source_date": "2024-05-01"}
+        earlier = {**note, "title": "An earlier source", "source_date": "2024-02-01"}
+        policy = {"title": "Policy", "checked_on": "2026-01-01", "notes": [note, {**note, "year": 2023, "status": "proposal"}, earlier]}
         self.assertIsNone(comparison_page_data(self.result())["policy"])
         html = pages_for(self.result(), policy=policy)[0]["html"]
         self.assertNotIn("<new>", html)
-        self.assertEqual([(item["year"], item["proposal"]) for item in embedded(html)["policy"]["notes"]], [("2023", True), ("2024", False)])
-        for change in ({"year": "2024"}, {"area": "other"}, {"title": ""}, {"source": "javascript:alert(1)"}, {"status": "maybe"}):
+        self.assertEqual([(item["year"], item["source_date"]) for item in embedded(html)["policy"]["notes"]],
+                         [("2023", "2024-05-01"), ("2024", "2024-02-01"), ("2024", "2024-05-01")])
+        self.assertTrue(embedded(html)["policy"]["notes"][0]["proposal"])
+        for change in ({"year": "2024"}, {"source_date": "26.03.2025"}, {"source_date": None}, {"area": "other"}, {"title": ""}, {"source": "javascript:alert(1)"}, {"status": "maybe"}):
             with self.subTest(change=change), self.assertRaises(InputError):
                 pages_for(self.result(), policy={**policy, "notes": [{**note, **change}]})
 

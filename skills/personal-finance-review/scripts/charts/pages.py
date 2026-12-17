@@ -7,6 +7,7 @@ the tax page inside it.
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 from finance_checks import InputError, required_text
@@ -83,7 +84,11 @@ POLICY_AREAS = {"investments": "Investments", "taxes": "Salary", "both": "Salary
 
 
 def policy_data(raw):
-    """The policy notes above the tabs, sorted by year. Each needs a year, an area, a title, an effect and a web source."""
+    """The policy notes above the tabs, sorted by year, then by the date of their source.
+
+    Each needs a year, an area, a title, an effect, a web source and source_date: the day the source was published,
+    or, for a page that shows no date, such as a rate table or a law, the day the change it cites took effect.
+    """
     if not isinstance(raw, dict) or not isinstance(raw.get("notes"), list):
         raise InputError("policy notes: expected an object with a list of notes")
     found = []
@@ -98,12 +103,17 @@ def policy_data(raw):
         source = required_text(note.get("source"), f"{where}.source")
         if not source.startswith("https://"):
             raise InputError(f"{where}.source: use an https address")
+        try:
+            source_date = date.fromisoformat(str(note.get("source_date"))).isoformat()
+        except ValueError:
+            raise InputError(f"{where}.source_date: use a day such as 2025-03-26") from None
         found.append({"year": str(note["year"]), "area": POLICY_AREAS[note["area"]], "proposal": note.get("status") == "proposal",
+                      "source_date": source_date,
                       "title": required_text(note.get("title"), f"{where}.title"),
                       "effect": required_text(note.get("effect"), f"{where}.effect"), "source": source})
     return {"title": required_text(raw.get("title"), "policy notes.title"), "scope": raw.get("scope") or "",
             "checked_on": required_text(raw.get("checked_on"), "policy notes.checked_on"),
-            "notes": sorted(found, key=lambda note: note["year"])}
+            "notes": sorted(found, key=lambda note: (note["year"], note["source_date"]))}
 
 
 def comparison_page_data(result, taxes=None, policy=None):

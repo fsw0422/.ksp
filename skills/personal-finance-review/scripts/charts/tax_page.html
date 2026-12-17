@@ -30,6 +30,7 @@
   .gaps li { margin: 3px 0; }
   .gaps[hidden] { display: none; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .bars[hidden], .layout[hidden], .subtitle[hidden] { display: none; }
   .bars { flex: 3 1 520px; min-width: 0; }
   .split { flex: 2 1 340px; min-width: 0; }
   @media (max-width: 860px) { .layout { flex-direction: column; } .bars, .split { flex-basis: auto; width: 100%; } }
@@ -70,6 +71,7 @@
     <p class="subtitle" id="subtitle"></p>
     <div class="overall" id="overall"></div>
     <p class="context" id="context" hidden></p>
+    <p class="summary" id="missing" hidden></p>
     <div class="layout">
       <section class="bars" aria-label="Totals by year">
         <svg id="bars" role="group"></svg>
@@ -236,6 +238,7 @@ function choose(index, told = false) {
   const selection = index === null ? data.all : data.years[index];
   if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
   document.getElementById("empty").hidden = true;
+  document.getElementById("missing").hidden = true;
   document.getElementById("split-body").hidden = false;
   document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
   overall(selection);
@@ -245,6 +248,7 @@ function choose(index, told = false) {
     column.setAttribute("aria-pressed", String(at === index));
   });
   document.getElementById("back").hidden = index === null;
+  focusOn(index === null ? null : selection.label);
   document.getElementById("split-title").textContent = selection.label;
   const { parts, total } = pieSlices(selection);
   document.getElementById("split-summary").textContent = `${cents.format(total)} ${data.currency}` +
@@ -271,20 +275,24 @@ function choose(index, told = false) {
   document.getElementById("gaps").hidden = !data.gaps.length;
 })();
 
-/* A year with no final assessment, chosen on the other tab: say so instead of a split. */
+/* One chosen year shows only that year: its split and its own notes, without the other years' bars and notes. */
+function focusOn(label) {
+  document.querySelector(".bars").hidden = label !== null;
+  document.getElementById("gaps").hidden = label !== null || !data.gaps.length;
+  document.getElementById("subtitle").hidden = label !== null;
+  document.querySelector(".layout").hidden = false;
+}
+
+/* A year with no final assessment, chosen on the other tab: one line that says so, and nothing else. */
 function chooseMissing(label) {
   choose(null, true);
-  columns.forEach((column) => column.classList.add("dim"));
-  document.getElementById("split-title").textContent = label;
+  focusOn(label);
   document.getElementById("title").textContent = data.year_title.replace("{year}", label);
   document.getElementById("overall").hidden = true;
-  showContext(0);
-  document.getElementById("split-body").hidden = true;
-  document.getElementById("note").textContent = "";
-  const losses = data.undeclared_losses.filter((loss) => loss.year === label);
-  document.getElementById("empty").hidden = false;
-  document.getElementById("empty").textContent = `${label} has no final assessment yet, so its taxes are not counted. `
-    + losses.map((loss) => `Not declared: ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`).join(" ");
+  document.getElementById("context").hidden = true;
+  document.querySelector(".layout").hidden = true;
+  document.getElementById("missing").hidden = false;
+  document.getElementById("missing").textContent = `${label} tax has not been declared yet.`;
 }
 
 /* Inside the comparison page, its period selector chooses the year here. */

@@ -354,7 +354,11 @@ function tellTaxes(choice) {
   const frame = document.getElementById("tax-frame");
   if (data.taxes_html && frame.contentWindow) frame.contentWindow.postMessage({ taxYear: choice.investments === 0 ? null : choice.label }, "*");
 }
-/* What changed in tax and money policy: open for one year, folded for all years. */
+/* A source's date as people write it, such as 26 Mar 2025. */
+function day(iso) {
+  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+/* What changed in tax and money policy: open for one year, folded for all years, sorted by the date of each source. */
 function showPolicy(choice) {
   if (!data.policy) return;
   const all = choice.investments === 0, [first, last] = [choice.label.split("–")[0], choice.label.split("–").pop()];
@@ -371,7 +375,8 @@ function showPolicy(choice) {
     if (first !== last || all) list.insertAdjacentHTML("beforeend", `<h3>${escape(year)}</h3>`);
     list.insertAdjacentHTML("beforeend", "<ul>" + found.filter((note) => note.year === year).map((note) =>
       `<li><strong>${escape(note.title)}</strong> <span class="tag">${escape(note.area)}${note.proposal ? ", proposal only" : ""}</span><br>`
-      + `${escape(note.effect)} <a href="${escape(note.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("") + "</ul>");
+      + `${escape(note.effect)} <a href="${escape(note.source)}" target="_blank" rel="noopener noreferrer">Source</a>`
+      + ` <span class="tag">${escape(day(note.source_date))}</span></li>`).join("") + "</ul>");
   }
 }
 function selectChoice(index, fromTaxes = false) {
