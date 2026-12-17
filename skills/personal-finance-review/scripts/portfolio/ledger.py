@@ -21,16 +21,30 @@ class Ledger:
         self.checked_assets = checked_assets
         self.internal_net = ZERO
         self.current_day = None
+        self.units = defaultdict(lambda: ZERO)
+        self.states = {}
 
-    def replay(self, events, start, end):
+    def replay(self, events, start, end, days=()):
+        waiting = deque(sorted(days))
         for event in events:
             if self.current_day is not None and event["date"] != self.current_day:
                 self.close_day()
+            self.keep_states(waiting, event["date"])
             self.snapshot_years(start.year, event["date"])
             self.current_day = event["date"]
             self.apply(event)
         self.close_day()
         self.snapshot_years(start.year, end)
+        self.keep_states(waiting, None)
+
+    def keep_states(self, waiting, next_event_day):
+        """Remember cash, units and totals as they stood at the end of each wanted day that has passed."""
+        while waiting and (next_event_day is None or waiting[0] < next_event_day):
+            self.states[waiting.popleft()] = {
+                "cash": dict(self.cash), "units": {key: quantity for key, quantity in self.units.items() if quantity > ACTUAL_QTY_EPS},
+                "taxes": self.totals["taxes"], "net_money_in": self.totals["external"] + self.totals["bonuses"],
+                "in_transit": -self.internal_net,
+            }
 
     def close_day(self):
         for account, balance in self.cash.items():
@@ -65,6 +79,7 @@ def internal(ledger, event):
 
 def buy(ledger, event):
     ledger.lots[event["asset_id"]].append({"qty": event["quantity"], "cost": -(event["amount"] + event["fee"]), "acquired": event["date"], "vp": ZERO})
+    ledger.units[(event["account"], event["asset_id"])] += event["quantity"]
     ledger.totals["trading_fees"] += event["fee"]
 
 
@@ -76,6 +91,7 @@ def sell(ledger, event):
     bucket = ledger.realized[event["asset_id"]]
     bucket["gains" if result >= 0 else "losses"] += result
     bucket["sales"] += 1
+    ledger.units[(event["account"], event["asset_id"])] += event["quantity"]
     ledger.totals["trading_fees"] += event["fee"]
 
 

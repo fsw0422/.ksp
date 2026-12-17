@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import finance_checks as checks
 
-from .common import D, MODEL_QTY_EPS, ONE, ZERO, InputError, dec, fifo_commit, fifo_take, month_key, opt_dec
+from .common import CENT, D, MODEL_QTY_EPS, ONE, ZERO, InputError, dec, fifo_commit, fifo_take, month_key, opt_dec
 from .german_tax import acquisition_factor, first_working_day
 from .interest import InterestModel
 from .prices import PriceSeries
@@ -17,13 +17,15 @@ class Benchmark:
         self.asset_id = checks.required_text(spec.get("asset_id"), "benchmark.asset_id")
         self.category = spec.get("category", "equities")
         self.prices = PriceSeries.load(f"benchmark {self.label} prices", spec.get("prices"), base_dir)
-        self.invested = dec(spec.get("invested_fraction"), "benchmark.invested_fraction")
-        if not ZERO < self.invested <= ONE:
-            raise InputError("benchmark.invested_fraction must be above 0 and at most 1")
-        self.reserve = ONE - self.invested
+        self._read_reserve(spec)
         self.policy = spec.get("deposit_policy", "refill_reserve")
         if self.policy not in {"refill_reserve", "split_each_deposit"}:
             raise InputError("benchmark.deposit_policy must be refill_reserve or split_each_deposit")
+        if self.policy == "split_each_deposit" and self.reserve_amount is not None:
+            raise InputError("benchmark.deposit_policy split_each_deposit needs invested_fraction, not reserve_amount")
+        self.schedule = spec.get("invest_schedule", "on_arrival")
+        if self.schedule not in {"on_arrival", "monthly"}:
+            raise InputError("benchmark.invest_schedule must be on_arrival or monthly")
         self.buy_fee = opt_dec(spec.get("buy_fee"), "benchmark.buy_fee")
         self.sell_fee = opt_dec(spec.get("sell_fee"), "benchmark.sell_fee")
         self.tax_class = spec.get("tax_class", "equity_fund")
@@ -35,11 +37,31 @@ class Benchmark:
             if not self.accumulating:
                 raise InputError("Distributing benchmark funds are not modeled; use an accumulating fund")
 
-    def run(self, start, end, flows, shared_fees):
+    def _read_reserve(self, spec):
+        """The cash reserve is a share of the whole (invested_fraction) or a fixed amount (reserve_amount)."""
+        fraction, amount = spec.get("invested_fraction"), spec.get("reserve_amount")
+        if (fraction is None) == (amount is None):
+            raise InputError("benchmark needs exactly one of invested_fraction and reserve_amount")
+        self.reserve_amount = None if amount is None else dec(amount, "benchmark.reserve_amount")
+        self.invested = ONE if fraction is None else dec(fraction, "benchmark.invested_fraction")
+        if self.reserve_amount is not None and self.reserve_amount < 0:
+            raise InputError("benchmark.reserve_amount must not be negative")
+        if not ZERO < self.invested <= ONE:
+            raise InputError("benchmark.invested_fraction must be above 0 and at most 1")
+        self.reserve = ONE - self.invested
+
+    def _reserve_target(self, total):
+        """The cash the strategy wants to hold when cash and fund together are worth total."""
+        return self.reserve * total if self.reserve_amount is None else min(self.reserve_amount, max(total, ZERO))
+
+    def run(self, start, end, flows, shared_fees, days=()):
         self._reset()
+        wanted = set(days)
         when = start
         while when <= end:
             self._day(when, start, flows.get(when, ZERO), shared_fees.get(when, ZERO))
+            if when in wanted:
+                self.values[when] = self.cash + sum((lot["qty"] for lot in self.lots), ZERO) * self.prices.on_or_before(when)
             when += timedelta(days=1)
         return self._finish(end, flows)
 
@@ -58,7 +80,9 @@ class Benchmark:
         self.exemption = self.tax.exemption(self.tax_class) if self.tax else ZERO
         self.interest_exemption = self.tax.exemption("interest") if self.tax else ZERO
         self.vp_done = set()
+        self.months_done = set()
         self.min_cash = None
+        self.values = {}
 
     def _day(self, when, start, flow, fee):
         price = self.prices.on_or_before(when)
@@ -69,8 +93,8 @@ class Benchmark:
         if flow > 0:
             self.cash += flow
             self.pending_money += flow
-        if self.pending_money > 0 and self.prices.trades_on(when):
-            self._invest_pending(when, price)
+        if self.prices.trades_on(when):
+            self._trade_if_due(when, price)
         if flow < 0:
             self._pay(when, price, -flow)
         if self.cash < D("-0.000001"):
@@ -97,12 +121,29 @@ class Benchmark:
                 self.cash -= due
                 self.taxes += due
 
+    def _trade_if_due(self, when, price):
+        """Invest new money when it arrives, or once a month on the month's first trading day."""
+        if self.schedule == "on_arrival":
+            if self.pending_money > 0:
+                self._invest_pending(when, price)
+            return
+        if month_key(when) in self.months_done:
+            return
+        self.months_done.add(month_key(when))
+        shares = sum((lot["qty"] for lot in self.lots), ZERO)
+        short = self._reserve_target(self.cash + shares * price) - self.cash
+        if self.reserve_amount is not None and short > CENT and shares > 0:
+            self._sell_to_fund(when, price, ZERO, restore_reserve=True, reason="Refill the cash reserve")
+            self.pending_money = ZERO
+        else:
+            self._invest_pending(when, price)
+
     def _invest_pending(self, when, price):
         shares = sum((lot["qty"] for lot in self.lots), ZERO)
         if self.policy == "split_each_deposit":
             budget = self.pending_money * self.invested
         else:
-            budget = max(ZERO, self.cash - self.reserve * (self.cash + shares * price))
+            budget = max(ZERO, self.cash - self._reserve_target(self.cash + shares * price))
         commission = min(self.buy_fee, budget)
         if budget > commission:
             quantity = (budget - commission) / price
@@ -124,7 +165,7 @@ class Benchmark:
         quantity = None
         for _ in range(200):
             remaining_cash = self.cash - self.sell_fee - tax - outflow
-            value = self.reserve * (remaining_cash + shares * price) - remaining_cash if restore_reserve else -remaining_cash
+            value = self._reserve_target(remaining_cash + shares * price) - remaining_cash if restore_reserve else -remaining_cash
             new_quantity = value / price
             if new_quantity <= 0:
                 raise InputError(f"{when}: no sale is needed for this outflow")
@@ -197,5 +238,5 @@ class Benchmark:
             "minimum_cash": self.min_cash, "net_external": net_flows,
             "identity_difference": value - net_flows - identity,
             "trades": self.trades, "vorabpauschale": self.vp_events,
-            "category": self.category,
+            "category": self.category, "invest_schedule": self.schedule, "reserve_amount": self.reserve_amount,
         }

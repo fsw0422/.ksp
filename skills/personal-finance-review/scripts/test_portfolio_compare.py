@@ -79,5 +79,44 @@ class StrategyTests(unittest.TestCase):
         self.assertAlmostEqual(rate, 0.10, places=6)
 
 
+class FixedReserveTests(unittest.TestCase):
+    PRICES = [("2024-01-02", "10"), ("2024-01-15", "12"), ("2024-02-01", "10"), ("2024-03-01", "20")]
+
+    def run_benchmark(self, events, **benchmark):
+        data = model(events, self.PRICES, invested_fraction=None, reserve_amount="400", **benchmark)
+        return compare(data, None)["benchmark_before_tax"]
+
+    def test_monthly_schedule_buys_on_the_first_trading_day_of_each_month(self):
+        events = [deposit("2024-01-02", "1000"), deposit("2024-01-15", "500")]
+        monthly = self.run_benchmark(events, invest_schedule="monthly")
+        self.assertEqual([(t["date"], t["cash"]) for t in monthly["trades"]], [("2024-01-02", "-600.00"), ("2024-02-01", "-500.00")])
+        self.assertEqual(monthly["cash"], "400.00")
+        self.assertEqual(monthly["value"], "2600.00")
+        on_arrival = self.run_benchmark(events)
+        self.assertEqual([t["date"] for t in on_arrival["trades"]], ["2024-01-02", "2024-01-15"])
+
+    def test_reserve_is_refilled_on_the_next_monthly_date(self):
+        events = [deposit("2024-01-02", "1000"), {"date": "2024-02-10", "type": "withdrawal", "account": "broker", "amount": "-300"}]
+        result = self.run_benchmark(events, invest_schedule="monthly")
+        refill = result["trades"][-1]
+        self.assertEqual((refill["date"], refill["type"], refill["cash"], refill["reason"]), ("2024-03-01", "SELL", "300.00", "Refill the cash reserve"))
+        self.assertEqual(result["cash"], "400.00")
+        self.assertEqual(D(result["shares"]), D("45"))
+
+    def test_withdrawal_above_cash_sells_that_day_and_restores_the_reserve(self):
+        events = [deposit("2024-01-02", "1000"), {"date": "2024-02-01", "type": "withdrawal", "account": "broker", "amount": "-500"}]
+        result = self.run_benchmark(events, invest_schedule="monthly")
+        self.assertEqual((result["trades"][-1]["date"], result["trades"][-1]["cash"]), ("2024-02-01", "500.00"))
+        self.assertEqual(result["cash"], "400.00")
+
+    def test_reserve_settings_are_validated(self):
+        events = [deposit("2024-01-02", "1000")]
+        for benchmark in ({"invested_fraction": "0.9", "reserve_amount": "400"}, {"invested_fraction": None},
+                          {"invested_fraction": None, "reserve_amount": "400", "invest_schedule": "weekly"},
+                          {"invested_fraction": None, "reserve_amount": "400", "deposit_policy": "split_each_deposit"}):
+            with self.assertRaises(InputError):
+                compare(model(events, self.PRICES, **benchmark), None)
+
+
 if __name__ == "__main__":
     unittest.main()

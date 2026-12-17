@@ -13,6 +13,7 @@ The engine uses Python's standard library and decimal arithmetic. Write money an
 - `german_tax.py`: the tax rules,
 - `prices.py`: prices,
 - `compare.py`: views, scenarios and checks,
+- `series.py`: the month-end series,
 - `report.py`: output,
 - `common.py`: shared numbers, FIFO and XIRR.
 
@@ -36,13 +37,16 @@ Top level: `currency`, `start_date` (the first external flow), `valuation_date`,
 Other `actual` fields:
 
 - `valuation_prices`: `price`, `category`, `tax_class` and `label` for each held asset. A held asset without a price is an error, never zero.
-- `taxes_outside_portfolio`: `year`, `taxable_income` or `assessed_tax`, and `withheld_in_portfolio`. These are taxes paid or refunded through tax returns.
+- `taxes_outside_portfolio`: `year`, `taxable_income` or `assessed_tax`, and `withheld_in_portfolio`. These are taxes paid or refunded through tax returns. Add `paid_on`, the day it was paid, for the month-end series.
 - `declared_closing_cash`: an observed balance per account, with `evidence`.
 - `vorabpauschale_checks`: an asset, its price series and `tax_class`, to compare with recorded Vorabpauschale tax.
 - `liquidation_refund_cap`: the tax already withheld this year, which limits a refund in the sell-today view.
 - `check_explanations`: an explanation, by check ID, for a `review`, `arithmetic_only` or `cannot_verify` result.
+- `price_history` and `account_values`: what is known about past values, for the month-end series below.
 
-`benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`), `invested_fraction`, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
+`benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
+
+The cash reserve is exactly one of `invested_fraction` (the reserve is the rest, a share of the whole) and `reserve_amount` (a fixed amount, such as an emergency fund). `invest_schedule` is `on_arrival` (the default: new money is invested on the day it arrives, or the next trading day) or `monthly` (on the first trading day of each month, cash above the reserve is invested). With `monthly` and `reserve_amount`, the same day also sells enough to refill a reserve that fell short. A day is a trading day when the price series has a price for it.
 
 `tax`: `mode` (`de` or `none`), `filing` (`single` or `joint`), `church_tax_rate` (0, 0.08 or 0.09), `apply_allowance`, optional `rules_override` (for example a new Basiszins) and `opening_loss_carryforward`.
 
@@ -52,9 +56,32 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 
 - `views.before_tax`, `views.after_tax` and `views.after_tax_if_sold`: both values, the difference and annual returns.
 - `actual` and `benchmark_after_tax`: cash, invested value, realized and unrealized gains, income, fees, taxes, tax if sold, and per-asset realized gains and losses. The benchmark also lists its trades and Vorabpauschale events.
+- `month_end_series`: both sides at each month end, described below.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
 Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `review` and `difference`. Exit code 0 means all matched or explained, 3 means unresolved evidence or review, and 2 means a difference or invalid input.
+
+## Month-end series
+
+`month_end_series` has a row for the last day of each month and a last row for the valuation date. A row holds `net_money_in`, `actual_value`, `benchmark_value` and both gains (value minus net money in). Its `basis` is `after_tax` with German tax and `before_tax` without.
+
+The benchmark is known for every row. Your side is put together account by account:
+
+1. A value from `account_values` for that day is used as it is.
+2. An account with a `realized_lump` needs such a value from its first event until it is empty. Its events do not say what it was worth in between.
+3. Any other account is its cash plus each holding at its last price from the 7 days up to the month end, taken from `price_history`. A holding of the benchmark's own fund uses the benchmark's prices.
+4. Money on its way between two own accounts still counts.
+5. After tax, tax paid through tax returns comes off from its `paid_on` day, or in the last row only when `paid_on` is missing. Before tax, recorded taxes are added back.
+
+When a price or an account value is missing, that row's `actual_value` is `null` and `unknown` gives the reason. It is never zero. `unknown_month_ends` counts these rows. The last row is the valuation itself, so it always equals the view.
+
+```json
+"price_history": {"IE00BK5BQT80": {"points": [{"date": "2024-01-31", "price": "100.00"}, {"date": "2024-02-29", "price": "104.00"}]}},
+"account_values": {"old_broker": {"points": [{"date": "2021-12-31", "value": "12500.00"}],
+                                  "source": "Annual statement 2021", "evidence": "independent"}}
+```
+
+`price_history` takes, for each asset, the same forms as `benchmark.prices`: a CSV `file` with `price_column`, or `points`. Example: `old_broker` is known only by its cash statement and one annual statement. With the input above, December 2021 is known and its other month ends are not.
 
 ## Limits
 

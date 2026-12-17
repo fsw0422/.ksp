@@ -86,12 +86,13 @@ class ActualPortfolio:
         self.vp_checks = spec.get("vorabpauschale_checks", [])
         self.explanations = spec.get("check_explanations", {})
 
-    def run(self, start, end, tax, base_dir):
+    def run(self, start, end, tax, base_dir, days=()):
         events = sorted(self.events, key=lambda event: (event["date"], event["index"]))
         if events[0]["date"] < start or events[-1]["date"] > end:
             raise InputError("Actual events must fall within the comparison period")
         ledger = Ledger({check["asset_id"] for check in self.vp_checks})
-        ledger.replay(events, start, end)
+        ledger.replay(events, start, end, days)
+        self.states = ledger.states
         holdings = self._holdings(ledger.lots)
         result = self._summary(ledger, holdings)
         result["declared_closing_cash"] = self._declared_cash(ledger.cash)
@@ -154,14 +155,16 @@ class ActualPortfolio:
         return rows
 
     def _outside_taxes(self, tax):
-        rows = []
+        rows, dated = [], []
         net = ZERO
         for index, item in enumerate(self.outside_taxes):
             row = self._outside_tax_row(index, item, tax)
             if row is not None:
-                net += row.pop("settlement")
+                settlement = row.pop("settlement")
+                net += settlement
+                dated.append((row["paid_on"], settlement))
                 rows.append(row)
-        return {"items": rows, "net_paid": net}
+        return {"items": rows, "net_paid": net, "dated": dated}
 
     @staticmethod
     def _outside_tax_row(index, item, tax):
@@ -180,8 +183,9 @@ class ActualPortfolio:
         else:
             return None
         settlement = assessed - withheld
+        paid_on = str(parse_day(item["paid_on"], f"{where}.paid_on")) if item.get("paid_on") else None
         return {
-            "year": year, "label": item.get("label"), "taxable_income": item.get("taxable_income"),
+            "year": year, "label": item.get("label"), "paid_on": paid_on, "taxable_income": item.get("taxable_income"),
             "assessed_tax": money(assessed), "withheld_in_portfolio": money(withheld),
             "paid_outside_portfolio": money(settlement), "method": method,
             "evidence": item.get("evidence", "unknown"), "source": item.get("source"), "settlement": settlement,

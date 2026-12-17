@@ -54,11 +54,16 @@ class PriceSeries:
         points = points_from_file(label, spec, base_dir) if "file" in spec else points_from_list(label, spec)
         return cls(label, points)
 
-    def on_or_before(self, when):
+    def latest(self, when):
+        """The last price on or before a day with its date, or None when there is none."""
         index = bisect_right(self.dates, when) - 1
-        if index < 0:
+        return None if index < 0 else (self.dates[index], self.points[self.dates[index]])
+
+    def on_or_before(self, when):
+        found = self.latest(when)
+        if found is None:
             raise InputError(f"{self.label}: no price on or before {when}")
-        return self.points[self.dates[index]]
+        return found[1]
 
     def trades_on(self, when):
         return when in self.points

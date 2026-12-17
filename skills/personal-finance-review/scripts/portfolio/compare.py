@@ -7,6 +7,7 @@ from .benchmark import Benchmark
 from .common import D, ZERO, InputError, money, parse_day, xirr
 from .german_tax import GermanTax
 from .report import serialize_actual, serialize_benchmark, serialize_view
+from .series import month_end_series, month_ends
 
 EXPLAINABLE = {"review", "arithmetic_only", "cannot_verify"}
 NOTES = [
@@ -37,20 +38,27 @@ def settings(model, tax_mode):
     return currency, start, end, tax_spec, mode
 
 
-def run_sides(model, base_dir, start, end, tax_spec, mode):
-    actual_tax = GermanTax(tax_spec) if mode == "de" else None
-    actual, flows, shared_fees = ActualPortfolio(model.get("actual") or {}).run(start, end, actual_tax, base_dir)
+def run_actual(model, base_dir, start, end, tax_spec, mode, days):
+    portfolio = ActualPortfolio(model.get("actual") or {})
+    actual, flows, shared_fees = portfolio.run(start, end, GermanTax(tax_spec) if mode == "de" else None, base_dir, days)
     if not flows:
         raise InputError("No external deposits or withdrawals were found")
     if min(flows) != start:
         raise InputError(f"start_date should be the first external flow ({min(flows)})")
-    benchmark_spec = model.get("benchmark") or {}
-    untaxed = Benchmark(benchmark_spec, base_dir, None).run(start, end, flows, shared_fees)
+    return portfolio, actual, flows, shared_fees
+
+
+def run_benchmarks(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days):
+    """The benchmark without tax, and with tax when asked. The last one run is the reference for scenarios and the series."""
+    spec = model.get("benchmark") or {}
+    reference = Benchmark(spec, base_dir, None)
+    untaxed = reference.run(start, end, flows, shared_fees, days)
     taxed = benchmark_tax = None
     if mode == "de":
         benchmark_tax = GermanTax(tax_spec)
-        taxed = Benchmark(benchmark_spec, base_dir, benchmark_tax).run(start, end, flows, shared_fees)
-    return actual, flows, untaxed, taxed, benchmark_tax
+        reference = Benchmark(spec, base_dir, benchmark_tax)
+        taxed = reference.run(start, end, flows, shared_fees, days)
+    return untaxed, taxed, benchmark_tax, reference
 
 
 def build_views(actual, untaxed, taxed, flows, end):
@@ -154,8 +162,12 @@ def explain(found, explanations):
 
 def compare(model, base_dir, tax_mode=None):
     currency, start, end, tax_spec, mode = settings(model, tax_mode)
-    actual, flows, untaxed, taxed, benchmark_tax = run_sides(model, base_dir, start, end, tax_spec, mode)
+    days = month_ends(start, end)
+    portfolio, actual, flows, shared_fees = run_actual(model, base_dir, start, end, tax_spec, mode, days)
+    untaxed, taxed, benchmark_tax, reference = run_benchmarks(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days)
     views = build_views(actual, untaxed, taxed, flows, end)
+    basis = "after_tax" if mode == "de" else "before_tax"
+    series = month_end_series(model.get("actual") or {}, base_dir, portfolio, actual["outside"], reference, views[basis], basis, days)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
     found = explain(identity_checks(actual, untaxed, taxed, flows) + cash_checks(actual), explanations)
@@ -167,6 +179,7 @@ def compare(model, base_dir, tax_mode=None):
         "benchmark_after_tax": serialize_benchmark(taxed) if taxed else None,
         "benchmark_tax_by_year": benchmark_tax.year_rows(end.year) if benchmark_tax else None,
         "views": {name: serialize_view(view) for name, view in views.items()},
+        "month_end_series": series,
         "scenarios": [{**row, "actual_value": money(row["actual_value"]), "benchmark_value": money(row["benchmark_value"]), "difference": money(row["difference"])} for row in scenarios],
         "checks": found,
         "notes": NOTES + actual["liquidation_notes"],

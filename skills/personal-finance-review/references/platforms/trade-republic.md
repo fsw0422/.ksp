@@ -1,0 +1,40 @@
+# Trade Republic
+
+## Get the records
+
+The web app has a transaction export: Profile → Statements → Transaction export. Choose a start date before the account opened. The user signs in. The download opens a save dialog that an agent may not see, so ask the user to save the file into the working folder. Clicking an account in the Wealth pop-up switches it in or out of the total; put it back.
+
+## The export
+
+A CSV with one row per booking. Columns used: `date`, `datetime`, `type`, `asset_class`, `name`, `symbol` (ISIN, or the ticker for crypto), `shares` (signed), `amount`, `fee`, `tax`, `transaction_id`, `counterparty_name`.
+
+`amount + fee + tax` is the row's change in cash. `transaction_id` is unique.
+
+| `type` | Event |
+|---|---|
+| `CUSTOMER_INBOUND`, `TRANSFER_INBOUND`, `TRANSFER_INSTANT_INBOUND`, `VIBAN_TRANSFER_INBOUND` | `deposit`, or `internal` when it comes from an owned account |
+| `CUSTOMER_OUTBOUND_REQUEST`, `TRANSFER_OUTBOUND`, `TRANSFER_INSTANT_OUTBOUND` | `withdrawal`, or `internal` |
+| `TRANSFER_DIRECT_DEBIT_INBOUND`, `CARD_TRANSACTION` | `withdrawal` (spending from the account) |
+| `BUY`, `SELL` | `buy`, `sell` |
+| `FINAL_MATURITY` | one `sell` for all rows of that day and bond |
+| `INTEREST_PAYMENT` | `interest` |
+| `EARNINGS`, `PRE_DETERMINED_TAX_BASE` | `tax` with `tax_kind: "vorabpauschale"`, `for_year` = the year before |
+| `TAX_OPTIMIZATION` | `tax` (loss offset or allowance refund) |
+| `STOCKPERK` | `bonus` |
+| `CARD_ORDERING_FEE` | `fee`, mirrored to the benchmark |
+
+Stop on a type that is not in this table and classify it first.
+
+## Traps
+
+- Interest paid before the 25th belongs to the month before. The rate per euro and day comes from the interest paid divided by the daily balances. The payments fit a cap of EUR 50,000 on the balance until August 2024.
+- The broker debits Vorabpauschale tax even from an empty balance. Cash is then negative for a day or more until a transfer covers it. Explain these days instead of looking for missing rows.
+- Money that arrives from another owned broker is internal. Match it against that broker's payout, also when it arrives in several transfers.
+- A fixed-term deposit at a partner bank leaves and returns as plain transfers. Treat both legs as internal and book its interest and tax in that bank's own account.
+- `date` and `datetime` can fall on different days.
+
+## Checks
+
+- The sum of `amount + fee + tax` equals the cash the app shows.
+- `shares` summed for each `symbol` gives the positions the app shows; everything else nets to zero.
+- The app values holdings at live prices, so its total differs from a total at closing prices.

@@ -32,6 +32,7 @@ Read the project's chosen benchmark, asset identifiers, currency, target allocat
 
 - Start from the first documented funding event. An annual statement rarely establishes deposit dates. Prefer a full transaction statement or cash ledger; when timing is estimated, show the sensitivity and replace that estimate when evidence arrives.
 - Match actual external contributions and required withdrawals. Match their dates as well as totals. Record which cash-parking movements are treated as internal and why. Property acquisition and any returned excess are distinct flows.
+- State the reserve: a share of the whole, or a fixed amount such as six months of expenses. State when new money is invested: on arrival or on a monthly date.
 - State allocation behavior: allocating new deposits, restoring a reserve after a withdrawal, or periodic rebalancing differ from maintaining a target every day. A buy-and-hold strategy may still require a sale for a fixed withdrawal; disclose this exception.
 - Use dated prices in the reporting currency. Distinguish exchange prices from NAVs, accumulating from distributing funds, and indicative prices from executable quotes. Avoid double-counting reinvested distributions or fund costs embedded in prices.
 - For non-trading dates and unavailable intraday execution, state the price convention. Use the next eligible trading day for purchases that could not execute on the funding date; inspect timestamps when timing matters. Do not silently fill history before a fund's inception.
