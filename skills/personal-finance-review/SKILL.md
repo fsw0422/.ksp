@@ -27,6 +27,8 @@ Each year folder has two subfolders:
 
 Search all of them. File a new record by what it is, in the year it covers; an export that spans several years goes in the year it was made. Only documents that exist for taxes go under `Tax`.
 
+The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/Binance.csv`. Keep a date range in the name only when the file covers more than its folder's year, such as `Binance-2025-2026-transactions.csv`.
+
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
 
 When the records come through a Drive connector instead of the local folder, work in a temporary copy of the Finance folder with the same layout. The project's decisions name its place; ask when they do not. Download only what the calculation needs, run there, then upload new and changed state to `.personal-finance/` in Drive. Drive stays the record, and the copy can be thrown away. A connector may refuse to change files it did not create: then add a new file, such as a dated result or a decisions file beside the comparison, and say which older file it supersedes.
