@@ -111,6 +111,7 @@ Amounts are decimal strings. Floats are rejected.
 ```sh
 python3 scripts/tax_breakdown.py tax-breakdown-input.json --output tax-breakdown.json \
     --table by-year.csv --summary summary.md
+uv run scripts/draw_charts.py tax-breakdown.json --output-dir charts
 ```
 
 The result has these parts:
@@ -149,6 +150,8 @@ Exit codes: `0` when every check is matched, a rounding match or explained. `3` 
 4. Give years in progress separately and say they are not final.
 5. Name the employer's share beside the result.
 6. Report every check that is not matched in plain words, then the gaps.
+
+`scripts/draw_charts.py` draws the pie by kind, the bars by year and a pie of social insurance by part. It also writes `taxes-and-insurance.html`, where a click on a year shows that year's pie and amounts beside the bars. Send the page when the user wants to look at single years; see [charts.md](charts.md). The charts join the two taxes on investments into one part, and church tax joins the solidarity surcharge. The table keeps them apart.
 
 ## Rules and new years
 

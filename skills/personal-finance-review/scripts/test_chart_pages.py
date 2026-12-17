@@ -1,0 +1,65 @@
+"""Synthetic tests for the interactive pages; no personal records. They need only the standard library."""
+
+import json
+import re
+import unittest
+
+from charts.pages import PLACEHOLDER, fill, pages_for, tax_page_data
+from charts.style import HUES
+from test_chart_specs import tax_result, year_row
+
+ROWS = (year_row(2023, income_tax_on_salary=1000, pension=300, health=200, care=50, unemployment=40),
+        year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, pension=310, health=210, care=55, unemployment=45))
+
+
+def with_gross(result, *gross):
+    for row, amount in zip(result["rows"], gross):
+        row["gross_pay"], row["tax_office_charges"] = str(amount), "0"
+    result["totals"]["gross_pay"] = str(sum(gross))
+    return result
+
+
+def embedded(html):
+    found = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)
+    return json.loads(found.group(1))
+
+
+class TaxPageTests(unittest.TestCase):
+    def setUp(self):
+        self.result = with_gross(tax_result(*ROWS, charges="25"), 10000, 12000)
+
+    def test_one_page_for_a_tax_breakdown_and_none_for_other_results(self):
+        self.assertEqual([page["name"] for page in pages_for(self.result)], ["taxes-and-insurance"])
+        self.assertEqual(pages_for({"views": {}, "breakdowns": None}), [])
+        self.assertEqual(pages_for({"breakdowns": {"where_pay_went": []}}), [])
+
+    def test_years_and_all_years_carry_the_amounts_of_the_parts_present(self):
+        data = tax_page_data(self.result)
+        self.assertEqual([part["label"] for part in data["parts"]],
+                         ["Income tax on salary", "Tax on investment income (flat 25%)", "Pension insurance", "Health insurance",
+                          "Long-term care insurance", "Unemployment insurance"])
+        self.assertEqual([(year["label"], year["amounts"], year["gross"]) for year in data["years"]],
+                         [("2023", [1000.0, 0.0, 300.0, 200.0, 50.0, 40.0], 10000.0), ("2024", [1200.0, 80.0, 310.0, 210.0, 55.0, 45.0], 12000.0)])
+        self.assertEqual((data["all"]["label"], data["all"]["amounts"][0], data["all"]["gross"], data["all"]["charges"]),
+                         ("All years, 2023 to 2024", 2200.0, 22000.0, 25.0))
+
+    def test_a_part_has_the_same_color_as_in_the_pictures(self):
+        colors = {part["label"]: part["color"] for part in tax_page_data(self.result)["parts"]}
+        self.assertEqual((colors["Income tax on salary"], colors["Pension insurance"]), (HUES["blue"], HUES["yellow"]))
+
+    def test_page_holds_its_data_and_text_cannot_end_the_script(self):
+        page = pages_for(self.result)[0]["html"]
+        self.assertNotIn(PLACEHOLDER, page)
+        self.assertEqual(embedded(page), tax_page_data(self.result))
+        tricky = fill({"label": "</script><b>"})
+        self.assertNotIn("</script><b>", tricky)
+        self.assertEqual(embedded(tricky), {"label": "</script><b>"})
+
+    def test_page_loads_nothing_from_the_internet(self):
+        page = pages_for(self.result)[0]["html"]
+        self.assertNotRegex(page, r"(src|href)=\"https?:")
+        self.assertNotIn("import(", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

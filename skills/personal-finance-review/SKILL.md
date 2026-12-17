@@ -16,7 +16,7 @@ python3 scripts/finance_checks.py discover
 python3 scripts/finance_checks.py inventory --output /path/to/Finance/.personal-finance/source-inventory.json
 ```
 
-Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library, except one that you run with `uv run`: `scripts/read_payroll_certificates.py` needs pdfplumber.
+Paths to scripts in this skill are relative to its directory; use their absolute resolved paths when working elsewhere. Use an available bundled Python runtime if `python3` is unavailable. These helpers require only the standard library, except two that you run with `uv run`: `scripts/read_payroll_certificates.py` needs pdfplumber and `scripts/draw_charts.py` needs matplotlib.
 
 If several matching folders exist, resolve the intended one from the task or ask. If the local Drive folder is unavailable, use an available authorized Drive connector or ask for its location; do not create an empty replacement folder or use an unrelated directory.
 
@@ -39,6 +39,7 @@ When the records come through a Drive connector instead of the local folder, wor
 - Before fetching prices, read [price-sources.md](references/price-sources.md).
 - Before running the comparison engine `scripts/portfolio_model.py`, read [portfolio-model.md](references/portfolio-model.md) for its input, tax rules and outputs.
 - Before using the check helper `scripts/finance_checks.py`, read [check-inputs.md](references/check-inputs.md) for the input contract, evidence statuses and commands.
+- Before showing a chart, read [charts.md](references/charts.md) and draw it with `scripts/draw_charts.py`.
 
 Read only the references needed for the request. Use an available PDF or spreadsheet skill when its file-handling workflow is relevant. These instructions also work through ordinary local extraction and analysis tools; specialized tools are not required dependencies.
 
@@ -66,11 +67,12 @@ Label residual Purchases as an assumption. If a bank closing balance or another 
 
 ## Reports and updates
 
-For the user's portfolio-performance comparison, use the configured **90% VWCE / 10% interest-bearing cash** strategy. Load the project's funding history, account scope, required withdrawals, internal parking and tax profile, then calculate or resume it with `scripts/portfolio_model.py` as the dedicated reference describes. Both sides get the same dated money. Tax the benchmark under each year's rules, and give the actual side its real taxes, including tax settled through returns. Show realized and unrealized gains, interest, fees and taxes separately, wealth after tax and if sold today, money-weighted annual returns, the difference, and a market-fall case. Other requested benchmarks retain their own parameters; a monthly world-index plan with a fixed cash reserve is described in its own reference.
+For the user's portfolio-performance comparison, use the configured **90% VWCE / 10% interest-bearing cash** strategy. Load the project's funding history, account scope, required withdrawals, internal parking and tax profile, then calculate or resume it with `scripts/portfolio_model.py` as the dedicated reference describes. Both sides get the same dated money. Tax the benchmark under each year's rules, and give the actual side its real taxes, including tax settled through returns. Show realized and unrealized gains, interest, fees and taxes separately, wealth after tax and if sold today, money-weighted annual returns, the difference, a market-fall case, and the line chart of gain at each month end. Other requested benchmarks retain their own parameters; a monthly world-index plan with a fixed cash reserve is described in its own reference.
 
 Use concise tables for yearly income, deductions, returns, asset categories and checks as requested. A reconciliation table should show expected amount, calculated amount, difference, source and status. Cite the actual supporting records and price sources; do not expose personal data in repository fixtures.
 
 - Give every part-of-whole breakdown, such as where pay went or the parts of social insurance, a pie chart next to the table of exact amounts.
+- Draw the standard charts with `scripts/draw_charts.py`, so that a chart looks the same in every app: the pies, the stacked bars by year of a tax breakdown, and the gain lines of a comparison. For a tax breakdown it also writes a page where a click on a year shows that year's pie.
 - Explain a term, such as social insurance, with one worked example from the records that reproduces a recorded amount.
 - Show multi-year totals before single years, and use an example to explain why single years swing.
 

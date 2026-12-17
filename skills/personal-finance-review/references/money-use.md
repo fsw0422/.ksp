@@ -82,7 +82,7 @@ The input uses made-up numbers here. Add one object per year:
 The result has these parts:
 - `rows` for each year, and `totals`.
 - `averages` for the whole period first, then for each block.
-- `breakdowns`: `where_pay_went` and `social_insurance`, ready to draw as pies. Negative parts are left out of the pies but stay in the tables.
+- `breakdowns`: `where_pay_went` and `social_insurance`, ready to draw as pies. Negative parts are left out of the pies but stay in the tables. `scripts/draw_charts.py` draws both pies; see [charts.md](charts.md).
 - `checks`.
 
 | Check | Status when it fails | Meaning |

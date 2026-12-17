@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taxes and social insurance</title>
+<style>
+  /* Light only: no set of seven chart colors passes the color-blind checks on a dark background. */
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f9f9f9; --ink: #191919; --secondary: #666666;
+    --grid: #e7e7e7; --baseline: #c2c2c2; --border: rgba(11, 11, 11, 0.10);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body { margin: 0; background: var(--page); color: var(--ink); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 16px; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .bars { flex: 3 1 520px; min-width: 0; }
+  .split { flex: 2 1 340px; min-width: 0; }
+  @media (max-width: 860px) { .layout { flex-direction: column; } .bars, .split { flex-basis: auto; width: 100%; } }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: inherit; }
+  .tick { fill: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .year { cursor: pointer; outline: none; }
+  .year .hit { fill: transparent; }
+  .year:hover .hit, .year:focus-visible .hit { fill: rgba(11, 11, 11, 0.04); }
+  .year:focus-visible .hit { stroke: var(--ink); stroke-width: 1.5; }
+  .year.dim .segment { opacity: 0.3; }
+  .year .total { fill: var(--ink); font-size: 12px; text-anchor: middle; }
+  .year.chosen .label { font-weight: 700; fill: var(--ink); }
+  .split h2 { font-size: 16px; margin: 0 0 2px; }
+  .split .summary { color: var(--secondary); font-size: 13px; margin: 0 0 12px; }
+  .pie { max-width: 260px; margin: 0 auto 12px; }
+  .slice { stroke: var(--surface); stroke-width: 2; }
+  .slice-label { font-size: 13px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { color: var(--secondary); font-weight: 400; text-align: left; padding: 4px 0; }
+  td { padding: 5px 0; border-top: 1px solid var(--grid); }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; white-space: nowrap; }
+  tr.total td { font-weight: 600; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+  .note { color: var(--secondary); font-size: 12px; margin: 8px 0 0; }
+  button { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--baseline);
+           border-radius: 6px; padding: 4px 10px; cursor: pointer; margin-bottom: 12px; }
+  button:hover { background: var(--page); }
+  button[hidden] { display: none; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+         border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1 id="title"></h1>
+    <p class="subtitle" id="subtitle"></p>
+    <div class="layout">
+      <section class="bars" aria-label="Totals by year">
+        <svg id="bars" role="group"></svg>
+      </section>
+      <section class="split" aria-live="polite">
+        <button type="button" id="back" hidden>Show all years</button>
+        <h2 id="split-title"></h2>
+        <p class="summary" id="split-summary"></p>
+        <svg class="pie" id="pie" viewBox="-110 -110 220 220" role="img"></svg>
+        <table>
+          <thead><tr><th>Part</th><th class="num">Amount</th><th class="num">Share</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="note" id="note"></p>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script type="application/json" id="data">__PAGE_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const cents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const share = (part, total) => (total ? (100 * part / total).toFixed(1) + "%" : "");
+
+function el(name, attributes = {}, parent) {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function short(value, reach) {
+  if (value === 0) return "0";
+  if (reach >= 1e6) return value / 1e6 + "M";
+  if (reach >= 1e4) return value / 1e3 + "K";
+  return whole.format(value);
+}
+
+function label(value) {
+  return Math.abs(value) < 1e4 ? whole.format(value) : (value / 1e3).toFixed(1) + "K";
+}
+
+function niceStep(top, count) {
+  const raw = top / count, power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * power).find((step) => step >= raw);
+}
+
+const tip = document.getElementById("tip");
+function showTip(event, html) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const x = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px";
+  tip.style.top = Math.max(8, event.clientY - tip.offsetHeight - 10) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+/* Bars: one stacked column per year, square at the baseline, rounded at the top, a 2px gap between parts. */
+const W = 600, H = 380, LEFT = 44, RIGHT = 8, TOP = 24, BOTTOM = 30;
+const svg = document.getElementById("bars");
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+const totals = data.years.map((year) => sum(year.amounts));
+const step = niceStep(Math.max(...totals), 5);
+const ceiling = Math.ceil(Math.max(...totals) * 1.08 / step) * step;
+const y = (value) => TOP + (H - TOP - BOTTOM) * (1 - value / ceiling);
+for (let tick = 0; tick <= ceiling + 1e-9; tick += step) {
+  el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
+  el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = short(tick, ceiling);
+}
+const band = (W - LEFT - RIGHT) / data.years.length, barWidth = Math.min(24, band * 0.6), GAP = 2, CORNER = 4;
+const columns = data.years.map((year, index) => {
+  const centre = LEFT + band * (index + 0.5), left = centre - barWidth / 2;
+  const group = el("g", { class: "year", tabindex: 0, role: "button", "aria-pressed": "false",
+                          "aria-label": `${year.label}: total ${whole.format(totals[index])} ${data.currency}. Show its split.` }, svg);
+  el("rect", { class: "hit", x: centre - band / 2 + 2, y: TOP - 18, width: band - 4, height: H - TOP - BOTTOM + 18, rx: 6 }, group);
+  const present = year.amounts.map((amount, part) => [part, amount]).filter(([, amount]) => amount > 0);
+  let base = 0;
+  present.forEach(([part, amount], place) => {
+    const y0 = y(base), y1 = y(base + amount), last = place === present.length - 1;
+    const height = y0 - y1, shown = !last && height > 2 * GAP ? height - GAP : height;
+    const color = data.parts[part].color;
+    if (last) {
+      const r = Math.min(CORNER, height, barWidth / 2), right = left + barWidth;
+      el("path", { class: "segment", fill: color, d: `M${left},${y0} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${right - r} Q${right},${y1} ${right},${y1 + r} V${y0} Z` }, group);
+    } else {
+      el("rect", { class: "segment", fill: color, x: left, y: y0 - shown, width: barWidth, height: shown }, group);
+    }
+    base += amount;
+  });
+  el("text", { class: "total", x: centre, y: y(totals[index]) - 6 }, group).textContent = label(totals[index]);
+  el("text", { class: "tick label", x: centre, y: H - 10, "text-anchor": "middle" }, group).textContent = year.label;
+  group.addEventListener("click", () => choose(index));
+  group.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(index); }
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const next = (index + (event.key === "ArrowRight" ? 1 : -1) + data.years.length) % data.years.length;
+      columns[next].focus();
+    }
+    if (event.key === "Escape") choose(null);
+  });
+  group.addEventListener("mousemove", (event) => showTip(event, `<strong>${year.label}</strong><br>${whole.format(totals[index])} ${data.currency}`
+    + (year.gross ? `, ${share(totals[index], year.gross)} of gross pay` : "") + "<br>Click for the split"));
+  group.addEventListener("mouseleave", hideTip);
+  return group;
+});
+
+/* The split beside the bars: a pie and a table for the chosen year, or for all years. */
+function pieSlices(selection) {
+  const pie = document.getElementById("pie");
+  pie.replaceChildren();
+  const parts = selection.amounts.map((amount, part) => [part, amount]).filter(([, amount]) => amount > 0);
+  const total = sum(parts.map(([, amount]) => amount));
+  pie.setAttribute("aria-label", parts.map(([part, amount]) => `${data.parts[part].label} ${share(amount, total)}`).join(", "));
+  let angle = -Math.PI / 2;
+  for (const [part, amount] of parts) {
+    const sweep = 2 * Math.PI * amount / total, end = angle + sweep, info = data.parts[part];
+    const point = (a, r) => `${(r * Math.cos(a)).toFixed(3)},${(r * Math.sin(a)).toFixed(3)}`;
+    const shape = parts.length === 1 ? el("circle", { r: 100 }, pie)
+      : el("path", { d: `M0,0 L${point(angle, 100)} A100,100 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(end, 100)} Z` }, pie);
+    shape.setAttribute("class", "slice");
+    shape.setAttribute("fill", info.color);
+    shape.addEventListener("mousemove", (event) => showTip(event, `<strong>${info.label}</strong><br>${cents.format(amount)} ${data.currency}, ${share(amount, total)}`));
+    shape.addEventListener("mouseleave", hideTip);
+    if (sweep / (2 * Math.PI) >= 0.07) {
+      const middle = angle + sweep / 2;
+      el("text", { class: "slice-label", x: 64 * Math.cos(middle), y: 64 * Math.sin(middle), fill: info.ink }, pie).textContent = Math.round(100 * amount / total) + "%";
+    }
+    angle = end;
+  }
+  return { parts, total };
+}
+
+function tableRows(parts, total) {
+  const body = document.getElementById("rows");
+  body.replaceChildren();
+  const row = (cells, className) => {
+    const tr = document.createElement("tr");
+    if (className) tr.className = className;
+    cells.forEach(([html, numeric]) => { const td = document.createElement("td"); td.innerHTML = html; if (numeric) td.className = "num"; tr.appendChild(td); });
+    body.appendChild(tr);
+  };
+  const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  for (const [part, amount] of parts) {
+    const info = data.parts[part];
+    row([[`<span class="swatch" style="background:${info.color}"></span>${escape(info.label)}`], [cents.format(amount), true], [share(amount, total), true]]);
+  }
+  row([["Total"], [cents.format(total), true], [total ? "100.0%" : "", true]], "total");
+}
+
+function choose(index) {
+  const selection = index === null ? data.all : data.years[index];
+  columns.forEach((column, at) => {
+    column.classList.toggle("dim", index !== null && at !== index);
+    column.classList.toggle("chosen", at === index);
+    column.setAttribute("aria-pressed", String(at === index));
+  });
+  document.getElementById("back").hidden = index === null;
+  document.getElementById("split-title").textContent = selection.label;
+  const { parts, total } = pieSlices(selection);
+  document.getElementById("split-summary").textContent = `${cents.format(total)} ${data.currency}` +
+    (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
+  tableRows(parts, total);
+  document.getElementById("note").textContent = selection.charges
+    ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "";
+}
+
+document.title = data.title;
+document.getElementById("title").textContent = data.title;
+document.getElementById("subtitle").textContent = data.subtitle;
+document.getElementById("back").addEventListener("click", () => choose(null));
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
+choose(null);
+</script>
+</body>
+</html>

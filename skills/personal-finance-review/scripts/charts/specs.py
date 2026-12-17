@@ -1,0 +1,145 @@
+"""Which charts a result gets and what each one shows. Needs only the standard library; draw.py does the drawing.
+
+A part keeps its color in every chart. Parts that can touch never get two colors that are hard to tell apart,
+also when a part between them is zero: test_chart_specs.py checks this against style.CLASHES.
+"""
+
+from collections import Counter
+
+from finance_checks import InputError
+import money_use
+from taxes.report import INSURANCE_LABELS, TAX_LABELS
+
+from .style import ANY_NEIGHBOURS
+
+# Color, section of the result, kinds added together, and the label when more than one of the kinds is present.
+TAX_PARTS = (
+    ("blue", "taxes", ("income_tax_on_salary",), None),
+    ("aqua", "taxes", ("tax_on_investment_income", "income_tax_on_private_sale_gains"), "Tax on investment income and {gains}"),
+    ("red", "taxes", ("solidarity_surcharge", "church_tax"), "Solidarity surcharge and church tax"),
+    ("yellow", "social_insurance", ("pension",), None),
+    ("violet", "social_insurance", ("health",), None),
+    ("magenta", "social_insurance", ("care",), None),
+    ("green", "social_insurance", ("unemployment",), None),
+)
+INSURANCE_HUES = {"pension": "yellow", "health": "violet", "care": "magenta", "unemployment": "green", "other": "blue"}
+MONEY_USE_HUES = {
+    "where_pay_went": {"Purchases": "blue", "Investments": "aqua", "Income tax": "yellow", "Social insurance": "green",
+                       "Kept in everyday accounts": "red"},
+    "social_insurance": {money_use.INSURANCE_LABELS[part]: hue for part, hue in INSURANCE_HUES.items()},
+}
+BASIS = {"after_tax": "after taxes paid so far", "before_tax": "before tax"}
+MOST_SLICES = len(ANY_NEIGHBOURS)
+
+
+def years_of(period):
+    first, last = period["start"][:4], (period.get("end") or period.get("valuation_date"))[:4]
+    return first if first == last else f"{first} to {last}"
+
+
+def pie(name, title, subtitle, slices, notes=()):
+    shown = [item for item in slices if item["amount"] > 0]
+    if not shown:
+        raise InputError(f"{title}: nothing above zero to show")
+    return {"name": name, "kind": "pie", "title": title, "subtitle": subtitle, "slices": shown, "notes": list(notes)}
+
+
+def labeled_slices(items, hues):
+    """Slices from a result's [{label, amount}] list. Past five, the smallest become Other: more colors could not all touch."""
+    slices = [{"label": item["label"], "amount": float(item["amount"]), "hue": hues.get(item["label"])} for item in items]
+    if len(slices) > MOST_SLICES:
+        keep = sorted(slices, key=lambda item: -item["amount"])[:MOST_SLICES - 1]
+        rest = sum(item["amount"] for item in slices if item not in keep)
+        slices = [item for item in slices if item in keep] + [{"label": "Other", "amount": rest, "hue": "other"}]
+    free = [hue for hue in ANY_NEIGHBOURS if hue not in {item["hue"] for item in slices}]
+    for item in slices:
+        item["hue"] = item["hue"] or free.pop(0)
+    return slices
+
+
+def tax_parts(result):
+    """The parts of the tax charts in drawing order, with the label that fits the kinds present."""
+    labels, totals = {**TAX_LABELS, **INSURANCE_LABELS}, result["totals"]
+    parts = []
+    for hue, section, kinds, joined in TAX_PARTS:
+        present = [kind for kind in kinds if float(totals[section][kind]) > 0]
+        label = joined if len(present) > 1 else labels[(present or kinds)[0]]
+        parts.append({"label": label.format(gains=result.get("private_sale_gains_label", "private sale gains")),
+                      "hue": hue, "section": section, "kinds": kinds})
+    return parts
+
+
+def part_amount(values, part):
+    return sum(float(values[part["section"]][kind]) for kind in part["kinds"])
+
+
+def tax_charts(result):
+    parts, totals, rows = tax_parts(result), result["totals"], result["rows"]
+    years, currency = years_of(result["period"]), result["currency"]
+    slices = [{"label": part["label"], "hue": part["hue"], "amount": part_amount(totals, part)} for part in parts]
+    series = [{"label": part["label"], "hue": part["hue"], "values": [part_amount(row, part) for row in rows]} for part in parts]
+    charges = float(totals.get("tax_office_charges", 0))
+    notes = [f"Tax-office charges of {currency} {charges:,.2f} are in the table, not in the chart."] if charges else []
+    basis = f"{currency}, tax years with a final assessment, your share of social insurance"
+    return [
+        pie("taxes-and-insurance-by-kind", f"Taxes and social insurance by kind, {years}", basis, slices, notes),
+        {"name": "taxes-and-insurance-by-year", "kind": "stacked_bar", "title": f"Taxes and social insurance by year, {years}",
+         "subtitle": basis, "categories": [str(row["year"]) for row in rows],
+         "series": [item for item in series if any(item["values"])], "notes": notes},
+        pie("social-insurance-by-part", f"Social insurance by part, {years}", f"{currency}, your share",
+            [item for item, part in zip(slices, parts) if part["section"] == "social_insurance"]),
+    ]
+
+
+def money_use_charts(result):
+    years, currency, found = years_of(result["period"]), result["currency"], result["breakdowns"]
+    return [
+        pie("where-pay-went", f"Where pay went, {years}", f"{currency}, parts above zero",
+            labeled_slices(found["where_pay_went"], MONEY_USE_HUES["where_pay_went"])),
+        pie("social-insurance-by-part", f"Social insurance by part, {years}", f"{currency}, your share",
+            labeled_slices(found["social_insurance"], MONEY_USE_HUES["social_insurance"])),
+    ]
+
+
+def series_notes(series):
+    rows, notes = series["rows"], []
+    reasons = Counter(reason for row in rows for reason in row.get("unknown", []))
+    if series["unknown_month_ends"]:
+        why = "; ".join(f"{reason}, {count} times" for reason, count in reasons.most_common(3))
+        notes.append(f"Your line has gaps: no known value at {series['unknown_month_ends']} of {len(rows)} month ends ({why}).")
+    supplied = ", ".join(f"{item['account']} ({item['evidence']})" for item in series["account_value_sources"])
+    if supplied:
+        notes.append(f"Values of whole accounts, not rebuilt from trades, are used for: {supplied}.")
+    return notes
+
+
+def comparison_charts(result):
+    series = result.get("month_end_series")
+    if not series:
+        raise InputError("This comparison has no month_end_series; run it again with the current portfolio_model.py")
+    rows = series["rows"]
+    benchmark = (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"]
+
+    def gains(name):
+        return [None if row[name] is None else float(row[name]) for row in rows]
+
+    return [{
+        "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
+        "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
+        "x": [row["date"] for row in rows],
+        "series": [{"label": "You", "hue": "blue", "values": gains("actual_gain")},
+                   {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain")}],
+        "notes": series_notes(series),
+    }]
+
+
+def charts_for(result):
+    """The standard charts of a comparison, a tax breakdown or a money-use result."""
+    found = result.get("breakdowns") or {}
+    if "views" in result:
+        return comparison_charts(result)
+    if "by_kind" in found:
+        return tax_charts(result)
+    if "where_pay_went" in found:
+        return money_use_charts(result)
+    raise InputError("Unknown result: expected a comparison, a tax breakdown or a money-use result")

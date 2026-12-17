@@ -33,6 +33,8 @@ Engine settings: `benchmark.reserve_amount`, `"invest_schedule": "monthly"`, `bu
 
 Start with the period, valuation date, scope and tax basis. Then one table with columns **You**, **Plan** and **Difference**: net money in, value after tax paid, gain, annual return (money-weighted), taxes paid, and tax and value if sold today.
 
+Then show the line chart of gain at each month end, drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). Say where your line has gaps and which values are estimates.
+
 Add what the request needs:
 
 - What your value consists of, by account.
@@ -57,4 +59,4 @@ The comparison's folder is `.personal-finance/comparisons/world-index-plan/`:
 
 The builder is `.personal-finance/analysis/build_world_index_plan_input.py`; its other inputs are under `.personal-finance/inputs/`.
 
-To resume, read `latest-saved.json` first. It is a dated result, not live data. For a new date: add the new export, price file and valuation file, add the new month ends to the month-end prices and account values, point `plan.json` at them, run the builder and the engine, keep the earlier result file, update `latest-saved.json`, and explain what changed since the previous result.
+To resume, read `latest-saved.json` first. It is a dated result, not live data. For a new date: add the new export, price file and valuation file, add the new month ends to the month-end prices and account values, point `plan.json` at them, run the builder and the engine, keep the earlier result file, update `latest-saved.json`, and explain what changed since the previous result. Draw the chart again from the new result.

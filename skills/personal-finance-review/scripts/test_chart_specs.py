@@ -1,0 +1,160 @@
+"""Synthetic tests for the chart specs, colors and number labels; no personal records."""
+
+from itertools import combinations
+import unittest
+
+from charts.numbers import compact, tick_label
+from charts.specs import INSURANCE_HUES, MONEY_USE_HUES, TAX_PARTS, charts_for, labeled_slices
+from charts.style import ANY_NEIGHBOURS, CLASHES, HUES
+from finance_checks import InputError
+from portfolio.compare import compare
+from portfolio_fixtures import deposit, model, trade
+
+TAX_KINDS = ("income_tax_on_salary", "income_tax_on_private_sale_gains", "tax_on_investment_income", "solidarity_surcharge", "church_tax")
+INSURANCE_PARTS = ("pension", "health", "care", "unemployment")
+
+
+def year_row(year, **amounts):
+    return {"year": year, "taxes": {kind: str(amounts.get(kind, 0)) for kind in TAX_KINDS},
+            "social_insurance": {part: str(amounts.get(part, 0)) for part in INSURANCE_PARTS}}
+
+
+def tax_result(*rows, charges="0"):
+    totals = year_row(None)
+    for section in ("taxes", "social_insurance"):
+        totals[section] = {kind: str(sum(float(row[section][kind]) for row in rows)) for kind in totals[section]}
+    return {"currency": "EUR", "period": {"start": f"{rows[0]['year']}-01-01", "end": f"{rows[-1]['year']}-12-31"},
+            "private_sale_gains_label": "crypto gains", "rows": list(rows), "totals": {**totals, "tax_office_charges": charges},
+            "breakdowns": {"by_kind": [], "social_insurance": []}}
+
+
+def clashes_in_ring(hues):
+    ring = list(zip(hues, hues[1:] + hues[:1])) if len(hues) > 2 else list(zip(hues, hues[1:]))
+    return [pair for pair in ring if frozenset(pair) in CLASHES]
+
+
+class ColorTests(unittest.TestCase):
+    def test_tax_parts_never_touch_in_clashing_colors_whichever_optional_parts_are_zero(self):
+        hues = [part[0] for part in TAX_PARTS]
+        salary, investments, surcharges = hues[:3]
+        for dropped in ((), (investments,), (surcharges,), (investments, surcharges), (salary, investments, surcharges)):
+            self.assertEqual(clashes_in_ring([hue for hue in hues if hue not in dropped]), [], dropped)
+
+    def test_insurance_parts_never_clash_with_one_part_missing(self):
+        hues = [INSURANCE_HUES[part] for part in INSURANCE_PARTS]
+        for dropped in (None, *hues):
+            self.assertEqual(clashes_in_ring([hue for hue in hues if hue != dropped]), [], dropped)
+        self.assertEqual(clashes_in_ring(hues + [INSURANCE_HUES["other"]]), [])
+
+    def test_colors_that_may_touch_in_any_order_have_no_clash(self):
+        self.assertFalse([pair for pair in combinations(ANY_NEIGHBOURS, 2) if frozenset(pair) in CLASHES])
+        self.assertLessEqual(set(MONEY_USE_HUES["where_pay_went"].values()), set(ANY_NEIGHBOURS))
+
+    def test_every_color_is_a_documented_hue_used_once_per_chart(self):
+        hues = [part[0] for part in TAX_PARTS]
+        self.assertEqual(len(set(hues)), len(hues))
+        self.assertLessEqual(set(hues) | set(INSURANCE_HUES.values()), set(HUES))
+
+
+class NumberLabelTests(unittest.TestCase):
+    def test_value_labels_are_short(self):
+        self.assertEqual([compact(value) for value in (922.1, 9500, 60349, 1250000, -27666.42)],
+                         ["922", "9,500", "60.3K", "1.25M", "\u221227.7K"])
+
+    def test_axis_ticks_share_one_style(self):
+        self.assertEqual([tick_label(value, 60000) for value in (0, 2500, 20000, -20000)], ["0", "2.5K", "20K", "\u221220K"])
+        self.assertEqual([tick_label(value, 8000) for value in (0, 2000, 8000)], ["0", "2,000", "8,000"])
+        self.assertEqual(tick_label(1500000, 2000000), "1.5M")
+
+
+class TaxChartTests(unittest.TestCase):
+    ROWS = (year_row(2023, income_tax_on_salary=1000, solidarity_surcharge=10, pension=300, health=200, care=50, unemployment=40),
+            year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, income_tax_on_private_sale_gains=20,
+                     solidarity_surcharge=12, pension=310, health=210, care=55, unemployment=45))
+
+    def test_three_charts_with_the_same_color_for_a_part(self):
+        by_kind, by_year, insurance = charts_for(tax_result(*self.ROWS))
+        self.assertEqual([chart["name"] for chart in (by_kind, by_year, insurance)],
+                         ["taxes-and-insurance-by-kind", "taxes-and-insurance-by-year", "social-insurance-by-part"])
+        self.assertEqual([(item["label"], item["amount"]) for item in by_kind["slices"]][:3],
+                         [("Income tax on salary", 2200.0), ("Tax on investment income and crypto gains", 100.0), ("Solidarity surcharge", 22.0)])
+        colors = {item["label"]: item["hue"] for item in by_kind["slices"]}
+        self.assertEqual({item["label"]: item["hue"] for item in by_year["series"]}, colors)
+        self.assertEqual([(item["label"], item["hue"]) for item in insurance["slices"]],
+                         [(label, colors[label]) for label in ("Pension insurance", "Health insurance", "Long-term care insurance", "Unemployment insurance")])
+
+    def test_years_are_stacked_by_part_and_a_part_that_is_zero_everywhere_is_left_out(self):
+        by_year = charts_for(tax_result(*self.ROWS))[1]
+        self.assertEqual(by_year["categories"], ["2023", "2024"])
+        values = {item["label"]: item["values"] for item in by_year["series"]}
+        self.assertEqual(values["Tax on investment income and crypto gains"], [0.0, 100.0])
+        self.assertEqual(values["Pension insurance"], [300.0, 310.0])
+        self.assertEqual(len(by_year["series"]), 7)
+        salary_only = charts_for(tax_result(year_row(2024, income_tax_on_salary=1, pension=1)))[1]
+        self.assertEqual([item["label"] for item in salary_only["series"]], ["Income tax on salary", "Pension insurance"])
+
+    def test_label_names_the_kinds_that_are_present(self):
+        def labels(**amounts):
+            return [item["label"] for item in charts_for(tax_result(year_row(2024, pension=1, **amounts)))[0]["slices"]]
+
+        self.assertEqual(labels(income_tax_on_private_sale_gains=5), ["Income tax on crypto gains", "Pension insurance"])
+        self.assertEqual(labels(tax_on_investment_income=5), ["Tax on investment income (flat 25%)", "Pension insurance"])
+        self.assertEqual(labels(solidarity_surcharge=5, church_tax=5), ["Solidarity surcharge and church tax", "Pension insurance"])
+        self.assertEqual(labels(church_tax=5), ["Church tax", "Pension insurance"])
+
+    def test_charges_outside_the_chart_are_noted(self):
+        self.assertEqual(charts_for(tax_result(*self.ROWS))[0]["notes"], [])
+        note = charts_for(tax_result(*self.ROWS, charges="25.5"))[0]["notes"][0]
+        self.assertIn("EUR 25.50", note)
+
+
+class MoneyUseChartTests(unittest.TestCase):
+    RESULT = {"currency": "EUR", "period": {"start": "2023-01-01", "end": "2024-12-31"}, "breakdowns": {
+        "where_pay_went": [{"label": "Purchases", "amount": "350.00"}, {"label": "Income tax", "amount": "150.00"}],
+        "social_insurance": [{"label": "Pension", "amount": "90.00"}, {"label": "Health", "amount": "70.00"}]}}
+
+    def test_two_pies_and_a_part_keeps_its_color_when_another_part_is_missing(self):
+        where, insurance = charts_for(self.RESULT)
+        self.assertEqual((where["name"], where["title"]), ("where-pay-went", "Where pay went, 2023 to 2024"))
+        self.assertEqual([(item["label"], item["hue"], item["amount"]) for item in where["slices"]],
+                         [("Purchases", "blue", 350.0), ("Income tax", "yellow", 150.0)])
+        self.assertEqual([item["hue"] for item in insurance["slices"]], ["yellow", "violet"])
+
+    def test_more_than_five_parts_fold_the_smallest_into_other(self):
+        items = [{"label": f"Part {number}", "amount": str(number)} for number in range(1, 8)]
+        slices = labeled_slices(items, {})
+        self.assertEqual([item["label"] for item in slices], ["Part 4", "Part 5", "Part 6", "Part 7", "Other"])
+        self.assertEqual((slices[-1]["amount"], slices[-1]["hue"]), (6.0, "other"))
+        self.assertEqual([item["hue"] for item in slices[:4]], list(ANY_NEIGHBOURS[:4]))
+
+
+class ComparisonChartTests(unittest.TestCase):
+    PRICES = [("2024-01-02", "10"), ("2024-01-31", "12"), ("2024-02-29", "15"), ("2024-03-28", "20")]
+
+    def result(self, asset):
+        events = [deposit("2024-01-02", "1000"), trade("2024-01-02", "buy", asset, "90", "-900")]
+        return compare(model(events, self.PRICES, {asset: {"price": "20", "category": "equities", "tax_class": "equity_fund"}}), None)
+
+    def test_gain_lines_for_both_sides(self):
+        chart, = charts_for(self.result("FUND"))
+        self.assertEqual((chart["name"], chart["kind"], chart["x"]), ("gain-by-month", "line", ["2024-01-31", "2024-02-29", "2024-03-28"]))
+        self.assertEqual([(item["label"], item["hue"], item["values"]) for item in chart["series"]],
+                         [("You", "blue", [180.0, 450.0, 900.0]), ("Fund", "orange", [180.0, 450.0, 900.0])])
+        self.assertIn("before tax", chart["subtitle"])
+        self.assertEqual(chart["notes"], [])
+
+    def test_unknown_months_are_gaps_with_a_note(self):
+        chart, = charts_for(self.result("A"))
+        self.assertEqual(chart["series"][0]["values"], [None, None, 900.0])
+        self.assertEqual(chart["notes"], ["Your line has gaps: no known value at 2 of 3 month ends (broker: no price within 7 days for A, 2 times)."])
+
+    def test_results_without_charts_are_rejected(self):
+        old_result = self.result("FUND")
+        del old_result["month_end_series"]
+        for result in (old_result, {"rows": []}):
+            with self.assertRaises(InputError):
+                charts_for(result)
+
+
+if __name__ == "__main__":
+    unittest.main()

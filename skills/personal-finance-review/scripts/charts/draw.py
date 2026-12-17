@@ -1,0 +1,186 @@
+"""Draw one chart spec to an image file with matplotlib.
+
+Every picture has the same size, font and colors, so a chart looks the same wherever it is shown.
+"""
+
+from datetime import date
+import math
+import textwrap
+
+import matplotlib
+
+matplotlib.use("Agg")
+from matplotlib import dates as mdates  # noqa: E402
+from matplotlib import pyplot as plt  # noqa: E402
+from matplotlib.patches import PathPatch, Rectangle  # noqa: E402
+from matplotlib.path import Path as Outline  # noqa: E402
+from matplotlib.ticker import FuncFormatter  # noqa: E402
+
+from . import style  # noqa: E402
+from .numbers import compact, tick_label  # noqa: E402
+
+plt.rcParams["font.family"] = "DejaVu Sans"  # ships with matplotlib, so it is the same on every computer
+LEFT, RIGHT, KEY_WIDTH, COLUMN = 0.62, 0.3, 2.75, 0.78  # inches; a key is the list of parts beside a plot
+
+
+def frame(spec, key_rows=0):
+    """A figure with the title, subtitle and notes in place. Returns it with the bottom and top of the plot area in inches."""
+    fig = plt.figure(figsize=(style.WIDTH_IN, style.HEIGHT_IN), dpi=style.DPI, facecolor=style.SURFACE)
+    x = LEFT / style.WIDTH_IN
+    fig.text(x, 1 - 0.36 / style.HEIGHT_IN, spec["title"], fontsize=13, fontweight="bold", color=style.INK)
+    fig.text(x, 1 - 0.60 / style.HEIGHT_IN, spec["subtitle"], fontsize=9, color=style.SECONDARY)
+    lines = [line for note in spec.get("notes", []) for line in textwrap.wrap(note, 118)]
+    for index, line in enumerate(reversed(lines)):
+        fig.text(x, (0.13 + 0.15 * index) / style.HEIGHT_IN, line, fontsize=7.5, color=style.SECONDARY)
+    return fig, 0.13 + 0.15 * len(lines) + 0.1, style.HEIGHT_IN - 0.82 - 0.24 * key_rows
+
+
+def axes(fig, left, bottom, width, height):
+    return fig.add_axes([left / style.WIDTH_IN, bottom / style.HEIGHT_IN, width / style.WIDTH_IN, height / style.HEIGHT_IN])
+
+
+def quiet(ax, reach):
+    """Hairline grid, no box, small gray tick labels, and a baseline at zero."""
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.grid(axis="y", color=style.GRID, linewidth=style.HAIRLINE)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, labelsize=8.5, labelcolor=style.SECONDARY)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: tick_label(value, reach)))
+    ax.axhline(0, color=style.BASELINE, linewidth=style.HAIRLINE, zorder=1.5)
+
+
+def swatch(fig, x, y, hue):
+    """A small colored square at a place given in inches."""
+    side = 0.11
+    fig.add_artist(Rectangle((x / style.WIDTH_IN, (y - side / 2) / style.HEIGHT_IN), side / style.WIDTH_IN, side / style.HEIGHT_IN,
+                             transform=fig.transFigure, facecolor=style.HUES[hue], linewidth=0))
+
+
+def key(fig, x, top, entries, width=KEY_WIDTH, columns=()):
+    """A list of parts beside the plot: swatch, name and right-aligned figures. Returns the place of the next row."""
+    def figure_x(index, count):
+        return (x + width - COLUMN * (count - 1 - index)) / style.WIDTH_IN
+
+    y = top
+    for index, column in enumerate(columns):
+        fig.text(figure_x(index, len(columns)), y / style.HEIGHT_IN, column, fontsize=8, color=style.SECONDARY, ha="right", va="center")
+    y -= 0.26 if columns else 0
+    for entry in entries:
+        figures = entry.get("figures", [])
+        room = width - 0.2 - COLUMN * len(figures)  # inches left for the name; a character takes about 0.075
+        lines = textwrap.wrap(entry["label"], int(room / 0.075))
+        y -= 0.07 * (len(lines) - 1)  # a name on two lines needs a taller row, with everything centered in it
+        if entry.get("hue"):
+            swatch(fig, x, y, entry["hue"])
+        fig.text((x + 0.2) / style.WIDTH_IN, y / style.HEIGHT_IN, "\n".join(lines), fontsize=8.5, color=style.INK, va="center", linespacing=1.25)
+        for index, figure in enumerate(figures):
+            fig.text(figure_x(index, len(figures)), y / style.HEIGHT_IN, figure, fontsize=8.5, color=style.INK, ha="right", va="center")
+        y -= 0.27 + 0.07 * (len(lines) - 1)
+    return y
+
+
+def draw_line(spec, fig, bottom, top):
+    ax = axes(fig, LEFT, bottom + 0.28, style.WIDTH_IN - LEFT - RIGHT, top - bottom - 0.28)
+    days = [date.fromisoformat(day) for day in spec["x"]]
+    known = [value for item in spec["series"] for value in item["values"] if value is not None]
+    ends = []
+    for item in spec["series"]:
+        color = style.HUES[item["hue"]]
+        values = [math.nan if value is None else value for value in item["values"]]
+        ax.plot(days, values, color=color, linewidth=style.LINE, solid_capstyle="round", solid_joinstyle="round", label=item["label"])
+        last = max(index for index, value in enumerate(item["values"]) if value is not None)
+        ax.plot([days[last]], [values[last]], "o", color=color, markersize=style.MARKER + style.GAP,
+                markeredgecolor=style.SURFACE, markeredgewidth=style.GAP, zorder=3)
+        ends.append((days[last], values[last]))
+    quiet(ax, max(abs(value) for value in known))
+    span = (days[-1] - days[0]).days or 1
+    ax.set_xlim(mdates.date2num(days[0]) - span * 0.01, mdates.date2num(days[-1]) + span * 0.085)
+    locator = mdates.AutoDateLocator(minticks=4, maxticks=9)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=len(spec["series"]), frameon=False, fontsize=8.5,
+              labelcolor=style.SECONDARY, handlelength=1.6, borderaxespad=0, columnspacing=1.8)
+    label_ends(ax, ends)
+
+
+def label_ends(ax, ends):
+    """A value beside each line's end, unless two ends are so close that the labels would collide."""
+    heights = sorted(ax.transData.transform((mdates.date2num(day), value))[1] for day, value in ends)
+    room = 13 / 72 * ax.figure.dpi
+    if any(upper - lower < room for lower, upper in zip(heights, heights[1:])):
+        return
+    for day, value in ends:
+        ax.annotate(compact(value), (day, value), xytext=(8, 0), textcoords="offset points", va="center", fontsize=8.5, color=style.INK)
+
+
+def rounded_top(left, right, bottom, top, corner_x, corner_y):
+    """A bar outline that is square at the baseline and rounded at its data end."""
+    corner_y = min(corner_y, top - bottom)
+    points = [(left, bottom), (left, top - corner_y), (left, top), (left + corner_x, top), (right - corner_x, top),
+              (right, top), (right, top - corner_y), (right, bottom), (left, bottom)]
+    codes = [Outline.MOVETO, Outline.LINETO, Outline.CURVE3, Outline.CURVE3, Outline.LINETO, Outline.CURVE3, Outline.CURVE3,
+             Outline.LINETO, Outline.CLOSEPOLY]
+    return Outline(points, codes)
+
+
+def draw_stacked(spec, fig, bottom, top):
+    width, height = style.WIDTH_IN - LEFT - RIGHT - KEY_WIDTH - 0.35, top - bottom - 0.3
+    ax = axes(fig, LEFT, bottom + 0.3, width, height)
+    count = len(spec["categories"])
+    totals = [sum(item["values"][index] for item in spec["series"]) for index in range(count)]
+    ax.set_xlim(-0.6, count - 0.4)
+    ax.set_ylim(0, max(totals) * 1.1)
+    quiet(ax, max(totals))
+    x_per_point, y_per_point = count / (width * 72), max(totals) * 1.1 / (height * 72)
+    half, gap = style.BAR / 2 * x_per_point, style.GAP * y_per_point
+    for index in range(count):
+        parts = [(item["hue"], item["values"][index]) for item in spec["series"] if item["values"][index] > 0]
+        base = 0.0
+        for place, (hue, value) in enumerate(parts):
+            color, end = style.HUES[hue], base + value
+            if place == len(parts) - 1:
+                outline = rounded_top(index - half, index + half, base, end, style.CORNER * x_per_point, style.CORNER * y_per_point)
+                ax.add_patch(PathPatch(outline, facecolor=color, linewidth=0, zorder=2))
+            else:  # a gap in the surface color separates touching parts; a part too thin for it keeps its full height
+                shown = value - gap if value > 2 * gap else value
+                ax.add_patch(Rectangle((index - half, base), 2 * half, shown, facecolor=color, linewidth=0, zorder=2))
+            base = end
+        ax.text(index, totals[index] + 4 * y_per_point, compact(totals[index]), ha="center", va="bottom", fontsize=8, color=style.INK)
+    ax.set_xticks(range(count), spec["categories"])
+    entries = [{"label": item["label"], "hue": item["hue"]} for item in reversed(spec["series"])]
+    key(fig, LEFT + width + 0.4, top - 0.1, entries)
+
+
+def draw_pie(spec, fig, bottom, top):
+    size = top - bottom
+    ax = axes(fig, LEFT - 0.3, bottom, size, size)
+    slices, total = spec["slices"], sum(item["amount"] for item in spec["slices"])
+    wedges, _ = ax.pie([item["amount"] for item in slices], colors=[style.HUES[item["hue"]] for item in slices], startangle=90,
+                       counterclock=False, wedgeprops={"linewidth": style.GAP, "edgecolor": style.SURFACE})
+    for wedge, item in zip(wedges, slices):
+        if item["amount"] / total >= 0.07:  # a share is printed only where it fits inside the slice
+            angle = math.radians((wedge.theta1 + wedge.theta2) / 2)
+            ink = style.DARK_LABEL if item["hue"] in style.DARK_LABEL_ON else style.LABEL_ON_FILL
+            ax.text(0.68 * math.cos(angle), 0.68 * math.sin(angle), f"{item['amount'] / total:.0%}", ha="center", va="center",
+                    fontsize=8.5, color=ink)
+    entries = [{"label": item["label"], "hue": item["hue"], "figures": [f"{item['amount']:,.0f}", f"{item['amount'] / total:.1%}"]}
+               for item in slices]
+    x = LEFT + size
+    width = style.WIDTH_IN - RIGHT - x
+    y = key(fig, x, top - 0.25, entries, width, columns=("Amount", "Share"))
+    fig.add_artist(plt.Line2D([x / style.WIDTH_IN, (x + width) / style.WIDTH_IN], [(y + 0.14) / style.HEIGHT_IN] * 2,
+                              color=style.GRID, linewidth=style.HAIRLINE))
+    key(fig, x, y - 0.02, [{"label": "Total", "figures": [f"{total:,.0f}", "100.0%"]}], width)
+
+
+DRAWERS = {"line": (draw_line, 1), "stacked_bar": (draw_stacked, 0), "pie": (draw_pie, 0)}
+
+
+def draw(spec, path):
+    """Write one chart to path; the file ending chooses PNG or SVG."""
+    drawer, key_rows = DRAWERS[spec["kind"]]
+    fig, bottom, top = frame(spec, key_rows)
+    drawer(spec, fig, bottom, top)
+    fig.savefig(path, dpi=style.DPI, facecolor=style.SURFACE)
+    plt.close(fig)

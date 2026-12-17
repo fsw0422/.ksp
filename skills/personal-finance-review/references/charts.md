@@ -1,0 +1,56 @@
+# Charts
+
+`scripts/draw_charts.py` draws the standard charts of a result as PNG files. Every picture has the same size, font and colors on every computer, so a chart looks the same in every app. Show the picture; do not draw the chart again by other means.
+
+```sh
+uv run scripts/draw_charts.py comparison-2026-12-15-after-tax.json --output-dir charts
+```
+
+It needs matplotlib, which `uv` installs for the run. `--format svg` writes SVG files instead. The command prints the files it wrote and each chart's notes.
+
+A page (`.html`) is one file that works offline, with its data inside; open it in a browser. Send it as a file. A picture cannot be clicked, so the pictures stay for places that show only images.
+
+## Which charts a result gets
+
+| Result of | File | Chart |
+|---|---|---|
+| `portfolio_model.py` | `gain-by-month` | Lines: your gain and the benchmark's at each month end. Gain is value minus net money in |
+| `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
+| | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
+| | `social-insurance-by-part` | Pie |
+| | `taxes-and-insurance.html` | A page: the bars by year, and beside them the pie and amounts of the year you click, or of all years |
+| `money_use.py` | `where-pay-went`, `social-insurance-by-part` | Pies |
+
+Show each chart next to its table of exact amounts. A chart never replaces the table.
+
+## Read a chart correctly
+
+- **Gaps in your line.** A month end is drawn only when every account's value is known. The note under the chart says how many month ends are unknown and why. Example: "old_broker: no account value for this day, 11 times" means the account has no known value before its first statement, so your line starts later. To close a gap, supply prices or account values; see "Month-end series" in [portfolio-model.md](portfolio-model.md).
+- **Estimates.** The note names the accounts whose values were supplied as a whole. Say which of them are estimates.
+- **Joined parts in the tax charts.** The colors can keep seven parts apart. So tax on investment income and tax on private sale gains are one part, and church tax joins the solidarity surcharge. The label names what is inside, for example "Tax on investment income and crypto gains". The table keeps them apart.
+- **Left out.** Tax-office charges and negative parts are not drawn. A note says so, and the tables keep them.
+
+## Draw again instead of storing
+
+A chart is made from the result file only. Save the result with the project's state and draw the charts into the temporary copy when they are needed. A comparison saved before `month_end_series` existed has no chart: run the engine again first.
+
+## The tax page
+
+- Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
+- The share of gross pay leaves out tax-office charges; the page says so when a year has them. The result's own share includes them, so it can be 0.1 points higher.
+- The page has a light background only. No set of seven chart colors passes the color-blind checks on a dark background.
+
+## Change a chart
+
+- What each chart shows is in `scripts/charts/specs.py`. Drawing is in `scripts/charts/draw.py`. Colors and sizes are in `scripts/charts/style.py`.
+- A page's data is made in `scripts/charts/pages.py`; its layout and clicks are in `scripts/charts/tax_page.html`, plain HTML and JavaScript with no outside libraries.
+- A part keeps its color in every chart. For example, pension insurance is always yellow.
+- Two parts that touch must never get a pair of colors from `CLASHES`. Those pairs are too alike, for colour-blind readers or for everyone; the list comes from the palette's validator. The five colors in `ANY_NEIGHBOURS` may touch in any order.
+- A part between two others can be zero. Example: in a year without solidarity surcharge, tax on investments sits directly on pension insurance, so that pair must not clash either. `test_chart_specs.py` checks these cases.
+- For a new kind of result, add a function to `specs.py` that returns chart specs, name it in `charts_for`, and add a test with made-up numbers.
+
+`test_chart_specs.py` and `test_chart_pages.py` need only the standard library. The drawing test needs matplotlib and is skipped without it:
+
+```sh
+uv run --no-project --with matplotlib python -m unittest discover -s scripts -p 'test_draw_charts.py'
+```

@@ -63,7 +63,7 @@ Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `
 
 ## Month-end series
 
-`month_end_series` has a row for the last day of each month and a last row for the valuation date. A row holds `net_money_in`, `actual_value`, `benchmark_value` and both gains (value minus net money in). Its `basis` is `after_tax` with German tax and `before_tax` without.
+`month_end_series` has a row for the last day of each month and a last row for the valuation date. A row holds `net_money_in`, `actual_value`, `benchmark_value` and both gains (value minus net money in). Its `basis` is `after_tax` with German tax and `before_tax` without. `scripts/draw_charts.py` draws it as the gain lines; see [charts.md](charts.md).
 
 The benchmark is known for every row. Your side is put together account by account:
 
@@ -81,7 +81,7 @@ When a price or an account value is missing, that row's `actual_value` is `null`
                                   "source": "Annual statement 2021", "evidence": "independent"}}
 ```
 
-`price_history` takes, for each asset, the same forms as `benchmark.prices`: a CSV `file` with `price_column`, or `points`. Example: `old_broker` is known only by its cash statement and one annual statement. With the input above, December 2021 is known and its other month ends are not.
+`price_history` takes, for each asset, the same forms as `benchmark.prices`: a CSV `file` with `price_column`, or `points`. Example: `old_broker` is known only by its cash statement and one annual statement. With the input above, December 2021 is known and its other month ends are not, so the chart's line has gaps there.
 
 ## Limits
 

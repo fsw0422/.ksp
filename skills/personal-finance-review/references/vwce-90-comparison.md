@@ -45,6 +45,8 @@ Start with the period, valuation date, scope and tax basis. Then one table with 
 | Annual return | Money-weighted (XIRR), after tax paid and if sold today |
 | After a 50% market fall | Cash unchanged; state which assets fall |
 
+Then show the line chart of gain at each month end, drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The project's builder must pass `price_history`, and `account_values` where an account is known only by its total result. Without them your line has gaps: say so, and see "Month-end series" in [portfolio-model.md](portfolio-model.md).
+
 When the user asks about realized results, add a short per-asset table of gains and losses. Show the before-tax view only as a labeled reference.
 
 Explain reinvestment when asked. A sale fixes its realized gain once. Reinvesting the proceeds is internal and starts a new cost basis. Later price changes stay unrealized until that holding is sold. However often money is reinvested:

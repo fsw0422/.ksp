@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["matplotlib>=3.8"]
+# ///
+"""Draw the standard charts of a result as image files, so that they look the same in every app.
+
+    uv run scripts/draw_charts.py result.json --output-dir charts
+
+It needs matplotlib, which uv installs for the run. The result decides the charts:
+- a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark;
+- a tax breakdown (tax_breakdown.py): taxes-and-insurance-by-kind (pie), taxes-and-insurance-by-year (stacked bars)
+  and social-insurance-by-part (pie), and the page taxes-and-insurance.html: the bars by year, where a click on
+  a year shows that year's pie and amounts beside them;
+- a money-use result (money_use.py): where-pay-went and social-insurance-by-part (pies).
+Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+import finance_checks as checks
+from finance_checks import InputError
+from charts.pages import pages_for
+from charts.specs import charts_for
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("result", help="Result file of portfolio_model.py, tax_breakdown.py or money_use.py")
+    parser.add_argument("--output-dir", required=True, help="Folder for the image files; it is created when missing")
+    parser.add_argument("--format", choices=["png", "svg"], default="png")
+    args = parser.parse_args(argv)
+    try:
+        result = json.loads(Path(args.result).expanduser().read_text(encoding="utf-8"))
+        specs, pages = charts_for(result), pages_for(result)
+        folder = Path(args.output_dir).expanduser()
+        folder.mkdir(parents=True, exist_ok=True)
+        written = []
+        for page in pages:  # pages need only the standard library
+            target = folder / f"{page['name']}.html"
+            target.write_text(page["html"], encoding="utf-8")
+            written.append({"file": str(target), "kind": "page", "title": page["title"], "notes": []})
+        from charts.draw import draw  # matplotlib is needed only from here on
+
+        for spec in specs:
+            target = folder / f"{spec['name']}.{args.format}"
+            draw(spec, target)
+            written.append({"file": str(target), "kind": spec["kind"], "title": spec["title"], "notes": spec["notes"]})
+        checks.emit({"charts": written})
+        return 0
+    except (InputError, OSError, json.JSONDecodeError) as exc:
+        sys.stderr.write(json.dumps({"status": "invalid_input", "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
