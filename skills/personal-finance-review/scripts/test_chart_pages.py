@@ -3,6 +3,7 @@
 import json
 import re
 import unittest
+from pathlib import Path
 
 from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
@@ -142,6 +143,13 @@ class ComparisonPageTests(unittest.TestCase):
         taxes["gaps"] = ["2024, not declared: a small gain."]
         self.assertEqual(tax_page_data(taxes)["gaps"], ["2024, not declared: a small gain."])
         self.assertEqual(tax_page_data(with_gross(tax_result(*ROWS), 10000, 12000))["gaps"], [])
+
+    def test_a_year_with_no_assessment_still_lists_its_own_notes(self):
+        template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        missing = template[template.index("function chooseMissing"):]
+        missing = missing[:missing.index("\n}\n")]
+        self.assertIn('id="missing-notes"', template)
+        self.assertIn('data.gaps.filter((gap) => gap.startsWith(label + ","))', missing)
 
     def test_undeclared_losses_reach_the_tax_page(self):
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)

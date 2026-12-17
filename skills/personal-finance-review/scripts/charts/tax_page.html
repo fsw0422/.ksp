@@ -29,6 +29,9 @@
   .gaps ul { margin: 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
   .gaps li { margin: 3px 0; }
   .gaps[hidden] { display: none; }
+  .missing-notes { margin: 0 0 12px; padding-left: 18px; color: var(--secondary); font-size: 13px; }
+  .missing-notes li { margin: 3px 0; }
+  .missing-notes[hidden] { display: none; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars[hidden], .layout[hidden], .subtitle[hidden] { display: none; }
   .bars { flex: 3 1 520px; min-width: 0; }
@@ -72,6 +75,7 @@
     <div class="overall" id="overall"></div>
     <p class="context" id="context" hidden></p>
     <p class="summary" id="missing" hidden></p>
+    <ul class="missing-notes" id="missing-notes" hidden aria-label="Notes for this year"></ul>
     <div class="layout">
       <section class="bars" aria-label="Totals by year">
         <svg id="bars" role="group"></svg>
@@ -239,6 +243,7 @@ function choose(index, told = false) {
   if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
   document.getElementById("empty").hidden = true;
   document.getElementById("missing").hidden = true;
+  document.getElementById("missing-notes").hidden = true;
   document.getElementById("split-body").hidden = false;
   document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
   overall(selection);
@@ -283,7 +288,7 @@ function focusOn(label) {
   document.querySelector(".layout").hidden = false;
 }
 
-/* A year with no final assessment, chosen on the other tab: one line that says so, and nothing else. */
+/* A year with no final assessment, chosen on the other tab: one line that says so, then only that year's own notes, such as "2026, ...". */
 function chooseMissing(label) {
   choose(null, true);
   focusOn(label);
@@ -293,6 +298,13 @@ function chooseMissing(label) {
   document.querySelector(".layout").hidden = true;
   document.getElementById("missing").hidden = false;
   document.getElementById("missing").textContent = `${label} tax has not been declared yet.`;
+  const list = document.getElementById("missing-notes");
+  list.replaceChildren(...data.gaps.filter((gap) => gap.startsWith(label + ",")).map((gap) => {
+    const item = document.createElement("li");
+    item.textContent = gap;
+    return item;
+  }));
+  list.hidden = !list.children.length;
 }
 
 /* Inside the comparison page, its period selector chooses the year here. */
