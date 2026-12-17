@@ -71,10 +71,13 @@ after a crash or a restart of the computer, plus one blank tab that it closes
 by itself once another page is open. It does not use `--no-startup-window`: a
 Chromium started without a window ignores Cmd+Q and the Dock icon.
 
-After a restart, macOS may reopen Chrome for Testing by itself, without the
-shared profile, so it shows no tabs and no sign-ins. Quit that copy: the
-shared browser opens with its tabs on the next browser action, or with
-`browser.sh start`. A window that was closed before the browser quit comes
+Only one copy of the browser stays open. After a restart, macOS may reopen
+Chrome for Testing by itself, without the shared profile, so it shows no tabs
+and no sign-ins, and a click on its icon does the same while the shared
+browser is not running. The next browser action, or `browser.sh start`, quits
+such a copy and opens the shared browser with its tabs. Copies that name
+their own profile, such as a flow test's or mermaid-image's, are left alone.
+A window that was closed before the browser quit comes
 back with Cmd+Shift+T, or from History → Recently Closed.
 
 If the browser binary is missing on a new machine, install it once:

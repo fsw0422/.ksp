@@ -1,7 +1,8 @@
 #!/bin/bash
 # One shared, long-running Playwright Chromium for every agent session (macOS).
 #   serve  Start Playwright MCP attached to the shared browser; .mcp.json runs this.
-#   start  Open the shared browser, with its previous tabs, unless it is already running.
+#   start  Open the shared browser, with its previous tabs, unless it is already running,
+#          and quit any copy of the browser that runs without the shared profile.
 #   stop   Quit the shared browser cleanly. Use it when Cmd+Q does not respond.
 #   hook   Claude Code PreToolUse hook: refuse tab closing, then make sure the browser runs.
 #   path   Print the browser program, for tools that start their own throwaway copy.
@@ -56,6 +57,25 @@ page_ids() {
 		jq -r --arg url "${1:-}" '.[] | select(.type == "page" and ($url == "" or .url == $url)) | .id'
 }
 
+# Prints the pids of Chrome for Testing copies that run without a profile of their
+# own. macOS opens such a copy after a restart, and so does a click on the app's icon
+# while the shared browser is not running: it has no tabs and no sign-ins, and looks
+# like the shared browser. Copies that tests and mermaid-image start name their own
+# profile, so they are left alone.
+stray_pids() {
+	ps -axo pid=,command= | awk '
+		index($0, "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing") &&
+		!index($0, "--user-data-dir=") && !index($0, "--type=") { print $1 }'
+}
+
+# Quits those copies, so the shared browser is the only one the user sees.
+quit_strays() {
+	local pid
+	for pid in $(stray_pids); do
+		kill -TERM "${pid}" 2>/dev/null || true
+	done
+}
+
 # Marks the last exit as a normal one, so --restore-last-session also brings the tabs
 # back after a crash, a kill, or a forced restart of the computer. Chromium otherwise
 # opens empty then and only offers a "Restore pages?" bubble.
@@ -69,6 +89,7 @@ mark_clean_exit() {
 
 start() {
 	local app busy="Another browser is using ${profile} without the shared port ${port}. Quit it with Cmd+Q, then retry."
+	quit_strays
 	browser_up && return 0
 	if ! app=$(newest_app); then
 		echo "${missing}" >&2
