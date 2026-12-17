@@ -1,4 +1,4 @@
 interface:
   display_name: "Personal Finance Review"
-  short_description: "Review pay, spending and returns vs 90% VWCE"
-  default_prompt: "Use $personal-finance-review to review my Google Drive Finance folder or compare my portfolio with 90% VWCE and 10% cash."
+  short_description: "Review pay, spending, taxes and investment returns"
+  default_prompt: "Use $personal-finance-review to review my Google Drive Finance folder or compare my portfolio with buying a world index fund every month."

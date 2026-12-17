@@ -1,6 +1,6 @@
 ---
 name: personal-finance-review
-description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, taxes and social insurance paid by kind and year, payslip and social insurance questions, balance checks, actual portfolio performance versus 90% VWCE and 10% cash, a monthly world-index plan with an emergency fund or another benchmark, market scenarios, and updates. Has notes on Trade Republic, Trading 212 and crypto exchange records. Look first for the Google Drive Finance folder.
+description: Reconcile personal income, taxes, social insurance, investments and spending from payslips, payroll certificates, tax, broker and crypto records. Use for financial summaries, spending (Purchases) breakdowns, taxes and social insurance paid by kind and year, payslip and social insurance questions, balance checks, actual portfolio performance versus a monthly world-index plan with an emergency fund or another benchmark, market scenarios, and updates. Has notes on Trade Republic, Trading 212 and crypto exchange records. Look first for the Google Drive Finance folder.
 ---
 
 # Personal Finance Review
@@ -33,7 +33,6 @@ When the records come through a Drive connector instead of the local folder, wor
 - For spending, or where pay went, read [money-use.md](references/money-use.md) and calculate it with `scripts/money_use.py`.
 - For which taxes and social insurance were paid, by kind and year, read [tax-breakdown.md](references/tax-breakdown.md) and calculate it with `scripts/tax_breakdown.py`.
 - For performance, a balance sheet, funding attribution, benchmarks or market scenarios, read [portfolio-comparisons.md](references/portfolio-comparisons.md).
-- For "my portfolio versus 90% VWCE" specifically, also read [vwce-90-comparison.md](references/vwce-90-comparison.md). It resumes the user's saved comparison and explains the required output.
 - For "my portfolio versus buying a world index fund every month", with or without an emergency fund, also read [world-index-plan-comparison.md](references/world-index-plan-comparison.md).
 - Before reading or requesting a platform's records, read its notes in [references/platforms/](references/platforms/): [Trade Republic](references/platforms/trade-republic.md), [Trading 212](references/platforms/trading-212.md), [crypto exchanges and own wallets](references/platforms/crypto-exchanges.md). For a platform without notes, add a file there once its records are understood.
 - Before fetching prices, read [price-sources.md](references/price-sources.md).
@@ -67,7 +66,7 @@ Label residual Purchases as an assumption. If a bank closing balance or another 
 
 ## Reports and updates
 
-For the user's portfolio-performance comparison, use the configured **90% VWCE / 10% interest-bearing cash** strategy. Load the project's funding history, account scope, required withdrawals, internal parking and tax profile, then calculate or resume it with `scripts/portfolio_model.py` as the dedicated reference describes. Both sides get the same dated money. Tax the benchmark under each year's rules, and give the actual side its real taxes, including tax settled through returns. Show realized and unrealized gains, interest, fees and taxes separately, wealth after tax and if sold today, money-weighted annual returns, the difference, a market-fall case, and the line chart of gain at each month end. Other requested benchmarks retain their own parameters; a monthly world-index plan with a fixed cash reserve is described in its own reference.
+For the user's portfolio-performance comparison, use the project's saved benchmark, by default the monthly world-index plan with a fixed cash reserve described in [world-index-plan-comparison.md](references/world-index-plan-comparison.md). Load the project's funding history, account scope, required withdrawals, internal parking and tax profile, then calculate or resume it with `scripts/portfolio_model.py`. Both sides get the same dated money. Tax the benchmark under each year's rules, and give the actual side its real taxes, including tax settled through returns. Show realized and unrealized gains, interest, fees and taxes separately, wealth after tax and if sold today, money-weighted annual returns, the difference, a market-fall case, the line chart of gain at each month end and the gain by kind of investment. Other requested benchmarks keep their own parameters.
 
 Use concise tables for yearly income, deductions, returns, asset categories and checks as requested. A reconciliation table should show expected amount, calculated amount, difference, source and status. Cite the actual supporting records and price sources; do not expose personal data in repository fixtures.
 

@@ -28,7 +28,7 @@ Use dated external cash flows for money-weighted return (XIRR), with withdrawals
 
 ## Build a benchmark
 
-Read the project's chosen benchmark, asset identifiers, currency, target allocation and cash policy. Do not assume a 90/10 allocation, a particular ETF, or annual/monthly funding for other requests.
+Read the project's chosen benchmark, asset identifiers, currency, target allocation and cash policy. Do not assume an allocation, a particular ETF, or annual or monthly funding.
 
 - Start from the first documented funding event. An annual statement rarely establishes deposit dates. Prefer a full transaction statement or cash ledger; when timing is estimated, show the sensitivity and replace that estimate when evidence arrives.
 - Match actual external contributions and required withdrawals. Match their dates as well as totals. Record which cash-parking movements are treated as internal and why. Property acquisition and any returned excess are distinct flows.
@@ -44,6 +44,26 @@ Read the project's chosen benchmark, asset identifiers, currency, target allocat
 Prefer an after-tax comparison. The actual side carries its real taxes: withholding in the accounts plus tax paid or refunded through returns. The benchmark carries modeled taxes, using each year's rules and the investor's tax profile (filing status, church tax, allowance). Use `portfolio_model.py` where it supports the jurisdiction; otherwise say that tax was not modeled. Also show the tax due if both sides sold on the valuation date, because buy-and-hold postpones tax.
 
 A before-tax view adds recorded withholding back to the actual side and leaves the benchmark untaxed. It is a reference only: the addback is not cash held, and it does not show how retained taxes would have compounded. Never compare an after-tax actual figure with a before-tax benchmark without saying so.
+
+## German tax on a benchmark
+
+Use the project's `tax_profile` and the engine's yearly rule table:
+
+- 25% capital-income tax plus 5.5% solidarity surcharge. Add church tax only when the profile says so.
+- The saver's allowance for that year: EUR 801 single until 2022 and EUR 1,000 from 2023, doubled for joint filers. Losses carry forward.
+- A 30% partial exemption for an equity fund, such as a world equity ETF. Cash interest has none.
+- The Vorabpauschale for each year with a positive Basiszins: start price × Basiszins × 0.7, capped at the year's price rise. Purchases during the year lose one twelfth per full month before the purchase month. It is taxed on the first working day of the next year.
+- FIFO sale gains, reduced by Vorabpauschalen already taxed on the units sold. A withdrawal sale must also pay its own tax.
+
+If a year's Basiszins is missing, add it from the BMF letter. Never assume a value.
+
+## Reinvestment
+
+Explain reinvestment when asked. A sale fixes its realized gain once. Reinvesting the proceeds is internal and starts a new cost basis. Later price changes stay unrealized until that holding is sold. However often money is reinvested:
+
+`realized + unrealized + income - fees - taxes = ending wealth - net money in`
+
+Each realized gain is taxed, which reduces the amount reinvested. Buy-and-hold postpones that tax; the "if sold today" row shows what is still owed.
 
 ## Market scenarios
 

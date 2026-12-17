@@ -1,6 +1,6 @@
 # Portfolio versus a monthly world-index plan with an emergency fund
 
-Use this for requests such as "how did I do versus simply buying a world ETF every month", "compare with DCA" or "with a six-month emergency fund". General accounting rules are in [portfolio-comparisons.md](portfolio-comparisons.md). The engine's input and output contract is in [portfolio-model.md](portfolio-model.md). The 90% VWCE comparison is a different benchmark with its own saved results; see [vwce-90-comparison.md](vwce-90-comparison.md).
+Use this for requests such as "how did I do versus simply buying a world ETF every month", "compare with DCA", "what if I had stayed invested" or "with a six-month emergency fund". General accounting rules are in [portfolio-comparisons.md](portfolio-comparisons.md). The engine's input and output contract is in [portfolio-model.md](portfolio-model.md).
 
 ## Settle the plan first
 
@@ -18,7 +18,7 @@ Do not assume a monthly amount. The plan gets the money that really moved, on th
 1. It receives the actual side's external deposits and withdrawals unchanged, on the same dates. Moves between owned accounts are internal. A required withdrawal, such as a property payment, leaves both sides.
 2. The reserve stays in cash and earns the interest that the reserve account really paid.
 3. On the first trading day of each month, cash above the reserve buys the fund. If cash is below the reserve, the plan sells enough to refill it. A withdrawal larger than the cash sells on that day and restores the reserve.
-4. Taxes follow [vwce-90-comparison.md](vwce-90-comparison.md), "German tax on the benchmark". Apply the saver's allowance on both sides or on neither, and say which.
+4. Taxes follow [portfolio-comparisons.md](portfolio-comparisons.md), "German tax on a benchmark". Apply the saver's allowance on both sides or on neither, and say which.
 
 Engine settings: `benchmark.reserve_amount`, `"invest_schedule": "monthly"`, `buy_fee`, `sell_fee` and `cash_interest`.
 
