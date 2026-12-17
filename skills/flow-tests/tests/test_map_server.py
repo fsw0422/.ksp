@@ -1,5 +1,5 @@
 """Tests of map_server.py, which serves the folder of all maps with a server that outlives the script, and the
-session, that started it."""
+session, that started it, and that tells the browser to ask again before it shows a copy that it saved."""
 import os
 import re
 import signal
@@ -7,7 +7,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -49,6 +51,29 @@ class MapServerTest(unittest.TestCase):
         with DIRECT.open(f'http://127.0.0.1:{self.port}/{place}', timeout=5) as answer:
             return answer.read().decode()
 
+    def headers(self, place, **sent):
+        """The status and the headers of an answer, also of one that says "not modified"."""
+        asked = urllib.request.Request(f'http://127.0.0.1:{self.port}/{place}', headers=sent)
+        try:
+            with DIRECT.open(asked, timeout=5) as answer:
+                return answer.status, answer.headers
+        except urllib.error.HTTPError as answer:
+            return answer.code, answer.headers
+
+    def started_another_way(self):
+        """A plain http.server on the port, as a session started one before this script."""
+        plain = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(self.port), '--bind', '127.0.0.1',
+                                  '--directory', str(self.root)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(plain.wait)
+        self.addCleanup(plain.kill)
+        until = time.monotonic() + 10
+        while time.monotonic() < until:
+            with socket.socket() as probe:
+                if probe.connect_ex(('127.0.0.1', self.port)) == 0:
+                    return
+            time.sleep(0.05)
+        self.fail('the plain server did not start')
+
     def test_it_serves_the_folder_and_names_each_map_s_address(self):
         done, server = self.serve()
 
@@ -64,13 +89,38 @@ class MapServerTest(unittest.TestCase):
         self.assertNotEqual(os.getpgid(server), os.getpgid(0))
         self.assertEqual(self.read('001-initial/web/'), 'the map')
 
+    def test_it_tells_the_browser_to_ask_again_before_it_shows_a_saved_copy(self):
+        self.serve()
+
+        status, headers = self.headers('001-initial/web/')
+
+        self.assertEqual((status, headers['Cache-Control']), (200, 'no-cache'))
+
+    def test_a_file_that_is_the_same_is_not_sent_again(self):
+        self.serve()
+        _, first = self.headers('001-initial/web/index.html')
+
+        status, headers = self.headers('001-initial/web/index.html', **{'If-Modified-Since': first['Last-Modified']})
+
+        self.assertEqual((status, headers['Cache-Control']), (304, 'no-cache'))
+
+    def test_a_server_that_was_started_another_way_is_reused_and_the_report_says_what_it_lacks(self):
+        self.started_another_way()
+
+        done, server = self.serve()
+
+        self.assertEqual((done.returncode, server), (0, None))
+        self.assertIn(f"Already serving {self.root} at http://127.0.0.1:{self.port}/, by a server that this script "
+                      "didn't start.", done.stdout)
+        self.assertIn(f'Find it with: lsof -nP -iTCP:{self.port} -sTCP:LISTEN', done.stdout)
+
     def test_a_second_start_reuses_the_server(self):
         self.serve()
 
         done, server = self.serve()
 
         self.assertIsNone(server)
-        self.assertIn(f'Already serving {self.root} at http://127.0.0.1:{self.port}/', done.stdout)
+        self.assertIn(f'Already serving {self.root} at http://127.0.0.1:{self.port}/\n', done.stdout)
 
     def test_a_port_that_shows_another_folder_is_refused(self):
         self.serve()

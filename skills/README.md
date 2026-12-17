@@ -125,7 +125,8 @@ the other branches' maps again.
 `walking.py` runs a walk's command and lists the walk while it runs, so the
 table of runs shows it with a light that glows orange, beside a fixed green
 light for each run that finished. `map_server.py` serves the folder of all
-maps with a server that outlives the session that started it.
+maps with a server that outlives the session that started it, and that tells
+the browser to ask again before it shows a copy of a page that it saved.
 After a pull of newer skills, `stale_maps.py` says which maps the skills would
 draw differently, which it draws again from what they keep, and which flows
 need a walk, because the files that make their clips changed.

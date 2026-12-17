@@ -660,9 +660,11 @@ flowchart TD
     http://127.0.0.1:8765/001-initial-pause-limit/android/
   ```
 
-  One server shows every branch's map, each at its own address, which the script lists. It is Python's `http.server`, on `127.0.0.1` only.
+  One server shows every branch's map, each at its own address, which the script lists. It is the script itself, with Python's `http.server`, on `127.0.0.1` only.
 - **The server outlives the session that started it.** The script starts it as a process of its own, in its own session, with no terminal and no pipe of the session's. So the end of the session, of its shell, or of its background tasks doesn't stop it. Only a restart of the machine does, or a kill of its process.
-- **Never start the server another way,** such as `python3 -m http.server` as a background task of the session, or with `nohup` or `&` in the session's shell. Such a server ends with the session, and the user's open map stops answering.
+- **The server tells the browser to ask again before it shows a copy that it saved,** with `Cache-Control: no-cache`. So the map's address always opens the map as it is now, also right after a draw. For a file that is the same, such as a picture, the browser gets "not modified" and keeps its copy.
+- **Never start the server another way,** such as `python3 -m http.server` as a background task of the session, or with `nohup` or `&` in the session's shell. Such a server ends with the session, and the user's open map stops answering. It also sends no cache rule, so a browser shows its saved copy of a page for hours without asking.
+- **A server that was started another way is reused, and the script says so:** `Already serving …, by a server that this script didn't start`, with the command that finds it. Tell the user, and stop it only if you started it, or the user asks. Then run the script again.
 - **Never stop the server,** not at the end of a run and not to "clean up": the user keeps the map open across sessions. Stop it only when the user asks, with the `kill` that the script printed.
 - **A later run reuses the server.** Run the script again each time: while the server still runs, it says `Already serving …` and starts nothing, and a reload shows the new map. After a restart of the machine, it starts the server again.
 - **When the port is taken by something else,** the script says so and starts nothing. Give another port with `--port`, such as `--port 8766`, and use that address.
@@ -680,7 +682,9 @@ flowchart TD
 
 > Example: a session started the server as one of its background tasks. The Mac restarted, the session ended, and the user's open map answered nothing, with no walk running. A server that the script started would have kept running until the restart, and the next run's script would have started it again.
 
-**Why `127.0.0.1` only:** `http.server` listens on every network interface unless `--bind` says otherwise, so other devices on the network could open the map. Its pictures show whatever the screens showed, such as the test account's address.
+> Example: a map was drawn again with lights for its runs, and the tab that opened its address still showed the map without them, twice. A plain `http.server` names no cache rule, so Chrome kept its copy from an hour before, of a page last changed two days earlier, and didn't ask. Only a reload brought the new page.
+
+**Why `127.0.0.1` only:** a server that listens on every network interface lets other devices on the network open the map. Its pictures show whatever the screens showed, such as the test account's address.
 
 ## Check before you finish
 
