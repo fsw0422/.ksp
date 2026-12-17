@@ -109,17 +109,13 @@ class ComparisonPageTests(unittest.TestCase):
 
     def test_policy_notes_are_sorted_and_checked(self):
         from finance_checks import InputError
-        note = {"year": 2024, "area": "taxes", "title": "A <new> rule", "effect": "It costs more.", "source": "https://example.org/a",
-                "source_date": "2024-05-01"}
-        earlier = {**note, "title": "An earlier source", "source_date": "2024-02-01"}
-        policy = {"title": "Policy", "checked_on": "2026-01-01", "notes": [note, {**note, "year": 2023, "status": "proposal"}, earlier]}
+        note = {"year": 2024, "area": "taxes", "title": "A <new> rule", "effect": "It costs more.", "source": "https://example.org/a"}
+        policy = {"title": "Policy", "checked_on": "2026-01-01", "notes": [note, {**note, "year": 2023, "status": "proposal"}]}
         self.assertIsNone(comparison_page_data(self.result())["policy"])
         html = pages_for(self.result(), policy=policy)[0]["html"]
         self.assertNotIn("<new>", html)
-        self.assertEqual([(item["year"], item["source_date"]) for item in embedded(html)["policy"]["notes"]],
-                         [("2023", "2024-05-01"), ("2024", "2024-02-01"), ("2024", "2024-05-01")])
-        self.assertTrue(embedded(html)["policy"]["notes"][0]["proposal"])
-        for change in ({"year": "2024"}, {"source_date": "26.03.2025"}, {"source_date": None}, {"area": "other"}, {"title": ""}, {"source": "javascript:alert(1)"}, {"status": "maybe"}):
+        self.assertEqual([(item["year"], item["proposal"]) for item in embedded(html)["policy"]["notes"]], [("2023", True), ("2024", False)])
+        for change in ({"year": "2024"}, {"area": "other"}, {"title": ""}, {"source": "javascript:alert(1)"}, {"status": "maybe"}):
             with self.subTest(change=change), self.assertRaises(InputError):
                 pages_for(self.result(), policy={**policy, "notes": [{**note, **change}]})
 
@@ -139,6 +135,7 @@ class ComparisonPageTests(unittest.TestCase):
             {"label": "2021", "investments": 1, "taxes": "2021"},
             {"label": "2022", "investments": 2, "taxes": "2022"},
             {"label": "2026", "investments": 3, "taxes": None}])       # no assessment yet
+        self.assertEqual(shared_periods(kinds, ["2022"], ["2027"])[-1], {"label": "2027", "investments": None, "taxes": None})  # policy notes only
 
     def test_gaps_reach_the_tax_page(self):
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)

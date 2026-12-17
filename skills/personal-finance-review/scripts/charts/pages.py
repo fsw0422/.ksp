@@ -7,7 +7,6 @@ the tax page inside it.
 """
 
 import json
-from datetime import date
 from pathlib import Path
 
 from finance_checks import InputError, required_text
@@ -63,8 +62,8 @@ TAX_TAB_NOTE = ("Here a tax counts in the year it was for. On the Investments ta
                 "tax on 2021 gains settled in 2024 counts in 2021 here and in 2024 there. Tax on investments is in both tabs; do not add them up.")
 
 
-def shared_periods(kinds, tax_years):
-    """The one period selector of a page with both tabs: all years, then every calendar year either tab knows.
+def shared_periods(kinds, tax_years, policy_years=()):
+    """The one period selector of a page with both tabs: all years, then every calendar year either tab or the policy notes know.
 
     Each choice says which investment period and which tax years it shows. Two joined investment years, such as
     2020-2021, are one investment period, so choosing 2020 or 2021 shows that period on the Investments tab.
@@ -75,7 +74,7 @@ def shared_periods(kinds, tax_years):
         first, last = years[0], years[-1]  # a label is one year, such as 2022, or a span, such as 2020–2021
         for year in range(int(first), int(last) + 1):
             joined[str(year)] = index
-    years = sorted(set(joined) | set(tax_years), key=int)
+    years = sorted(set(joined) | set(tax_years) | set(policy_years), key=int)
     return [{"label": kinds[0]["label"].split(",")[0], "investments": 0, "taxes": None}] + [
         {"label": year, "investments": joined.get(year), "taxes": year if year in tax_years else None} for year in years]
 
@@ -84,11 +83,7 @@ POLICY_AREAS = {"investments": "Investments", "taxes": "Salary", "both": "Salary
 
 
 def policy_data(raw):
-    """The policy notes above the tabs, sorted by year, then by the date of their source.
-
-    Each needs a year, an area, a title, an effect, a web source and source_date: the day the source was published,
-    or, for a page that shows no date, such as a rate table or a law, the day the change it cites took effect.
-    """
+    """The policy notes above the tabs, sorted by year. Each needs a year, an area, a title, an effect and a web source."""
     if not isinstance(raw, dict) or not isinstance(raw.get("notes"), list):
         raise InputError("policy notes: expected an object with a list of notes")
     found = []
@@ -103,17 +98,12 @@ def policy_data(raw):
         source = required_text(note.get("source"), f"{where}.source")
         if not source.startswith("https://"):
             raise InputError(f"{where}.source: use an https address")
-        try:
-            source_date = date.fromisoformat(str(note.get("source_date"))).isoformat()
-        except ValueError:
-            raise InputError(f"{where}.source_date: use a day such as 2025-03-26") from None
         found.append({"year": str(note["year"]), "area": POLICY_AREAS[note["area"]], "proposal": note.get("status") == "proposal",
-                      "source_date": source_date,
                       "title": required_text(note.get("title"), f"{where}.title"),
                       "effect": required_text(note.get("effect"), f"{where}.effect"), "source": source})
     return {"title": required_text(raw.get("title"), "policy notes.title"), "scope": raw.get("scope") or "",
             "checked_on": required_text(raw.get("checked_on"), "policy notes.checked_on"),
-            "notes": sorted(found, key=lambda note: (note["year"], note["source_date"]))}
+            "notes": sorted(found, key=lambda note: note["year"])}
 
 
 def comparison_page_data(result, taxes=None, policy=None):
@@ -136,7 +126,8 @@ def comparison_page_data(result, taxes=None, policy=None):
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
     }
     if taxes is not None:
-        data["shared_periods"] = shared_periods(data["kinds"]["periods"], [str(row["year"]) for row in taxes["rows"]])
+        policy_years = [note["year"] for note in data["policy"]["notes"]] if data["policy"] else []
+        data["shared_periods"] = shared_periods(data["kinds"]["periods"], [str(row["year"]) for row in taxes["rows"]], policy_years)
     return data
 
 
