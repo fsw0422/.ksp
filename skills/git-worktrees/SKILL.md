@@ -212,8 +212,10 @@ It first removes the folder's entries from the same VS Code and IntelliJ workspa
 **When IntelliJ has loaded the folder,** it stops before removing anything. IntelliJ then links the folder's Gradle build in `gradle.xml`, its Maven build in `misc.xml`, or its modules in `modules.xml`, and only IntelliJ can unlink those safely:
 
 ```text
-Stopped before removing anything: IntelliJ still has shop-backend-001-initial-pause-limit loaded in the shop IntelliJ workspace, in gradle.xml. Right-click it in IntelliJ's Project view, choose Remove 'shop-backend-001-initial-pause-limit' from Workspace, then run remove again.
+Stopped before removing anything: IntelliJ still has shop-backend-001-initial-pause-limit loaded in the shop IntelliJ workspace, in gradle.xml. Right-click it in IntelliJ's Project view, where it may show under its build's name, choose Remove '...' from Workspace, then run remove again.
 ```
+
+The message names the folder and quotes no name from IntelliJ's menu. IntelliJ shows a loaded project that has a Maven or Gradle build under its build's name, so its menu can read **Remove 'shop' from Workspace** for this folder.
 
 A folder that IntelliJ lists but never loaded needs nothing from the user: the script takes its entry out itself.
 
@@ -277,7 +279,7 @@ If `gh` can't tell, because it isn't installed or logged in, or the remote isn't
 | `git:` and the worktree contains modified or untracked files | Commit or save the work first. Never force the removal. |
 | `... so update it by hand` | The worktree step worked. Edit that workspace file yourself. In a `.code-workspace` file, add or remove the folder's entry, keep the entries sorted, and keep its comments. In `.idea/jb-workspace.xml`, add or remove the folder's `<project>` entry, or ask the user to do it in IntelliJ. For a `.vscode/settings.json`, add or remove the folder in `files.exclude` (as `<folder>`) and `files.watcherExclude` (as `<folder>/**`). |
 | `... does not exist.` | The worktree was removed by hand. Run `git worktree prune` in the main checkout, and remove its `.code-workspace` entry yourself. If IntelliJ still shows the folder, ask the user to remove it there with **Remove '...' from Workspace**. |
-| Remove: `Stopped ...: IntelliJ still has ... loaded` | Ask the user to right-click the folder in IntelliJ's Project view and choose **Remove '...' from Workspace**, then run `remove` again. IntelliJ saves that change within a few seconds. If it still stops, wait a moment, or ask the user to choose File → Save All. |
+| Remove: `Stopped ...: IntelliJ still has ... loaded` | Ask the user to right-click the folder's project in IntelliJ's Project view, where it may show under its build's name, such as `shop`, and choose **Remove '...' from Workspace**, then run `remove` again. IntelliJ saves that change within a few seconds. If it still stops, wait a moment, or ask the user to choose File → Save All. |
 | Sync: `... uncommitted or untracked files` | Run `sync` again once that work is committed. Never commit or stash someone else's edits to make sync run. |
 | Sync: `its rebase conflicts in ...` | Run the printed command in that worktree, resolve the conflicts, and check the result. If a conflict needs a decision, ask the user. |
 | Sync: `... has 1 commit it lacks; pull them in first` | Someone else pushed to this branch. Ask the user before pulling their commits in, then run `sync` again. |

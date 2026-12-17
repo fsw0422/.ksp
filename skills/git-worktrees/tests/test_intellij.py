@@ -116,13 +116,23 @@ class IntellijTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn(f'{STOP}: IntelliJ still has app-feature loaded in the {self.root.name} '
                               f'IntelliJ workspace, in {name}.', result.stdout)
-                self.assertIn("choose Remove 'app-feature' from Workspace, then run remove again", result.stdout)
+                self.assertIn("Right-click it in IntelliJ's Project view, where it may show under its build's name, "
+                              "choose Remove '...' from Workspace, then run remove again.", result.stdout)
                 self.assertTrue(self.folder.is_dir())
                 self.assertEqual(self.workspace.read_text(), WITH_FEATURE)
                 (self.idea / name).unlink()
         result = run_script('remove', self.folder)  # as after Remove from Workspace in IntelliJ
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.folder.exists())
+
+    def test_the_stop_names_the_folder_even_when_intellij_named_its_entry_after_the_build(self):
+        self.add()
+        self.workspace.write_text(WITH_FEATURE.replace('name="app-feature"', 'name="shop"'))
+        (self.idea / 'misc.xml').write_text(LOADED['misc.xml'])
+        result = run_script('remove', self.folder)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f'{STOP}: IntelliJ still has app-feature loaded', result.stdout)
+        self.assertNotIn('shop', result.stdout.replace(self.root.name, ''))  # no name that only the entry has
 
     def test_remove_stops_for_a_module_kept_in_the_workspace_folder(self):
         # As IntelliJ loads a repository without a build: a module file in the workspace's own .idea.

@@ -4,8 +4,7 @@ import time
 
 from cleanup import STOP
 from intellij_sync import list_every_checkout
-from intellij_workspace import (add_subproject, intellij_workspaces, listed_name, loaded_links,
-                                remove_subproject, workspace_name)
+from intellij_workspace import add_subproject, intellij_workspaces, loaded_links, remove_subproject, workspace_name
 from root_excludes import show_checkouts_once
 from workspace import WorkspaceError, add_folder, remove_folder, workspace_files
 
@@ -38,16 +37,17 @@ def tidy(main, ahead=None):
 def intellij_stops(main, folder):
     """Return why remove must wait, or []: IntelliJ still links the folder's build or modules.
 
-    Only IntelliJ can unlink those safely. Left behind, they point at a folder that's gone.
+    Only IntelliJ can unlink those safely. Left behind, they point at a folder that's gone. The message names the
+    folder and quotes no name from IntelliJ's menu, since IntelliJ shows a loaded project that has a Maven or
+    Gradle build under its build's name.
     """
     stops = []
     for file in intellij_workspaces(main):
         links = loaded_links(file, folder)
         if links:
-            name = listed_name(file, folder)
-            stops.append(f'{STOP}: IntelliJ still has {name} loaded in the {workspace_name(file)}, '
-                         f'in {", ".join(links)}. Right-click it in IntelliJ\'s Project view, choose '
-                         f"Remove '{name}' from Workspace, then run remove again.")
+            stops.append(f'{STOP}: IntelliJ still has {folder.name} loaded in the {workspace_name(file)}, '
+                         f'in {", ".join(links)}. Right-click it in IntelliJ\'s Project view, where it may show '
+                         "under its build's name, choose Remove '...' from Workspace, then run remove again.")
     return stops
 
 

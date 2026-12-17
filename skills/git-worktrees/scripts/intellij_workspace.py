@@ -115,15 +115,6 @@ def name_worktrees_by_folder(file):
     return renamed
 
 
-def listed_name(file, folder):
-    """Return the name IntelliJ shows for the folder: its entry's name, or else the folder's."""
-    try:
-        entries = _entries(_load(file)[0], file, folder)
-    except WorkspaceError:
-        entries = []
-    return entries[0].get('name') if entries else folder.name
-
-
 def loaded_links(file, folder):
     """Return the files where IntelliJ still links the folder's build or modules, such as gradle.xml."""
     found = []
