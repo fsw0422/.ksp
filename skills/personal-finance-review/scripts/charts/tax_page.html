@@ -237,7 +237,7 @@ function choose(index, told = false) {
   document.getElementById("empty").hidden = true;
   document.getElementById("missing").hidden = true;
   document.getElementById("split-body").hidden = false;
-  document.getElementById("title").textContent = index === null ? data.title : yearTitle(selection.label);
+  document.getElementById("title").textContent = index === null ? (embedded ? data.all_title : data.title) : yearTitle(selection.label);
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -247,7 +247,7 @@ function choose(index, told = false) {
   focusOn(index === null ? null : selection.label);
   /* A chosen year is already in the title above, so its split needs no heading of its own. */
   document.getElementById("split-title").textContent = selection.label;
-  document.getElementById("split-title").hidden = index !== null;
+  document.getElementById("split-title").hidden = index !== null || embedded;
   const { parts, total } = pieSlices(selection);
   /* Under the pie, in bold: the whole split as a share of gross pay. The total itself is in the table below. */
   document.getElementById("split-summary").textContent =

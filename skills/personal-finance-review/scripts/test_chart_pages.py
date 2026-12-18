@@ -73,6 +73,8 @@ class TaxPageTests(unittest.TestCase):
         self.assertIn("const withPeriod = (text, label) => label === chosenLabel ? text", comparison)
         self.assertNotIn("${data.line.title}, ${kinds.label}", comparison)
         self.assertLess(comparison.index('id="chosen-year"'), comparison.index('id="policy"'))
+        self.assertIn('choice.investments === 0 ? "All years" : choice.label', comparison)
+        self.assertIn("embedded ? data.all_title : data.title", tax)
 
     def test_no_total_tiles_above_the_chart(self):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")

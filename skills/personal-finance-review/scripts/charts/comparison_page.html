@@ -365,7 +365,7 @@ function showPolicy(choice) {
   const box = document.getElementById("policy"), list = document.getElementById("policy-list");
   box.hidden = false;
   box.open = !all;
-  document.getElementById("policy-title").textContent = (all ? `${data.policy.title}, all years` : withPeriod(data.policy.title, choice.label))
+  document.getElementById("policy-title").textContent = (all ? data.policy.title : withPeriod(data.policy.title, choice.label))
     + (found.length ? ` (${found.length})` : "");
   document.getElementById("policy-scope").textContent = `${data.policy.scope} Checked on ${data.policy.checked_on}.`;
   list.replaceChildren();
@@ -382,10 +382,11 @@ let chosenLabel = null;
 const withPeriod = (text, label) => label === chosenLabel ? text : `${text}, ${label}`;
 function selectChoice(index, fromTaxes = false) {
   const choice = choices[index];
-  chosenLabel = choice.investments === 0 ? null : choice.label;
-  /* The one place that names the chosen year, in bold above the policy notes; the headings below leave it out. */
-  document.getElementById("chosen-year").textContent = chosenLabel || "";
-  document.getElementById("chosen-year").hidden = !chosenLabel;
+  /* All years counts as chosen too: its span, such as "All years, 2020 to 2026", is left out of the headings below. */
+  chosenLabel = choice.investments === 0 ? data.kinds.periods[0].label : choice.label;
+  /* The one place that names the chosen period, in bold above the policy notes. */
+  document.getElementById("chosen-year").textContent = choice.investments === 0 ? "All years" : choice.label;
+  document.getElementById("chosen-year").hidden = false;
   pressed(index);
   showPolicy(choice);
   const none = choice.investments === null || choice.investments === undefined;
@@ -399,7 +400,7 @@ function selectPeriod(index, chosen) {
   kinds = data.kinds.periods[index];
   const joined = chosen && chosen !== kinds.label && index ? ` (${kinds.label} can only be shown together)` : "";
   document.getElementById("kinds-title").textContent = withPeriod(data.kinds.title, kinds.label) + joined;
-  document.getElementById("title").textContent = index ? withPeriod(data.line.title, kinds.label) : data.title;
+  document.getElementById("title").textContent = withPeriod(data.line.title, kinds.label);
   document.getElementById("kinds-subtitle").textContent = index
     ? data.kinds.period_subtitle.replace(" in {period}", kinds.label === chosenLabel ? "" : ` in ${kinds.label}`) : data.kinds.subtitle;
   drawLines(kinds);

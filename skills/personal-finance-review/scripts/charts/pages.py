@@ -39,7 +39,8 @@ def tax_page_data(result):
     shown = [part for part in parts if part_amount(result["totals"], part) > 0]
     years = years_of(result["period"])
     return {
-        "title": f"Taxes and social insurance by year, {years}", "year_title": "Taxes and social insurance, {year}",
+        "title": f"Taxes and social insurance by year, {years}", "all_title": "Taxes and social insurance by year",
+        "year_title": "Taxes and social insurance, {year}",
         "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split.",
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
