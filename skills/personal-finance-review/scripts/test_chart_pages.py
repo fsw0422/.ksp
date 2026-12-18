@@ -93,6 +93,13 @@ class TaxPageTests(unittest.TestCase):
         self.assertIn('<meta name="claude:search" content="A personal finance page', tag)
         self.assertNotRegex(tag, r"\d")
 
+    def test_the_period_is_chosen_in_one_picker(self):
+        """A select opens the phone's own scrolling list of years; a row of buttons took several lines."""
+        page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
+        self.assertIn('<label class="label" for="periods">Period</label><select id="periods"></select>', page)
+        self.assertIn('picker.addEventListener("change", () => selectChoice(Number(picker.value)))', page)
+        self.assertNotIn("periodButtons", page)
+
     def test_a_tap_shows_a_month_end_and_only_a_mouse_gets_bar_tips(self):
         charts = Path(__file__).parent / "charts"
         comparison = (charts / "comparison_page.html").read_text(encoding="utf-8")
