@@ -56,6 +56,10 @@ class TaxPageTests(unittest.TestCase):
         self.assertNotIn("</script><b>", tricky)
         self.assertEqual(embedded(tricky), {"label": "</script><b>"})
 
+    def test_a_chosen_year_is_named_once(self):
+        template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        self.assertIn('getElementById("split-title").hidden = index !== null', template)
+
     def test_no_total_tiles_above_the_chart(self):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         self.assertNotIn('id="overall"', template)

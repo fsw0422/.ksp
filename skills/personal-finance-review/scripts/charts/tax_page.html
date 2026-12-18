@@ -240,7 +240,9 @@ function choose(index, told = false) {
   });
   document.getElementById("back").hidden = index === null || embedded;
   focusOn(index === null ? null : selection.label);
+  /* A chosen year is already in the title above, so its split needs no heading of its own. */
   document.getElementById("split-title").textContent = selection.label;
+  document.getElementById("split-title").hidden = index !== null;
   const { parts, total } = pieSlices(selection);
   document.getElementById("split-summary").textContent = `${cents.format(total)} ${data.currency}` +
     (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
