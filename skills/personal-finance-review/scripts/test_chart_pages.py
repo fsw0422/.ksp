@@ -65,6 +65,15 @@ class TaxPageTests(unittest.TestCase):
         self.assertLess(template.index('id="pie"'), template.index('id="split-summary"'))
         self.assertIn("selection.gross ? `${share(total, selection.gross)} of gross pay", template)
 
+    def test_a_chosen_year_is_left_out_where_the_selector_shows_it(self):
+        charts = Path(__file__).parent / "charts"
+        tax, comparison = ((charts / name).read_text(encoding="utf-8") for name in ("tax_page.html", "comparison_page.html"))
+        self.assertIn('embedded ? data.year_title.replace(", {year}", "")', tax)
+        self.assertIn("gap.slice(label.length + 1)", tax)
+        self.assertIn("const withPeriod = (text, label) => label === chosenLabel ? text", comparison)
+        self.assertNotIn("${data.line.title}, ${kinds.label}", comparison)
+        self.assertLess(comparison.index('id="chosen-year"'), comparison.index('id="policy"'))
+
     def test_no_total_tiles_above_the_chart(self):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         self.assertNotIn('id="overall"', template)

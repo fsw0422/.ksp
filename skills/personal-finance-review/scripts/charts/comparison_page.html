@@ -62,6 +62,8 @@
   .policy { padding: 12px 24px; }
   .policy[hidden] { display: none; }
   .policy summary { cursor: pointer; font-weight: 600; }
+  .chosen-year { font-size: 18px; font-weight: 700; margin: 0 0 8px 4px; }
+  .chosen-year[hidden] { display: none; }
   .policy h3 { font-size: 13px; margin: 12px 0 0; color: var(--secondary); }
   .policy ul { margin: 6px 0 0; padding-left: 18px; }
   .policy li { margin: 5px 0; font-size: 13px; }
@@ -79,6 +81,7 @@
 <body>
 <main>
   <nav class="card periods" aria-label="Period"><span class="label">Period</span><span id="periods"></span></nav>
+  <p class="chosen-year" id="chosen-year" hidden></p>
   <details class="card policy" id="policy" hidden>
     <summary><span id="policy-title"></span></summary>
     <div id="policy-list"></div>
@@ -320,14 +323,14 @@ function choose(index) {
   document.getElementById("back").hidden = index === null;
   if (index === null) {
     document.getElementById("to-taxes").hidden = true;
-    document.getElementById("split-title").textContent = `All kinds, ${kinds.label}`;
+    document.getElementById("split-title").textContent = withPeriod("All kinds", kinds.label);
     document.getElementById("split-summary").textContent = `Your gain ${signed(kinds.total, cents)} ${data.currency}; ${data.kinds.benchmark_label} ${signed(kinds.benchmark_gain, cents)} ${data.currency}.`;
     fillTable("Kind", kinds.parts.map((part) => ({ label: part.label, amount: part.amount, color: part.color })), "You in total", kinds.total);
     return;
   }
   const part = kinds.parts[index];
   document.getElementById("to-taxes").hidden = !(data.taxes_html && part.label === "Taxes");
-  document.getElementById("split-title").textContent = `${part.label}, ${kinds.label}`;
+  document.getElementById("split-title").textContent = withPeriod(part.label, kinds.label);
   const count = part.items.length;
   document.getElementById("split-summary").textContent = `${signed(part.amount, cents)} ${data.currency}, from ${count} ${count === 1 ? "item" : "items"}.`;
   fillTable("Inside", part.items, part.label + " in total", part.amount);
@@ -362,11 +365,11 @@ function showPolicy(choice) {
   const box = document.getElementById("policy"), list = document.getElementById("policy-list");
   box.hidden = false;
   box.open = !all;
-  document.getElementById("policy-title").textContent = `${data.policy.title}, ${all ? "all years" : choice.label}`
+  document.getElementById("policy-title").textContent = (all ? `${data.policy.title}, all years` : withPeriod(data.policy.title, choice.label))
     + (found.length ? ` (${found.length})` : "");
   document.getElementById("policy-scope").textContent = `${data.policy.scope} Checked on ${data.policy.checked_on}.`;
   list.replaceChildren();
-  if (!found.length) list.innerHTML = `<p class="note">No notable change is listed for ${escape(choice.label)}.</p>`;
+  if (!found.length) list.innerHTML = `<p class="note">No notable change is listed for ${choice.label === chosenLabel ? "this year" : escape(choice.label)}.</p>`;
   for (const year of [...new Set(found.map((note) => note.year))]) {
     if (first !== last || all) list.insertAdjacentHTML("beforeend", `<h3>${escape(year)}</h3>`);
     list.insertAdjacentHTML("beforeend", "<ul>" + found.filter((note) => note.year === year).map((note) =>
@@ -374,23 +377,31 @@ function showPolicy(choice) {
       + `${escape(note.effect)} <a href="${escape(note.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("") + "</ul>");
   }
 }
+/* The year chosen above. Headings and notes about exactly that period leave it out, since the selector shows it. */
+let chosenLabel = null;
+const withPeriod = (text, label) => label === chosenLabel ? text : `${text}, ${label}`;
 function selectChoice(index, fromTaxes = false) {
   const choice = choices[index];
+  chosenLabel = choice.investments === 0 ? null : choice.label;
+  /* The one place that names the chosen year, in bold above the policy notes; the headings below leave it out. */
+  document.getElementById("chosen-year").textContent = chosenLabel || "";
+  document.getElementById("chosen-year").hidden = !chosenLabel;
   pressed(index);
   showPolicy(choice);
   const none = choice.investments === null || choice.investments === undefined;
   document.getElementById("no-investments").hidden = !none;
   document.querySelectorAll("#investments > section").forEach((section) => { section.hidden = none; });
-  if (none) document.getElementById("no-investments").textContent = `No investments are counted in ${choice.label}.`;
+  if (none) document.getElementById("no-investments").textContent = "No investments are counted in this year.";
   else selectPeriod(choice.investments, choice.label);
   if (!fromTaxes) tellTaxes(choice);
 }
 function selectPeriod(index, chosen) {
   kinds = data.kinds.periods[index];
   const joined = chosen && chosen !== kinds.label && index ? ` (${kinds.label} can only be shown together)` : "";
-  document.getElementById("kinds-title").textContent = `${data.kinds.title}, ${kinds.label}${joined}`;
-  document.getElementById("title").textContent = index ? `${data.line.title}, ${kinds.label}` : data.title;
-  document.getElementById("kinds-subtitle").textContent = index ? data.kinds.period_subtitle.replace("{period}", kinds.label) : data.kinds.subtitle;
+  document.getElementById("kinds-title").textContent = withPeriod(data.kinds.title, kinds.label) + joined;
+  document.getElementById("title").textContent = index ? withPeriod(data.line.title, kinds.label) : data.title;
+  document.getElementById("kinds-subtitle").textContent = index
+    ? data.kinds.period_subtitle.replace(" in {period}", kinds.label === chosenLabel ? "" : ` in ${kinds.label}`) : data.kinds.subtitle;
   drawLines(kinds);
   drawKinds();
   choose(null);

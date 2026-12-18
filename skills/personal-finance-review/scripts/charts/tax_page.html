@@ -95,8 +95,10 @@
 <script>
 "use strict";
 const data = JSON.parse(document.getElementById("data").textContent);
-/* Inside the comparison page, its period selector goes back to all years, so the page needs no button of its own for it. */
+/* Inside the comparison page, its period selector goes back to all years, so the page needs no button of its own for it.
+   It also shows the chosen year, so a chosen year's title and notes leave the year out. */
 const embedded = window.parent !== window;
+const yearTitle = (label) => embedded ? data.year_title.replace(", {year}", "") : data.year_title.replace("{year}", label);
 const NS = "http://www.w3.org/2000/svg";
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const cents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -235,7 +237,7 @@ function choose(index, told = false) {
   document.getElementById("empty").hidden = true;
   document.getElementById("missing").hidden = true;
   document.getElementById("split-body").hidden = false;
-  document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
+  document.getElementById("title").textContent = index === null ? data.title : yearTitle(selection.label);
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -257,7 +259,7 @@ function choose(index, told = false) {
       children: selection.employer_parts.map((part) => `${part.label}: ${cents.format(part.amount)} ${data.currency}`) } : "",
     data.context,
     selection.charges ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "",
-    ...losses.map((loss) => `Not declared, so in no figure here: ${loss.year}, ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
+    ...losses.map((loss) => `Not declared, so in no figure here: ${index !== null && embedded ? "" : loss.year + ", "}${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
       + (loss.detail ? " " + loss.detail : "")),
     ...notesOf(index === null ? null : selection.label),
   ]);
@@ -267,7 +269,10 @@ function choose(index, told = false) {
    { text, children } gets its children as bullets under it, such as the employer's share by part.
    All years list every note; a chosen year lists only its own, the ones that start with it, such as "2021, ...". */
 function notesOf(label) {
-  return label === null ? data.gaps : data.gaps.filter((gap) => gap.startsWith(label + ","));
+  if (label === null) return data.gaps;
+  const own = data.gaps.filter((gap) => gap.startsWith(label + ","));
+  /* "2021, work costs: ..." reads "Work costs: ..." once the year is chosen above. */
+  return embedded ? own.map((gap) => { const rest = gap.slice(label.length + 1).trim(); return rest.charAt(0).toUpperCase() + rest.slice(1); }) : own;
 }
 function showNotes(lines) {
   const list = document.getElementById("gap-list");
@@ -296,10 +301,10 @@ function focusOn(label) {
 function chooseMissing(label) {
   choose(null, true);
   focusOn(label);
-  document.getElementById("title").textContent = data.year_title.replace("{year}", label);
+  document.getElementById("title").textContent = yearTitle(label);
   document.querySelector(".layout").hidden = true;
   document.getElementById("missing").hidden = false;
-  document.getElementById("missing").textContent = `${label} tax has not been declared yet.`;
+  document.getElementById("missing").textContent = embedded ? "Tax for this year has not been declared yet." : `${label} tax has not been declared yet.`;
   showNotes(notesOf(label));
 }
 
