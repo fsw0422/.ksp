@@ -42,7 +42,7 @@ def write_table(result, path):
               + ["social_insurance_total", "tax_office_charges", "total", "share_of_gross_pay",
                  "salary_tax_and_insurance_share", "tax_on_salary_with_surcharge",
                  "tax_on_private_sale_gains_with_surcharge", "tax_on_investments_with_surcharge",
-                 "employer_pension", "employer_health", "employer_care"] + list(COLLECTED) + ["assessment_dated"])
+                 "employer_pension", "employer_health", "employer_care", "employer_unemployment"] + list(COLLECTED) + ["assessment_dated"])
     with open(path, "w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(header)
@@ -53,7 +53,8 @@ def write_table(result, path):
                 + [row["social_insurance"][key] for key in INSURANCE_LABELS]
                 + [row["social_insurance_total"], row["tax_office_charges"], row["total"], *shares(row),
                    source["salary"], source["private_sale_gains"], source["investment_income"],
-                   row["employer_paid"]["pension"], row["employer_paid"]["health"], row["employer_paid"]["care"]]
+                   row["employer_paid"]["pension"], row["employer_paid"]["health"], row["employer_paid"]["care"],
+                   row["employer_paid"]["unemployment"]]
                 + [collected.get(key, "") for key in COLLECTED] + [collected.get("assessment_dated", "")])
 
 
@@ -143,8 +144,9 @@ def summary(result):
                 for loss in result["undeclared_losses"]] + [""]
     out += ["## Employer's share (not in the totals)", "",
             f"The certificates show the employer paid EUR {eur(employer['pension'])} pension, EUR {eur(employer['health'])} "
-            f"health and EUR {eur(employer['care'])} care on top of gross pay. The employer's unemployment share is not on "
-            "the certificates.", "", "## Checks", "",
+            f"health and EUR {eur(employer['care'])} care on top of gross pay. The employer's unemployment share, "
+            f"EUR {eur(employer['unemployment'])}, is not on the certificates: it is worked out as equal to the employee's, "
+            "as the law splits it in half.", "", "## Checks", "",
             ", ".join(f"{count} {status}" for status, count in sorted(counts.items())) + ".", ""]
     out += [f"- **{check['status']}** `{check['id']}`: {check.get('explanation') or check['detail']}"
             for check in result["checks"] if check["status"] != "matched"]

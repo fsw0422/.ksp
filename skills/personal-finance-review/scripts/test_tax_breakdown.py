@@ -55,7 +55,7 @@ class TaxBreakdownTest(unittest.TestCase):
         self.assertEqual((row["taxes_total"], row["social_insurance_total"], row["tax_office_charges"], row["total"]),
                          ("19365.82", "13200.00", "25.00", "32590.82"))
         self.assertEqual(row["share_of_gross_pay"], {"salary_tax_and_insurance": "0.3890", "everything": "0.4074"})
-        self.assertEqual(row["employer_paid"], {"pension": "7000.00", "health": "4000.00", "care": "800.00"})
+        self.assertEqual(row["employer_paid"], {"pension": "7000.00", "health": "4000.00", "care": "800.00", "unemployment": "1000.00"})
 
     def test_gains_share_is_the_tax_with_them_minus_the_tax_without(self):
         row = tax_breakdown(data())["rows"][0]

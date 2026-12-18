@@ -20,7 +20,7 @@ PLACEHOLDER = "__PAGE_DATA__"
 
 
 EMPLOYER_PARTS = {"pension": "Pension insurance", "health": "Health insurance", "care": "Long-term care insurance",
-                  "unemployment": "Unemployment insurance"}
+                  "unemployment": "Unemployment insurance (worked out: equal to your half, not on the payroll certificate)"}
 
 
 def selection(label, values, parts):

@@ -75,7 +75,10 @@ def year_row(a, pay, certs, brokers):
                           "capital_income": capital["income"], "capital_income_after_allowance": capital["taxed"],
                           "reduced_rate_pay": a["reduced_pay"]},
         "paid_directly": a["direct"],
-        "employer_paid": {"pension": pay["employer_pension"], "health": pay["health_subsidy"], "care": pay["care_subsidy"]},
+        # The certificate leaves out the employer's unemployment share. By law (§ 346 SGB III) it is half, on the same
+        # pay, so it equals the employee's line 27. Midijobs and employees past retirement age are the exceptions.
+        "employer_paid": {"pension": pay["employer_pension"], "health": pay["health_subsidy"], "care": pay["care_subsidy"],
+                          "unemployment": pay["unemployment"]},
         "collected": {"wage_tax_withheld": pay["wage_tax"], "wage_surcharge_withheld": pay["wage_surcharge"],
                       "broker_tax_credited": a["credited"]["capital_tax"] + a["credited"]["capital_surcharge"],
                       "broker_tax_withheld": sum((b["capital_tax"] + b["surcharge"] for b in brokers), ZERO),

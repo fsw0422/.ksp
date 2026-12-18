@@ -7,7 +7,7 @@ Every number in the examples here is made up.
 ## What counts
 
 - **By tax year, as assessed.** A year's tax is its final assessment, whenever it was paid. Refunds and back payments are shown in their own table and never added again. Example: payroll withholds 20,500 and the assessment says 19,366, so the year counts 19,366 and the table shows a refund.
-- **The employee's share only.** Health and care are the certificate's full premium minus the employer's subsidy (lines `25 - 24a` and `26 - 24c`). The employer's share is shown beside the result, not in it.
+- **The employee's share only.** Health and care are the certificate's full premium minus the employer's subsidy (lines `25 - 24a` and `26 - 24c`). The employer's share is shown beside the result, not in it. The certificate has no line for the employer's unemployment share; the law splits it in half on the same pay, so it is taken as equal to the employee's line 27 and labelled as worked out. Check this for a Midijob or an employee past retirement age, where the halves differ.
 - **A year without an assessment is in progress.** The result shows what is known so far, such as tax a broker withheld. It stays out of the totals.
 
 | Kind | Where it comes from |
