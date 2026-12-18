@@ -164,7 +164,26 @@ class ComparisonPageTests(unittest.TestCase):
         data = comparison_page_data(self.result())
         # 1,000 paid in on 2 January is worth 1,900 on 29 February: +90% in under a year, so not a yearly rate.
         self.assertEqual(data["kinds"]["periods"][0]["returns"], ["+90.0% in this period", "+90.0% in this period"])
-        self.assertIn("money-weighted", data["line"]["notes"][-1])
+        self.assertEqual(data["line"]["notes"], [])
+
+    def test_how_gains_are_counted_opens_in_a_dialog_with_an_example_for_each_rule(self):
+        result = self.result()
+        found = comparison_page_data(result)["explainer"]
+        titles = [section["title"] for section in found["sections"]]
+        self.assertEqual(titles[:4], ["Gain", "Net money paid in", "Selling and buying again", "Taxes"])
+        self.assertIn("Percent beside each name", titles)
+        self.assertTrue(all(section["text"] and section["example"] for section in found["sections"]))
+        self.assertIn("Fund gets the same money", found["sections"][4]["text"])
+        self.assertIn("added back", found["sections"][3]["text"])
+        html = pages_for(result)[0]["html"]
+        self.assertEqual(html.count("data-help"), 3)
+        self.assertIn('<dialog id="help"', html)
+
+    def test_after_tax_explains_tax_paid_on_its_day(self):
+        from charts.explainer import explainer
+        taxes = explainer("after_tax", "EUR", "Plan")["sections"][3]
+        self.assertIn("on the day it is paid", taxes["text"])
+        self.assertIn("+2,000 EUR", taxes["example"])
 
     def test_names_cannot_end_the_data_block(self):
         html = pages_for(self.result())[0]["html"]

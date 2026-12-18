@@ -12,7 +12,8 @@ from pathlib import Path
 from finance_checks import InputError, required_text
 
 from . import style
-from .specs import BASIS, comparison_charts, part_amount, return_text, tax_parts, years_of
+from .explainer import explainer
+from .specs import BASIS, RETURN_NOTE, comparison_charts, part_amount, return_text, tax_parts, years_of
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -122,7 +123,8 @@ def comparison_page_data(result, taxes=None, policy=None):
     found = result["gain_by_group"]
     data = {
         "title": line["title"], "currency": result["currency"],
-        "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": line["notes"], "dates": line["x"],
+        # The dialog explains the percent, so the page leaves out the note the picture needs.
+        "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": [note for note in line["notes"] if note != RETURN_NOTE], "dates": line["x"],
                  "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"]} for item in line["series"]]},
         "kinds": {
             "title": "Gain by kind of investment", "subtitle": bars["subtitle"] + ". Click a kind for what is inside it.",
@@ -132,6 +134,7 @@ def comparison_page_data(result, taxes=None, policy=None):
             "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found)]
                        + [period(item["label"], item["start"], item["end"], item) for item in found.get("years", [])],
         },
+        "explainer": explainer(found["basis"], result["currency"], (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"]),
         "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
     }

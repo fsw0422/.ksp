@@ -80,6 +80,22 @@
   .panel[hidden] { display: none; }
   #tax-frame { width: 100%; border: 0; display: block; min-height: 600px; }
   .link { background: none; border: 0; padding: 0; color: #257de0; text-decoration: underline; cursor: pointer; margin: 8px 0 0; }
+  /* "How gains are counted": a button beside each heading opens one dialog, so the rules stay out of the way until asked for. */
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .help { margin: 0; font-size: 13px; border-radius: 999px; padding: 3px 12px; color: var(--secondary); white-space: nowrap; }
+  .help::before { content: "?"; display: inline-block; width: 16px; height: 16px; line-height: 16px; border-radius: 50%; margin-right: 6px;
+                  text-align: center; font-size: 11px; font-weight: 700; color: var(--surface); background: var(--secondary); }
+  dialog { width: min(640px, calc(100vw - 24px)); max-height: 85vh; padding: 0; border: 1px solid var(--border); border-radius: 12px;
+           color: var(--ink); background: var(--surface); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+  dialog .top { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                padding: 16px 20px 12px; background: var(--surface); border-bottom: 1px solid var(--grid); }
+  dialog .top h2 { margin: 0; font-size: 17px; }
+  dialog .top button { margin: 0; }
+  dialog .body { padding: 4px 20px 20px; }
+  dialog h3 { font-size: 14px; margin: 16px 0 4px; }
+  dialog .body p { font-size: 14px; line-height: 1.45; margin: 0; }
+  dialog .example { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--page); color: var(--secondary); font-size: 13px; }
   #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
          border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2;
          font-variant-numeric: tabular-nums; }
@@ -101,14 +117,14 @@
   <div class="panel" id="investments" role="tabpanel" aria-labelledby="tab-investments">
   <p class="card empty" id="no-investments" hidden></p>
   <section class="card" aria-label="Gain over time">
-    <h1 id="title"></h1>
+    <div class="head"><h1 id="title"></h1><button type="button" class="help" data-help>How gains are counted</button></div>
     <p class="subtitle" id="line-subtitle"></p>
     <div class="legend" id="legend"></div>
     <svg id="lines" role="img"></svg>
     <div id="line-notes"></div>
   </section>
   <section class="card" aria-label="Gain by kind of investment">
-    <h2 id="kinds-title"></h2>
+    <div class="head"><h2 id="kinds-title"></h2><button type="button" class="help" data-help>How gains are counted</button></div>
     <p class="subtitle" id="kinds-subtitle"></p>
     <div class="layout">
       <div class="bars"><svg id="kinds" role="group"></svg></div>
@@ -130,6 +146,10 @@
     <iframe id="tax-frame" title="Taxes and social insurance"></iframe>
   </div>
 </main>
+<dialog id="help" aria-labelledby="help-title">
+  <div class="top"><h2 id="help-title"></h2><button type="button" id="help-close" aria-label="Close">Close</button></div>
+  <div class="body" id="help-body"></div>
+</dialog>
 <div id="tip" role="tooltip"></div>
 <script type="application/json" id="data">__PAGE_DATA__</script>
 <script>
@@ -368,6 +388,22 @@ function choose(index) {
   document.getElementById("split-summary").textContent = `${signed(part.amount, cents)} ${data.currency}, from ${count} ${count === 1 ? "item" : "items"}.`;
   fillTable("Inside", part.items, part.label + " in total", part.amount);
 }
+
+/* The dialog is filled once with text only. Escape, Close, or a click outside it closes it. */
+const help = document.getElementById("help");
+document.getElementById("help-title").textContent = data.explainer.title;
+for (const section of data.explainer.sections) {
+  const body = document.getElementById("help-body");
+  for (const [tag, text, name] of [["h3", section.title], ["p", section.text], ["p", "Example: " + section.example, "example"]]) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (name) node.className = name;
+    body.appendChild(node);
+  }
+}
+document.querySelectorAll("[data-help]").forEach((button) => button.addEventListener("click", () => help.showModal()));
+document.getElementById("help-close").addEventListener("click", () => help.close());
+help.addEventListener("click", (event) => { if (event.target === help) help.close(); });
 
 document.title = data.title;
 document.getElementById("title").textContent = data.title;
