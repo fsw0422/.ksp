@@ -27,6 +27,14 @@ Each year folder has two subfolders:
 
 Search all of them. File a new record by what it is, in the year it covers. Split an export that spans several years into one file per year, by the date in each row. Only documents that exist for taxes go under `Tax`.
 
+**Partial years.** On every run, list the exports that may miss part of their year:
+
+```sh
+python3 scripts/partial_years.py /path/to/Finance
+```
+
+An export is partial when its year is not over, or when it was saved before that year ended. For each one, tell the user how far its rows run and ask them to download a full-year export after 31 December and replace the file. Until then, keep the file, since the current results use it, and call that year's figures "so far". Never delete a partial export because its year is unfinished.
+
 The folder gives the year, so a file name leaves it out, such as `2023/Transactions/Crypto/binance.csv`. CSV file names are all lowercase. When one place gives two kinds of export, name them by kind, such as `binance.csv` for the transaction history and `binance-spot-trades.csv`.
 
 Read `.personal-finance/project.json` and `.personal-finance/decisions.md` when present. They contain this project's confirmed preferences and qualified assumptions. Then compare the current inventory with the saved inventory. Source files remain intact; generated state belongs under `.personal-finance/`, outside the skill repository.
