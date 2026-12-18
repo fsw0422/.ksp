@@ -208,10 +208,11 @@ function drawLines(period) {
     if (monthly || month.getUTCMonth() === 0) el("text", { x: x(month.getTime()), y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = name;
   }
   const legend = document.getElementById("legend");
-  for (const item of line.series) {
-    const span = document.createElement("span");
+  line.series.forEach((item, at) => {
+    /* Beside each name, its return in the chosen period, such as "+6.7% per year". */
+    const span = document.createElement("span"), gained = (period.returns || [])[at];
     span.style.setProperty("--hue", item.color);
-    span.textContent = item.label;
+    span.textContent = gained ? `${item.label}, ${gained}` : item.label;
     legend.appendChild(span);
     let path = "", open = false;
     item.values.forEach((value, index) => {
@@ -225,7 +226,7 @@ function drawLines(period) {
       el("circle", { cx: x(days[last[1]]), cy: y(last[0]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
       el("text", { x: x(days[last[1]]) + 8, y: y(last[0]) + 4, class: "value" }, svg).textContent = compact(last[0]);
     }
-  }
+  });
   svg.setAttribute("aria-label", line.series.map((item) => `${item.label}: ${compact(item.values[item.values.length - 1] ?? 0)} at the end`).join("; "));
   const guide = el("line", { y1: TOP, y2: H - BOTTOM, stroke: "var(--baseline)", "stroke-width": 1, visibility: "hidden" }, svg);
   const dots = line.series.map((item) => el("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg));

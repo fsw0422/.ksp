@@ -111,3 +111,12 @@ Group by what an asset holds: a bond ETF counts as Bonds, a gold ETC as Gold. Fo
 - A year end where a value is unknown, such as before an account's first `account_values` point, joins its year with the next. For example, "2020–2021".
 - The check `gain-by-group-by-year-adds-up` proves that at each year end the parts add up to the gain line.
 
+### Return in percent
+
+`gain_by_group` and each of its years also hold `actual_return`, `benchmark_return` and `return_per_year`. The return is money-weighted: it counts each deposit from the day it arrived, and a year starts with the value at the year end before it.
+
+- A period longer than a year gives the rate per year, and `return_per_year` is true. Over all years it equals the view's `actual_annual_return`.
+- A period of a year or less gives the return over that period, and `return_per_year` is false. A few months turned into a yearly rate would mislead.
+
+Example: 1,000 paid in on 2 January 2023 is worth 1,050 at the year end, so 2023 returns 5%. It is worth 1,090 on 28 March 2024, so 2024 returns 40 / 1,050 = 3.8%, and all 451 days return 7.2% per year.
+

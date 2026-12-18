@@ -12,7 +12,7 @@ from pathlib import Path
 from finance_checks import InputError, required_text
 
 from . import style
-from .specs import BASIS, comparison_charts, part_amount, tax_parts, years_of
+from .specs import BASIS, comparison_charts, part_amount, return_text, tax_parts, years_of
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -64,7 +64,8 @@ def period(label, start, end, found):
     totals = [{"label": "You in total", "amount": float(found["total"]), "color": style.HUES["blue"]},
               {"label": "Benchmark in total", "amount": float(found["benchmark_gain"]), "color": style.HUES["orange"]}]
     return {"label": label, "start": start, "end": end, "parts": parts, "totals": totals,
-            "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"]}
+            "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"],
+            "returns": [return_text(found, "actual"), return_text(found, "benchmark")]}
 
 
 TAX_TAB_NOTE = ("Here a tax counts in the year it was for. On the Investments tab, the Taxes bar counts a tax in the year it was paid: "

@@ -126,14 +126,27 @@ def comparison_charts(result):
     return [gain_line(result, series, rows, benchmark, gains)] + group_bars(result, benchmark)
 
 
+def return_text(found, side):
+    """Such as "6.7% per year", or "4.1% in this period" for a year or less; None for a result saved before returns."""
+    rate = found.get(f"{side}_return")
+    if rate is None:
+        return None
+    return f"{rate:+.1%} {'per year' if found['return_per_year'] else 'in this period'}".replace("-", "\u2212")
+
+
+RETURN_NOTE = ("Percent per year is money-weighted: the yearly rate your deposits would have needed, each from the day it arrived, "
+               "to reach the value. A period of a year or less shows its return over that period.")
+
+
 def gain_line(result, series, rows, benchmark, gains):
+    found = result.get("gain_by_group") or {}
     return {
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
-        "series": [{"label": "You", "hue": "blue", "values": gains("actual_gain")},
-                   {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain")}],
-        "notes": series_notes(series),
+        "series": [{"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")},
+                   {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")}],
+        "notes": series_notes(series) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
     }
 
 

@@ -8,7 +8,7 @@ year before. A year end with an unknown value joins its year with the next one, 
 
 from datetime import date
 
-from .common import CENT, ZERO, D, money
+from .common import CENT, ZERO, D, money, xirr
 from .groups import collect, ordered, shown_parts
 
 
@@ -60,7 +60,27 @@ def period_label(first, last):
     return str(first) if first == last else f"{first}–{last}"
 
 
-def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows):
+def returns(start, end, rows, flows):
+    """Your return and the benchmark's from start to end, counting when each deposit arrived (money-weighted).
+
+    A stretch longer than a year gives the rate per year; a shorter one gives the return over the stretch itself,
+    since a few months turned into a yearly rate would mislead. start None means from the first deposit.
+    """
+    values = {row["date"]: row for row in rows}
+    inside = [(when, -amount) for when, amount in sorted(flows.items()) if (start is None or when > start) and when <= end]
+    first = start or min((when for when, _ in inside), default=end)
+    years = (end - first).days / 365.0
+    out = {"return_per_year": years > 366 / 365.0}
+    for side in ("actual", "benchmark"):
+        opening = [] if start is None else [(start, -D(values[str(start)][f"{side}_value"]))]
+        rate = xirr(opening + inside + [(end, D(values[str(end)][f"{side}_value"]))])
+        if rate is not None and not out["return_per_year"]:
+            rate = (1.0 + rate) ** years - 1.0
+        out[f"{side}_return"] = None if rate is None else round(rate, 6) + 0.0  # + 0.0 turns -0.0 into 0.0
+    return out
+
+
+def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, flows):
     """Periods of whole years where both ends are known, each with its parts, your gain and the benchmark's."""
     gains = {row["date"]: row for row in rows}
     year_ends = [day for day in portfolio.states if day.month == 12 and day.day == 31 and str(day) in gains]
@@ -83,5 +103,6 @@ def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows):
         periods.append({"label": period_label(first_year if start is None else start.year + 1, end.year),
                         "start": None if start is None else str(start), "end": str(end),
                         "parts": [{**part, "amount": money(part["amount"])} for part in parts],
-                        "total": money(gain1 - gain0), "benchmark_gain": money(bench1 - bench0)})
+                        "total": money(gain1 - gain0), "benchmark_gain": money(bench1 - bench0),
+                        **returns(start, end, rows, flows)})
     return periods, misses

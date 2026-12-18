@@ -98,6 +98,21 @@ class ByYearTests(unittest.TestCase):
         self.assertEqual((years[0]["start"], years[0]["end"], years[1]["start"]), (None, "2023-12-31", "2023-12-31"))
         self.assertEqual(check(result, "gain-by-group-by-year-adds-up")["status"], "matched")
 
+    def test_a_year_or_less_has_its_return_over_the_period_and_longer_has_it_per_year(self):
+        found = self.result()["gain_by_group"]
+        # 2023: 1,000 paid in grows to 1,050. 2024: 1,050 grows to 1,090 by 28 March.
+        self.assertEqual([(year["return_per_year"], year["actual_return"]) for year in found["years"]], [(False, 0.05), (False, 0.038095)])
+        # All of it: 1,000 grows to 1,090 in 451 days, so the rate per year is below the 9% in total.
+        self.assertTrue(found["return_per_year"])
+        self.assertAlmostEqual(found["actual_return"], 1.09 ** (365 / 451) - 1, places=5)
+        self.assertGreater(found["benchmark_return"], found["actual_return"])
+
+    def test_a_deposit_inside_the_period_counts_from_its_day(self):
+        data = model([deposit("2023-01-02", "1000"), deposit("2023-07-03", "1000")], self.BENCH, {})
+        found = compare(data, None)["gain_by_group"]
+        # Cash that earns nothing returns 0%, however much arrived on the way.
+        self.assertEqual(found["actual_return"], 0.0)
+
     def test_a_year_end_without_a_known_value_joins_its_year_with_the_next(self):
         years = self.result(year_end_price=False)["gain_by_group"]["years"]
         self.assertEqual([(year["label"], year["total"]) for year in years], [("2023\u20132024", "90.00")])

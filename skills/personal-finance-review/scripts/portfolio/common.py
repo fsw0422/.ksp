@@ -76,7 +76,7 @@ def xirr(flows):
     def npv(rate):
         return sum(amount / (1.0 + rate) ** years for years, amount in points)
 
-    low, high = -0.9999, 10.0
+    low, high = -0.9999, 1e6  # high enough for a few weeks of a steep rise turned into a yearly rate
     if npv(low) * npv(high) > 0:
         return None
     for _ in range(300):

@@ -32,6 +32,6 @@ The lump is the whole result of the closed account: trades, dividends and curren
 
 - Compare year-end values, realized results and dividends with the annual statements.
 - Deposits plus results should lead to the payout to the cent.
-- Values between statement dates need the holdings and a price for each date. Without them, say that month-by-month values are missing for that time.
+- Values between statement dates need the holdings and a price for each date. Once the year's `trading212.csv` lists the trades, work them out: at each month end, the units of each fund held times its closing price, plus the cash. Save the prices used beside the values. Only without trades or prices, say that month-by-month values are missing for that time.
 - Give the values that are known, such as a year-end statement value, as `account_values` for this account. The month-end series then leaves the other months unknown instead of guessing.
 - Gains at a broker that withholds no German tax are taxed through the tax return. Take the tax from the assessment.

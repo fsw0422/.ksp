@@ -129,6 +129,12 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertEqual([item["label"] for item in data["kinds"]["periods"][0]["totals"]], ["You in total", "Benchmark in total"])
         self.assertEqual(data["kinds"]["benchmark_label"], "Fund")
 
+    def test_each_period_names_both_returns(self):
+        data = comparison_page_data(self.result())
+        # 1,000 paid in on 2 January is worth 1,900 on 29 February: +90% in under a year, so not a yearly rate.
+        self.assertEqual(data["kinds"]["periods"][0]["returns"], ["+90.0% in this period", "+90.0% in this period"])
+        self.assertIn("money-weighted", data["line"]["notes"][-1])
+
     def test_names_cannot_end_the_data_block(self):
         html = pages_for(self.result())[0]["html"]
         self.assertNotIn("World <fund>", html)

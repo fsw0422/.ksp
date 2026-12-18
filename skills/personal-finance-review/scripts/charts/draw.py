@@ -88,7 +88,7 @@ def draw_line(spec, fig, bottom, top):
     for item in spec["series"]:
         color = style.HUES[item["hue"]]
         values = [math.nan if value is None else value for value in item["values"]]
-        ax.plot(days, values, color=color, linewidth=style.LINE, solid_capstyle="round", solid_joinstyle="round", label=item["label"])
+        ax.plot(days, values, color=color, linewidth=style.LINE, solid_capstyle="round", solid_joinstyle="round", label=", ".join(filter(None, [item["label"], item.get("return")])))
         last = max(index for index, value in enumerate(item["values"]) if value is not None)
         ax.plot([days[last]], [values[last]], "o", color=color, markersize=style.MARKER + style.GAP,
                 markeredgecolor=style.SURFACE, markeredgewidth=style.GAP, zorder=3)

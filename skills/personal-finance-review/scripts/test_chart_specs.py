@@ -4,7 +4,7 @@ from itertools import combinations
 import unittest
 
 from charts.numbers import compact, tick_label
-from charts.specs import INSURANCE_HUES, MONEY_USE_HUES, TAX_PARTS, charts_for, labeled_slices
+from charts.specs import INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, labeled_slices
 from charts.style import ANY_NEIGHBOURS, CLASHES, HUES
 from finance_checks import InputError
 from portfolio.compare import compare
@@ -141,12 +141,13 @@ class ComparisonChartTests(unittest.TestCase):
         self.assertEqual([(item["label"], item["hue"], item["values"]) for item in chart["series"]],
                          [("You", "blue", [180.0, 450.0, 900.0]), ("Fund", "orange", [180.0, 450.0, 900.0])])
         self.assertIn("before tax", chart["subtitle"])
-        self.assertEqual(chart["notes"], [])
+        self.assertEqual([item["return"] for item in chart["series"]], ["+90.0% in this period", "+90.0% in this period"])
+        self.assertEqual(chart["notes"], [RETURN_NOTE])
 
     def test_unknown_months_are_gaps_with_a_note(self):
         chart = charts_for(self.result("A"))[0]
         self.assertEqual(chart["series"][0]["values"], [None, None, 900.0])
-        self.assertEqual(chart["notes"], ["Your line has gaps: no known value at 2 of 3 month ends (broker: no price within 7 days for A, 2 times)."])
+        self.assertEqual(chart["notes"], ["Your line has gaps: no known value at 2 of 3 month ends (broker: no price within 7 days for A, 2 times).", RETURN_NOTE])
 
     def test_gain_by_group_bars_are_colored_by_sign_and_end_with_both_totals(self):
         result = self.result("FUND")

@@ -9,7 +9,7 @@ from .german_tax import GermanTax
 from .groups import gain_by_group, shown_parts
 from .report import serialize_actual, serialize_benchmark, serialize_view
 from .series import ValueHistory, month_end_series, month_ends
-from .yearly import by_year
+from .yearly import by_year, returns
 
 EXPLAINABLE = {"review", "arithmetic_only", "cannot_verify"}
 NOTES = [
@@ -189,7 +189,8 @@ def compare(model, base_dir, tax_mode=None):
     series = month_end_series(history, portfolio, actual["outside"], reference, views[basis], basis, days)
     by_group = gain_by_group(portfolio.gain_parts, basis, actual["outside"]["net_paid"], views[basis], actual["net_external"])
     final = shown_parts(portfolio.gain_parts, basis, actual["outside"]["net_paid"])
-    by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"])
+    by_group.update(returns(None, end, series["rows"], flows))
+    by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
     found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses)] + cash_checks(actual), explanations)
