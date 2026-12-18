@@ -27,6 +27,17 @@ def free_port(first=FIRST_PORT, tries=PORTS_TO_TRY):
     raise SystemExit(f"No free port from {first} to {first + tries - 1}.")
 
 
+class FreshHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves files with a header that tells the browser not to keep a copy.
+
+    Without it a browser may show the page drawn before, even after a reload.
+    """
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
 def page_url(port, page):
     return f"http://127.0.0.1:{port}/{page}"
 
@@ -41,7 +52,7 @@ def main(argv=None):
     if not (folder / args.page).is_file():
         raise SystemExit(f"{folder / args.page} does not exist; draw the page first.")
     port = args.port or free_port()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler = functools.partial(FreshHandler, directory=str(folder))
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
         print(f"Open {page_url(port, args.page)}", flush=True)
         try:
