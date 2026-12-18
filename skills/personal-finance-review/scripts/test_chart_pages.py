@@ -86,6 +86,13 @@ class TaxPageTests(unittest.TestCase):
             self.assertIn("new ResizeObserver", page, name)
             self.assertIn("@media (max-width: 480px)", page, name)
 
+    def test_the_comparison_page_describes_itself_without_personal_data(self):
+        """A Claude artifact needs this tag; it is the same for everyone, so it holds no names or amounts."""
+        page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
+        tag = page[page.index("</title>"):page.index("<style>")]
+        self.assertIn('<meta name="claude:search" content="A personal finance page', tag)
+        self.assertNotRegex(tag, r"\d")
+
     def test_a_tap_shows_a_month_end_and_only_a_mouse_gets_bar_tips(self):
         charts = Path(__file__).parent / "charts"
         comparison = (charts / "comparison_page.html").read_text(encoding="utf-8")
