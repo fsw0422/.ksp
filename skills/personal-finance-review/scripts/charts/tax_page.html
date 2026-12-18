@@ -40,6 +40,8 @@
   .split h2 { font-size: 16px; margin: 0 0 2px; }
   .split .summary { color: var(--secondary); font-size: 13px; margin: 0 0 12px; }
   .pie { max-width: 260px; margin: 0 auto 12px; }
+  .gross-share { font-weight: 600; font-size: 14px; text-align: center; margin: 0 0 12px; }
+  .gross-share:empty { display: none; }
   .slice { stroke: var(--surface); stroke-width: 2; }
   .slice-label { font-size: 13px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -72,8 +74,8 @@
         <h2 id="split-title"></h2>
         <p class="note" id="empty" hidden></p>
         <div id="split-body">
-        <p class="summary" id="split-summary"></p>
         <svg class="pie" id="pie" viewBox="-110 -110 220 220" role="img"></svg>
+        <p class="gross-share" id="split-summary"></p>
         <table>
           <thead><tr><th>Part</th><th class="num">Amount</th><th class="num">Share</th></tr></thead>
           <tbody id="rows"></tbody>
@@ -244,8 +246,9 @@ function choose(index, told = false) {
   document.getElementById("split-title").textContent = selection.label;
   document.getElementById("split-title").hidden = index !== null;
   const { parts, total } = pieSlices(selection);
-  document.getElementById("split-summary").textContent = `${cents.format(total)} ${data.currency}` +
-    (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
+  /* Under the pie, in bold: the whole split as a share of gross pay. The total itself is in the table below. */
+  document.getElementById("split-summary").textContent =
+    selection.gross ? `${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "";
   tableRows(parts, total);
   const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
   showNotes([

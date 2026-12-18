@@ -56,7 +56,7 @@ A chart is made from the result file only. Save the result with the project's st
 ## The tax page
 
 - Below the chart, one Notes list, one bullet each: the social insurance your employer paid on top of gross pay, which is in none of the figures, what else the figures leave out, then the breakdown's notes. All years list every note; a chosen year lists only the notes that start with it and a comma, such as "2021, not declared ...".
-- Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The title then names the year, so the pie has no heading of its own. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
+- Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The title then names the year, so the pie has no heading of its own. Under the pie, in bold, the split's share of gross pay, such as "35.7% of gross pay 65,093.88"; the total is in the table. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
 - The share of gross pay leaves out tax-office charges; the page says so when a year has them. The result's own share includes them, so it can be 0.1 points higher.
 - The page has a light background only. No set of seven chart colors passes the color-blind checks on a dark background.
 

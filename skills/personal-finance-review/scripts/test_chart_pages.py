@@ -60,6 +60,11 @@ class TaxPageTests(unittest.TestCase):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         self.assertIn('getElementById("split-title").hidden = index !== null', template)
 
+    def test_the_share_of_gross_pay_sits_under_the_pie(self):
+        template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        self.assertLess(template.index('id="pie"'), template.index('id="split-summary"'))
+        self.assertIn("selection.gross ? `${share(total, selection.gross)} of gross pay", template)
+
     def test_no_total_tiles_above_the_chart(self):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         self.assertNotIn('id="overall"', template)
