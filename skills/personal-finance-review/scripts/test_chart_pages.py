@@ -76,6 +76,23 @@ class TaxPageTests(unittest.TestCase):
         self.assertIn('choice.investments === 0 ? "All years" : choice.label', comparison)
         self.assertIn("embedded ? data.all_title : data.title", tax)
 
+    def test_charts_are_drawn_at_their_width_on_screen(self):
+        """A chart drawn at a fixed width and shrunk to a phone's would have labels of about 4px."""
+        charts = Path(__file__).parent / "charts"
+        for name in ("tax_page.html", "comparison_page.html"):
+            page = (charts / name).read_text(encoding="utf-8")
+            self.assertNotRegex(page, r"const W = \d", name)
+            self.assertIn("getBoundingClientRect().width", page, name)
+            self.assertIn("new ResizeObserver", page, name)
+            self.assertIn("@media (max-width: 480px)", page, name)
+
+    def test_a_tap_shows_a_month_end_and_only_a_mouse_gets_bar_tips(self):
+        charts = Path(__file__).parent / "charts"
+        comparison = (charts / "comparison_page.html").read_text(encoding="utf-8")
+        self.assertIn('hit.addEventListener("pointerdown", point)', comparison)
+        self.assertNotIn('"mousemove"', comparison)
+        self.assertNotIn('"mousemove"', (charts / "tax_page.html").read_text(encoding="utf-8"))
+
     def test_no_total_tiles_above_the_chart(self):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         self.assertNotIn('id="overall"', template)

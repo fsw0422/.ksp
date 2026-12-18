@@ -15,6 +15,8 @@
   body { margin: 0; background: var(--page); color: var(--ink); }
   main { max-width: 1120px; margin: 0 auto; padding: 24px; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  /* On a phone: narrower margins, and none around the page inside the comparison page, which has its own. */
+  @media (max-width: 480px) { main { padding: 12px; } .embedded main { padding: 0; } .card { padding: 16px; } }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 16px; }
   .gaps { margin: 20px 0 0; border-top: 1px solid var(--grid); padding-top: 12px; }
@@ -98,6 +100,7 @@ const data = JSON.parse(document.getElementById("data").textContent);
 /* Inside the comparison page, its period selector goes back to all years, so the page needs no button of its own for it.
    It also shows the chosen year, so a chosen year's title and notes leave the year out. */
 const embedded = window.parent !== window;
+document.body.classList.toggle("embedded", embedded);
 const yearTitle = (label) => embedded ? data.year_title.replace(", {year}", "") : data.year_title.replace("{year}", label);
 const NS = "http://www.w3.org/2000/svg";
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -139,54 +142,71 @@ function showTip(event, html) {
 function hideTip() { tip.style.display = "none"; }
 
 /* Bars: one stacked column per year, square at the baseline, rounded at the top, a 2px gap between parts. */
-const W = 600, H = 380, LEFT = 44, RIGHT = 8, TOP = 24, BOTTOM = 30;
+/* Drawn at the width it has on screen, so its labels keep their size on a phone, and again when that width changes. */
 const svg = document.getElementById("bars");
-svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 const totals = data.years.map((year) => sum(year.amounts));
 const step = niceStep(Math.max(...totals), 5);
 const ceiling = Math.ceil(Math.max(...totals) * 1.08 / step) * step;
-const y = (value) => TOP + (H - TOP - BOTTOM) * (1 - value / ceiling);
-for (let tick = 0; tick <= ceiling + 1e-9; tick += step) {
-  el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
-  el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = short(tick, ceiling);
+const widthOf = () => Math.round(svg.getBoundingClientRect().width);
+let columns = [], chosenYear = null;
+function drawBars() {
+  svg.replaceChildren();
+  const W = Math.max(280, widthOf() || 600), H = W < 480 ? 300 : 380, LEFT = 44, RIGHT = 8, TOP = 24, BOTTOM = 30;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const y = (value) => TOP + (H - TOP - BOTTOM) * (1 - value / ceiling);
+  for (let tick = 0; tick <= ceiling + 1e-9; tick += step) {
+    el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick ? "var(--grid)" : "var(--baseline)", "stroke-width": 1 }, svg);
+    el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = short(tick, ceiling);
+  }
+  const band = (W - LEFT - RIGHT) / data.years.length, barWidth = Math.min(24, band * 0.6), GAP = 2, CORNER = 4;
+  /* Where a column is too narrow for "2021" and "12.3K", it shows "’21" and "12K". */
+  const tight = band < 44;
+  columns = data.years.map((year, index) => {
+    const centre = LEFT + band * (index + 0.5), left = centre - barWidth / 2;
+    const group = el("g", { class: "year", tabindex: 0, role: "button", "aria-pressed": "false",
+                            "aria-label": `${year.label}: total ${whole.format(totals[index])} ${data.currency}. Show its split.` }, svg);
+    el("rect", { class: "hit", x: centre - band / 2 + 2, y: TOP - 18, width: band - 4, height: H - TOP - BOTTOM + 18, rx: 6 }, group);
+    const present = year.amounts.map((amount, part) => [part, amount]).filter(([, amount]) => amount > 0);
+    let base = 0;
+    present.forEach(([part, amount], place) => {
+      const y0 = y(base), y1 = y(base + amount), last = place === present.length - 1;
+      const height = y0 - y1, shown = !last && height > 2 * GAP ? height - GAP : height;
+      const color = data.parts[part].color;
+      if (last) {
+        const r = Math.min(CORNER, height, barWidth / 2), right = left + barWidth;
+        el("path", { class: "segment", fill: color, d: `M${left},${y0} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${right - r} Q${right},${y1} ${right},${y1 + r} V${y0} Z` }, group);
+      } else {
+        el("rect", { class: "segment", fill: color, x: left, y: y0 - shown, width: barWidth, height: shown }, group);
+      }
+      base += amount;
+    });
+    el("text", { class: "total", x: centre, y: y(totals[index]) - 6 }, group).textContent = tight && totals[index] >= 1e4 ? Math.round(totals[index] / 1e3) + "K" : label(totals[index]);
+    el("text", { class: "tick label", x: centre, y: H - 10, "text-anchor": "middle" }, group).textContent = tight ? year.label.replace(/^\d\d(\d\d)$/, "\u2019$1") : year.label;
+    group.addEventListener("click", () => choose(index));
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(index); }
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        const next = (index + (event.key === "ArrowRight" ? 1 : -1) + data.years.length) % data.years.length;
+        columns[next].focus();
+      }
+      if (event.key === "Escape") choose(null);
+    });
+    /* Only a mouse gets the tip: a tap opens the year, whose amounts are in the table. */
+    group.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${year.label}</strong><br>${whole.format(totals[index])} ${data.currency}`
+      + (year.gross ? `, ${share(totals[index], year.gross)} of gross pay` : "") + "<br>Click for the split"); });
+    group.addEventListener("mouseleave", hideTip);
+    group.classList.toggle("dim", chosenYear !== null && index !== chosenYear);
+    group.classList.toggle("chosen", index === chosenYear);
+    group.setAttribute("aria-pressed", String(index === chosenYear));
+    return group;
+  });
 }
-const band = (W - LEFT - RIGHT) / data.years.length, barWidth = Math.min(24, band * 0.6), GAP = 2, CORNER = 4;
-const columns = data.years.map((year, index) => {
-  const centre = LEFT + band * (index + 0.5), left = centre - barWidth / 2;
-  const group = el("g", { class: "year", tabindex: 0, role: "button", "aria-pressed": "false",
-                          "aria-label": `${year.label}: total ${whole.format(totals[index])} ${data.currency}. Show its split.` }, svg);
-  el("rect", { class: "hit", x: centre - band / 2 + 2, y: TOP - 18, width: band - 4, height: H - TOP - BOTTOM + 18, rx: 6 }, group);
-  const present = year.amounts.map((amount, part) => [part, amount]).filter(([, amount]) => amount > 0);
-  let base = 0;
-  present.forEach(([part, amount], place) => {
-    const y0 = y(base), y1 = y(base + amount), last = place === present.length - 1;
-    const height = y0 - y1, shown = !last && height > 2 * GAP ? height - GAP : height;
-    const color = data.parts[part].color;
-    if (last) {
-      const r = Math.min(CORNER, height, barWidth / 2), right = left + barWidth;
-      el("path", { class: "segment", fill: color, d: `M${left},${y0} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${right - r} Q${right},${y1} ${right},${y1 + r} V${y0} Z` }, group);
-    } else {
-      el("rect", { class: "segment", fill: color, x: left, y: y0 - shown, width: barWidth, height: shown }, group);
-    }
-    base += amount;
-  });
-  el("text", { class: "total", x: centre, y: y(totals[index]) - 6 }, group).textContent = label(totals[index]);
-  el("text", { class: "tick label", x: centre, y: H - 10, "text-anchor": "middle" }, group).textContent = year.label;
-  group.addEventListener("click", () => choose(index));
-  group.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(index); }
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      const next = (index + (event.key === "ArrowRight" ? 1 : -1) + data.years.length) % data.years.length;
-      columns[next].focus();
-    }
-    if (event.key === "Escape") choose(null);
-  });
-  group.addEventListener("mousemove", (event) => showTip(event, `<strong>${year.label}</strong><br>${whole.format(totals[index])} ${data.currency}`
-    + (year.gross ? `, ${share(totals[index], year.gross)} of gross pay` : "") + "<br>Click for the split"));
-  group.addEventListener("mouseleave", hideTip);
-  return group;
-});
+drawBars();
+{
+  let last = widthOf();
+  new ResizeObserver(() => { const now = widthOf(); if (now && now !== last) { last = now; drawBars(); } }).observe(svg);
+}
 
 /* The split beside the bars: a pie and a table for the chosen year, or for all years. */
 function pieSlices(selection) {
@@ -203,7 +223,7 @@ function pieSlices(selection) {
       : el("path", { d: `M0,0 L${point(angle, 100)} A100,100 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(end, 100)} Z` }, pie);
     shape.setAttribute("class", "slice");
     shape.setAttribute("fill", info.color);
-    shape.addEventListener("mousemove", (event) => showTip(event, `<strong>${info.label}</strong><br>${cents.format(amount)} ${data.currency}, ${share(amount, total)}`));
+    shape.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${info.label}</strong><br>${cents.format(amount)} ${data.currency}, ${share(amount, total)}`); });
     shape.addEventListener("mouseleave", hideTip);
     if (sweep / (2 * Math.PI) >= 0.07) {
       const middle = angle + sweep / 2;
@@ -232,6 +252,7 @@ function tableRows(parts, total) {
 }
 
 function choose(index, told = false) {
+  chosenYear = index;
   const selection = index === null ? data.all : data.years[index];
   if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
   document.getElementById("empty").hidden = true;
