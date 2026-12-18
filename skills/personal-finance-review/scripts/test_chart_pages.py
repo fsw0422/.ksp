@@ -148,8 +148,15 @@ class ComparisonPageTests(unittest.TestCase):
         template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
         missing = template[template.index("function chooseMissing"):]
         missing = missing[:missing.index("\n}\n")]
-        self.assertIn('id="missing-notes"', template)
-        self.assertIn('data.gaps.filter((gap) => gap.startsWith(label + ","))', missing)
+        self.assertIn("showNotes(notesOf(label))", missing)
+        self.assertIn('data.gaps.filter((gap) => gap.startsWith(label + ","))', template)
+
+    def test_side_notes_sit_in_the_bottom_list(self):
+        template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="context"', template)
+        self.assertNotIn('id="note"', template)
+        self.assertIn("Your employer paid another", template[template.index("function choose("):])
+        self.assertIn('index === null || embedded', template)
 
     def test_undeclared_losses_reach_the_tax_page(self):
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)

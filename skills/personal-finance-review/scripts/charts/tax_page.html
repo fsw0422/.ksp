@@ -23,15 +23,11 @@
   .stat .name { color: var(--secondary); font-size: 13px; }
   .stat .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
   .stat .share { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .context { color: var(--secondary); font-size: 13px; margin: -8px 0 16px; }
   .gaps { margin: 20px 0 0; border-top: 1px solid var(--grid); padding-top: 12px; }
   .gaps h2 { font-size: 14px; margin: 0 0 6px; }
   .gaps ul { margin: 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
   .gaps li { margin: 3px 0; }
   .gaps[hidden] { display: none; }
-  .missing-notes { margin: 0 0 12px; padding-left: 18px; color: var(--secondary); font-size: 13px; }
-  .missing-notes li { margin: 3px 0; }
-  .missing-notes[hidden] { display: none; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars[hidden], .layout[hidden], .subtitle[hidden] { display: none; }
   .bars { flex: 3 1 520px; min-width: 0; }
@@ -73,9 +69,7 @@
     <h1 id="title"></h1>
     <p class="subtitle" id="subtitle"></p>
     <div class="overall" id="overall"></div>
-    <p class="context" id="context" hidden></p>
     <p class="summary" id="missing" hidden></p>
-    <ul class="missing-notes" id="missing-notes" hidden aria-label="Notes for this year"></ul>
     <div class="layout">
       <section class="bars" aria-label="Totals by year">
         <svg id="bars" role="group"></svg>
@@ -92,11 +86,10 @@
           <tbody id="rows"></tbody>
         </table>
         </div>
-        <p class="note" id="note"></p>
       </section>
     </div>
-    <section class="gaps" id="gaps" hidden aria-label="Notes and gaps">
-      <h2>Notes and gaps</h2>
+    <section class="gaps" id="gaps" hidden aria-label="Notes">
+      <h2>Notes</h2>
       <ul id="gap-list"></ul>
     </section>
   </div>
@@ -106,6 +99,8 @@
 <script>
 "use strict";
 const data = JSON.parse(document.getElementById("data").textContent);
+/* Inside the comparison page, its period selector goes back to all years, so the page needs no button of its own for it. */
+const embedded = window.parent !== window;
 const NS = "http://www.w3.org/2000/svg";
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const cents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -243,7 +238,6 @@ function choose(index, told = false) {
   if (!told && window.parent !== window) window.parent.postMessage({ taxYearChosen: index === null ? null : data.years[index].label }, "*");
   document.getElementById("empty").hidden = true;
   document.getElementById("missing").hidden = true;
-  document.getElementById("missing-notes").hidden = true;
   document.getElementById("split-body").hidden = false;
   document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
   overall(selection);
@@ -252,7 +246,7 @@ function choose(index, told = false) {
     column.classList.toggle("chosen", at === index);
     column.setAttribute("aria-pressed", String(at === index));
   });
-  document.getElementById("back").hidden = index === null;
+  document.getElementById("back").hidden = index === null || embedded;
   focusOn(index === null ? null : selection.label);
   document.getElementById("split-title").textContent = selection.label;
   const { parts, total } = pieSlices(selection);
@@ -260,30 +254,34 @@ function choose(index, told = false) {
     (selection.gross ? `, ${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "");
   tableRows(parts, total);
   const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
-  const yearGaps = index === null ? [] : data.gaps.filter((gap) => gap.startsWith(selection.label + ","));
-  document.getElementById("note").textContent = [
-    ...yearGaps,
+  showNotes([
+    selection.employer_paid ? `Your employer paid another ${whole.format(selection.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.` : "",
+    data.context,
     selection.charges ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "",
     ...losses.map((loss) => `Not declared, so in no figure here: ${loss.year}, ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
       + (loss.detail ? " " + loss.detail : "")),
-  ].filter(Boolean).join(" ");
+    ...notesOf(index === null ? null : selection.label),
+  ]);
 }
 
-/* Every gap and note of the breakdown, below the chart. One that starts with a year, such as "2021, ...", also shows under that year. */
-(function gaps() {
+/* The notes at the bottom, one bullet each: what the figures leave out, then the breakdown's notes.
+   All years list every note; a chosen year lists only its own, the ones that start with it, such as "2021, ...". */
+function notesOf(label) {
+  return label === null ? data.gaps : data.gaps.filter((gap) => gap.startsWith(label + ","));
+}
+function showNotes(lines) {
   const list = document.getElementById("gap-list");
-  for (const gap of data.gaps) {
+  list.replaceChildren(...lines.filter(Boolean).map((line) => {
     const item = document.createElement("li");
-    item.textContent = gap;
-    list.appendChild(item);
-  }
-  document.getElementById("gaps").hidden = !data.gaps.length;
-})();
+    item.textContent = line;
+    return item;
+  }));
+  document.getElementById("gaps").hidden = !list.children.length;
+}
 
 /* One chosen year shows only that year: its split and its own notes, without the other years' bars and notes. */
 function focusOn(label) {
   document.querySelector(".bars").hidden = label !== null;
-  document.getElementById("gaps").hidden = label !== null || !data.gaps.length;
   document.getElementById("subtitle").hidden = label !== null;
   document.querySelector(".layout").hidden = false;
 }
@@ -294,17 +292,10 @@ function chooseMissing(label) {
   focusOn(label);
   document.getElementById("title").textContent = data.year_title.replace("{year}", label);
   document.getElementById("overall").hidden = true;
-  document.getElementById("context").hidden = true;
   document.querySelector(".layout").hidden = true;
   document.getElementById("missing").hidden = false;
   document.getElementById("missing").textContent = `${label} tax has not been declared yet.`;
-  const list = document.getElementById("missing-notes");
-  list.replaceChildren(...data.gaps.filter((gap) => gap.startsWith(label + ",")).map((gap) => {
-    const item = document.createElement("li");
-    item.textContent = gap;
-    return item;
-  }));
-  list.hidden = !list.children.length;
+  showNotes(notesOf(label));
 }
 
 /* Inside the comparison page, its period selector chooses the year here. */
@@ -335,14 +326,6 @@ function overall(selection) {
     box.appendChild(tile);
   }
   box.hidden = false;
-  showContext(selection.employer_paid);
-}
-function showContext(employerPaid) {
-  const lines = [];
-  if (employerPaid) lines.push(`Your employer paid another ${whole.format(employerPaid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`);
-  if (data.context) lines.push(data.context);
-  document.getElementById("context").textContent = lines.join(" ");
-  document.getElementById("context").hidden = !lines.length;
 }
 
 /* Inside another page, tell it how tall this page is, so it can show the whole page without a scroll bar. */
