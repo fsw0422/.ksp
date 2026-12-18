@@ -76,6 +76,8 @@ class TaxPageTests(unittest.TestCase):
         self.assertEqual([part["section"] for part in data["parts"]],
                          ["taxes", "taxes", "social_insurance", "social_insurance", "social_insurance", "social_insurance"])
         self.assertEqual(data["all"]["employer_paid"], 1010.0)
+        self.assertEqual(data["all"]["employer_parts"], [{"label": "Pension insurance", "amount": 610.0},
+                                                         {"label": "Health insurance", "amount": 400.0}])
         self.assertIsNone(data["context"])
 
     def test_page_loads_nothing_from_the_internet(self):

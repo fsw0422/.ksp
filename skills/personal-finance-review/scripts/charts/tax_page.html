@@ -21,6 +21,7 @@
   .gaps h2 { font-size: 14px; margin: 0 0 6px; }
   .gaps ul { margin: 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
   .gaps li { margin: 3px 0; }
+  .gaps li ul { padding-left: 18px; margin: 2px 0 0; }
   .gaps[hidden] { display: none; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars[hidden], .layout[hidden], .subtitle[hidden] { display: none; }
@@ -252,7 +253,8 @@ function choose(index, told = false) {
   tableRows(parts, total);
   const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
   showNotes([
-    selection.employer_paid ? `Your employer paid another ${whole.format(selection.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.` : "",
+    selection.employer_paid ? { text: `Your employer paid another ${whole.format(selection.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`,
+      children: selection.employer_parts.map((part) => `${part.label}: ${cents.format(part.amount)} ${data.currency}`) } : "",
     data.context,
     selection.charges ? `Tax-office charges of ${cents.format(selection.charges)} ${data.currency} are not in the chart or the total.` : "",
     ...losses.map((loss) => `Not declared, so in no figure here: ${loss.year}, ${loss.kind}, ${cents.format(loss.amount)} ${data.currency}.`
@@ -261,18 +263,25 @@ function choose(index, told = false) {
   ]);
 }
 
-/* The notes at the bottom, one bullet each: what the figures leave out, then the breakdown's notes.
+/* The notes at the bottom, one bullet each: what the figures leave out, then the breakdown's notes. A note given as
+   { text, children } gets its children as bullets under it, such as the employer's share by part.
    All years list every note; a chosen year lists only its own, the ones that start with it, such as "2021, ...". */
 function notesOf(label) {
   return label === null ? data.gaps : data.gaps.filter((gap) => gap.startsWith(label + ","));
 }
 function showNotes(lines) {
   const list = document.getElementById("gap-list");
-  list.replaceChildren(...lines.filter(Boolean).map((line) => {
+  const bullet = (line) => {
     const item = document.createElement("li");
-    item.textContent = line;
+    item.append(typeof line === "string" ? line : line.text);
+    if (typeof line !== "string" && line.children.length) {
+      const inner = document.createElement("ul");
+      inner.append(...line.children.map(bullet));
+      item.append(inner);
+    }
     return item;
-  }));
+  };
+  list.replaceChildren(...lines.filter(Boolean).map(bullet));
   document.getElementById("gaps").hidden = !list.children.length;
 }
 

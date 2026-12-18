@@ -19,11 +19,19 @@ COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
 PLACEHOLDER = "__PAGE_DATA__"
 
 
+EMPLOYER_PARTS = {"pension": "Pension insurance", "health": "Health insurance", "care": "Long-term care insurance",
+                  "unemployment": "Unemployment insurance"}
+
+
 def selection(label, values, parts):
-    """The amounts of one year, or of all years, in the order of the parts."""
+    """The amounts of one year, or of all years, in the order of the parts, and what the employer paid on top, by part."""
+    employer = values.get("employer_paid") or {}
     return {"label": label, "amounts": [round(part_amount(values, part), 2) for part in parts],
             "gross": round(float(values["gross_pay"]), 2), "charges": round(float(values.get("tax_office_charges", 0)), 2),
-            "employer_paid": round(sum(float(amount) for amount in (values.get("employer_paid") or {}).values()), 2)}
+            "employer_paid": round(sum(float(amount) for amount in employer.values()), 2),
+            "employer_parts": [{"label": EMPLOYER_PARTS.get(key, key), "amount": round(float(employer[key]), 2)}
+                               for key in [*EMPLOYER_PARTS, *sorted(set(employer) - set(EMPLOYER_PARTS))]
+                               if float(employer.get(key) or 0)]}
 
 
 def tax_page_data(result):
