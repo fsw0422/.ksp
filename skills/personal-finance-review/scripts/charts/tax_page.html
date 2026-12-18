@@ -17,12 +17,6 @@
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 16px; }
-  .overall { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
-  .overall[hidden] { display: none; }
-  .stat { flex: 1 1 180px; background: var(--page); border-radius: 8px; padding: 10px 14px; }
-  .stat .name { color: var(--secondary); font-size: 13px; }
-  .stat .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .stat .share { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
   .gaps { margin: 20px 0 0; border-top: 1px solid var(--grid); padding-top: 12px; }
   .gaps h2 { font-size: 14px; margin: 0 0 6px; }
   .gaps ul { margin: 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
@@ -68,7 +62,6 @@
   <div class="card">
     <h1 id="title"></h1>
     <p class="subtitle" id="subtitle"></p>
-    <div class="overall" id="overall"></div>
     <p class="summary" id="missing" hidden></p>
     <div class="layout">
       <section class="bars" aria-label="Totals by year">
@@ -240,7 +233,6 @@ function choose(index, told = false) {
   document.getElementById("missing").hidden = true;
   document.getElementById("split-body").hidden = false;
   document.getElementById("title").textContent = index === null ? data.title : data.year_title.replace("{year}", selection.label);
-  overall(selection);
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -291,7 +283,6 @@ function chooseMissing(label) {
   choose(null, true);
   focusOn(label);
   document.getElementById("title").textContent = data.year_title.replace("{year}", label);
-  document.getElementById("overall").hidden = true;
   document.querySelector(".layout").hidden = true;
   document.getElementById("missing").hidden = false;
   document.getElementById("missing").textContent = `${label} tax has not been declared yet.`;
@@ -310,23 +301,6 @@ window.addEventListener("message", (event) => {
 document.title = data.title;
 document.getElementById("title").textContent = data.title;
 document.getElementById("subtitle").textContent = data.subtitle;
-
-/* Taxes, your share of social insurance, and both together, for the chosen year or all years, each as a share of gross pay. */
-function overall(selection) {
-  const box = document.getElementById("overall");
-  box.replaceChildren();
-  const bySection = (section) => sum(selection.amounts.filter((_, part) => data.parts[part].section === section));
-  const taxes = bySection("taxes"), insurance = bySection("social_insurance");
-  const stats = [["Taxes paid", taxes], ["Social insurance, your share", insurance], ["Together", taxes + insurance]];
-  for (const [name, amount] of stats) {
-    const tile = document.createElement("div");
-    tile.className = "stat";
-    tile.innerHTML = `<div class="name">${name}</div><div class="amount">${whole.format(amount)} ${data.currency}</div>`
-      + (selection.gross ? `<div class="share">${share(amount, selection.gross)} of gross pay ${whole.format(selection.gross)}</div>` : "");
-    box.appendChild(tile);
-  }
-  box.hidden = false;
-}
 
 /* Inside another page, tell it how tall this page is, so it can show the whole page without a scroll bar. */
 if (window.parent !== window) {

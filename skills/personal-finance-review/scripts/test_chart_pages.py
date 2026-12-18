@@ -56,7 +56,12 @@ class TaxPageTests(unittest.TestCase):
         self.assertNotIn("</script><b>", tricky)
         self.assertEqual(embedded(tricky), {"label": "</script><b>"})
 
-    def test_overall_totals_split_taxes_from_insurance_and_name_the_employer_share(self):
+    def test_no_total_tiles_above_the_chart(self):
+        template = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="overall"', template)
+        self.assertNotIn("Taxes paid", template)
+
+    def test_parts_name_their_section_and_the_employer_share(self):
         self.result["totals"]["employer_paid"] = {"pension": "610", "health": "400"}
         data = tax_page_data(self.result)
         self.assertEqual([part["section"] for part in data["parts"]],
