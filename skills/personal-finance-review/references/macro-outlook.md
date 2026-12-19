@@ -50,7 +50,7 @@ Look up these twelve components. The table's last column is what each one decide
 
 Rules for every fact:
 
-- **Looked up on the day.** Every figure has its date and an `https` source, and none comes from memory. Prefer the statistics office or central bank itself. When a figure is someone's estimate, name them in the value, such as "about 36% borrowed (bank estimate)".
+- **Looked up on the day.** Every figure has its date and an `https` source, and none comes from memory. Take it from the office that publishes it, as [macro-sources.md](macro-sources.md) lists, such as the BLS for US inflation; a news story or a data site only where that list names none. When a figure is someone's estimate, name them in the value, such as "about 36% borrowed (bank estimate)".
 - **Dated honestly.** `as_of` is the day the figure is of, or was published. When a page prints no date, use the day it was read and say so in the value.
 - **Disagreement is shown.** Example: "about 122 to 126% of GDP, by source".
 - **A company's own figures come from its filing.** Example: Berkshire Hathaway's cash from its latest quarterly report, through the SEC's data service (`data.sec.gov`), with news coverage only for a line the data service lacks, and said so.
@@ -266,7 +266,7 @@ A check with no one watching follows these steps, and changes nothing the user d
 
 1. Find the Finance folder and read `outlook/latest-saved.json` and `outlook/decisions.md`. Without a saved outlook, stop and say that a first outlook needs the user's worries, horizons and kinds.
 2. Copy the latest input to `outlook-input-<today>.json` and set `as_of` to today.
-3. **Facts.** Look each one up again and update its value, date and source. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
+3. **Facts.** Look each one up again, at the source [macro-sources.md](macro-sources.md) names, and update its value, date and source. A fact whose source is not official yet moves to the official one. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
 4. **Events.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
 5. **Yardsticks.** Update each one's `value`, `as_of` and `source`.
 6. Leave the odds, words, price weights, lines and the `review` as they are.
