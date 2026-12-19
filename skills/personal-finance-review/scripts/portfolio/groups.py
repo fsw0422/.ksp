@@ -9,6 +9,7 @@ from collections import defaultdict
 import finance_checks as checks
 
 from .common import ZERO, InputError, money
+from .forecast import SUFFIX
 
 GROUP_OF_CATEGORY = {"equities": "Stocks and funds", "bonds": "Bonds", "crypto": "Crypto", "gold": "Gold", "cash": "Cash"}
 INTEREST, FEES, TAXES, NOT_GROUPED = "Interest on cash", "Fees", "Taxes", "Not grouped"
@@ -69,27 +70,43 @@ def actual_parts(ledger, holdings, portfolio):
     return collect(realized, unrealized, lumps, ledger.by_source, portfolio)
 
 
-def shown_parts(parts, basis, outside_tax_paid):
-    """The parts for the comparison's view: before tax leaves taxes out; after tax adds tax paid through tax returns."""
+def shown_parts(parts, basis, outside_tax_paid, open_taxes=None):
+    """The parts for the comparison's view: before tax leaves taxes out; after tax adds tax paid through tax returns.
+
+    open_taxes, tax taken in years without an assessment by account label, becomes forecast items of their own.
+    """
     shown = {group: dict(items) for group, items in parts.items()}
     if basis == "before_tax":
         shown.pop(TAXES, None)
-    elif outside_tax_paid:
+        return shown
+    if outside_tax_paid:
         shown.setdefault(TAXES, {})[RETURNS] = -outside_tax_paid
+    for label, amount in (open_taxes or {}).items():
+        taxes = shown.setdefault(TAXES, {})
+        taxes[label + SUFFIX] = amount
+        taxes[label] = taxes.get(label, ZERO) - amount
+        if not taxes[label]:
+            del taxes[label]
     return shown
+
+
+def row_of(name, items):
+    """One group with its items, largest first. Forecast items are marked, and the row names their sum."""
+    found = [{"label": label, "amount": money(amount), **({"forecast": True} if label.endswith(SUFFIX) else {})}
+             for label, amount in sorted(items.items(), key=lambda item: -abs(item[1]))]
+    forecast = sum((amount for label, amount in items.items() if label.endswith(SUFFIX)), ZERO)
+    return {"group": name, "amount": sum(items.values(), ZERO), "items": found, **({"forecast": money(forecast)} if forecast else {})}
 
 
 def ordered(shown):
     """Rows of groups, largest first, then interest, fees and taxes; each with its items, largest first."""
     totals = {group: sum(items.values(), ZERO) for group, items in shown.items()}
     groups = sorted((name for name in shown if name not in LAST), key=lambda name: -abs(totals[name]))
-    return [{"group": name, "amount": totals[name],
-             "items": [{"label": label, "amount": money(amount)} for label, amount in sorted(shown[name].items(), key=lambda item: -abs(item[1]))]}
-            for name in groups + [name for name in LAST if name in shown]]
+    return [row_of(name, shown[name]) for name in groups + [name for name in LAST if name in shown]]
 
 
-def gain_by_group(parts, basis, outside_tax_paid, view, net_money_in):
-    rows = ordered(shown_parts(parts, basis, outside_tax_paid))
+def gain_by_group(shown, basis, view, net_money_in):
+    rows = ordered(shown)
     total = sum((row["amount"] for row in rows), ZERO)
     return {
         "basis": basis, "parts": [{**row, "amount": money(row["amount"])} for row in rows],

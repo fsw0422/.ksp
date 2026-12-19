@@ -4,6 +4,7 @@ import finance_checks as checks
 
 from .actual import ActualPortfolio
 from .benchmark import Benchmark
+from . import forecast
 from .common import D, ZERO, InputError, money, parse_day, xirr
 from .german_tax import GermanTax
 from .groups import gain_by_group, shown_parts
@@ -199,10 +200,11 @@ def compare(model, base_dir, tax_mode=None):
     basis = "after_tax" if mode == "de" else "before_tax"
     history = ValueHistory(model.get("actual") or {}, portfolio.events, reference, base_dir)
     series = month_end_series(history, portfolio, actual["outside"], reference, views[basis], basis, days)
-    by_group = gain_by_group(portfolio.gain_parts, basis, actual["outside"]["net_paid"], views[basis], actual["net_external"])
-    final = shown_parts(portfolio.gain_parts, basis, actual["outside"]["net_paid"])
+    assessed = forecast.last_assessed_day(tax_spec, basis)
+    final = shown_parts(portfolio.gain_parts, basis, actual["outside"]["net_paid"], forecast.open_taxes(portfolio, assessed, end))
+    by_group = gain_by_group(final, basis, views[basis], actual["net_external"])
     by_group.update(returns(None, end, series["rows"], flows))
-    by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows)
+    by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows, assessed)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
     found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses), held_check(actual)] + cash_checks(actual), explanations)
@@ -216,6 +218,7 @@ def compare(model, base_dir, tax_mode=None):
         "views": {name: serialize_view(view) for name, view in views.items()},
         "month_end_series": series,
         "gain_by_group": by_group,
+        "forecast": forecast.describe(portfolio, assessed, end),
         "scenarios": [{**row, "actual_value": money(row["actual_value"]), "benchmark_value": money(row["benchmark_value"]), "difference": money(row["difference"])} for row in scenarios],
         "checks": found,
         "notes": NOTES + actual["liquidation_notes"],

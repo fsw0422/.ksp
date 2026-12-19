@@ -88,10 +88,14 @@ def draw_line(spec, fig, bottom, top):
     for item in spec["series"]:
         color = style.HUES[item["hue"]]
         values = [math.nan if value is None else value for value in item["values"]]
-        ax.plot(days, values, color=color, linewidth=style.LINE, solid_capstyle="round", solid_joinstyle="round", label=", ".join(filter(None, [item["label"], item.get("return")])))
+        first = forecast_start(item, spec["x"])
+        look = {"linewidth": style.LINE, "solid_capstyle": "round", "solid_joinstyle": "round"}
+        ax.plot(days[:first], values[:first], color=color, label=", ".join(filter(None, [item["label"], item.get("return")])), **look)
+        if first < len(days):  # the forecast starts at the last final point, so the line has no break
+            ax.plot(days[max(first - 1, 0):], values[max(first - 1, 0):], color=style.light(item["hue"]), label="Forecast", **look)
         last = max(index for index, value in enumerate(item["values"]) if value is not None)
-        ax.plot([days[last]], [values[last]], "o", color=color, markersize=style.MARKER + style.GAP,
-                markeredgecolor=style.SURFACE, markeredgewidth=style.GAP, zorder=3)
+        ax.plot([days[last]], [values[last]], "o", color=style.light(item["hue"]) if last >= first else color,
+                markersize=style.MARKER + style.GAP, markeredgecolor=style.SURFACE, markeredgewidth=style.GAP, zorder=3)
         ends.append((days[last], values[last]))
     quiet(ax, max(abs(value) for value in known))
     span = (days[-1] - days[0]).days or 1
@@ -99,9 +103,15 @@ def draw_line(spec, fig, bottom, top):
     locator = mdates.AutoDateLocator(minticks=4, maxticks=9)
     ax.xaxis.set_major_locator(locator)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=len(spec["series"]), frameon=False, fontsize=8.5,
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=len(spec["series"]) + 1, frameon=False, fontsize=8.5,
               labelcolor=style.SECONDARY, handlelength=1.6, borderaxespad=0, columnspacing=1.8)
     label_ends(ax, ends)
+
+
+def forecast_start(item, days):
+    """The place of the first forecast point of a line; the number of points when it has none."""
+    start = item.get("forecast_from")
+    return next((index for index, day in enumerate(days) if start and day >= start), len(days))
 
 
 def label_ends(ax, ends):
@@ -193,6 +203,9 @@ def draw_bars(spec, fig, bottom, top):
     ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: tick_label(value, max(abs(low), high))))
     ax.axvline(0, color=style.BASELINE, linewidth=style.HAIRLINE, zorder=1.5)
     ax.barh(places, values, height=0.62, color=[style.HUES[row["hue"]] for row in rows], linewidth=0, zorder=2)
+    for place, row in zip(places, rows):  # the forecast end of a bar, in the lighter color
+        if row.get("forecast"):
+            ax.barh(place, row["forecast"], left=row["value"] - row["forecast"], height=0.62, color=style.light(row["hue"]), linewidth=0, zorder=2.1)
     ax.axhline(len(spec["bars"]) - 0.25, color=style.GRID, linewidth=style.HAIRLINE)
     pad = (high - low) * 0.012
     for place, row in zip(places, rows):

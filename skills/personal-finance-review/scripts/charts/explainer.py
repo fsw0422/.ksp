@@ -21,8 +21,22 @@ def tax_section(basis, currency):
                        f"+{money(1_500, currency)} on the day it is paid. Those {money(500, currency)} no longer grow."}
 
 
-def explainer(basis, currency, benchmark):
-    """The sections of the "How gains are counted" dialog: a title, a rule in plain words, and an example each."""
+def forecast_section(currency):
+    return {"title": "Forecast, the lighter parts",
+            "text": "Tax for a year is final only with its tax assessment. Until then, the tax that banks and brokers took in "
+                    "that year can still change, such as when the assessment gives some of it back. So from the first day of "
+                    "such a year your line is lighter, and so is that tax in the Taxes bar. The amounts are the recorded "
+                    "ones: nothing is estimated. The benchmark is a plan worked out by the rules, so it has no forecast.",
+            "example": f"A bank takes {money(500, currency)} of tax in a year that has no assessment yet. The Taxes bar shows "
+                       f"those {money(500, currency)} lighter. If the assessment later gives {money(100, currency)} back, "
+                       f"your gain rises by {money(100, currency)} on the day it is paid."}
+
+
+def explainer(basis, currency, benchmark, forecast=False):
+    """The sections of the "How gains are counted" dialog: a title, a rule in plain words, and an example each.
+
+    forecast adds the section on the lighter parts, for a result that has years without an assessment.
+    """
     c = currency
     return {
         "title": "How gains are counted",
@@ -44,6 +58,7 @@ def explainer(basis, currency, benchmark):
                         f"{money(12_000, c)} in cash, still +{money(2_000, c)}. You buy another fund with it, and it rises "
                         f"to {money(12_600, c)}: +{money(2_600, c)}."},
             tax_section(basis, c),
+            *([forecast_section(c)] if forecast else []),
             {"title": "The benchmark line",
              "text": f"{benchmark} gets the same money on the same days as you, and follows its own plan with it. Its gain "
                      "uses the same net money paid in, so the gap between the two lines is what your own choices added or cost.",

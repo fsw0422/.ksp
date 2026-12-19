@@ -50,7 +50,7 @@ Other `actual` fields:
 
 The cash reserve is exactly one of `invested_fraction` (the reserve is the rest, a share of the whole) and `reserve_amount` (a fixed amount, such as an emergency fund). `invest_schedule` is `on_arrival` (the default: new money is invested on the day it arrives, or the next trading day) or `monthly` (on the first trading day of each month, cash above the reserve is invested). With `monthly` and `reserve_amount`, the same day also sells enough to refill a reserve that fell short. A day is a trading day when the price series has a price for it.
 
-`tax`: `mode` (`de` or `none`), `filing` (`single` or `joint`), `church_tax_rate` (0, 0.08 or 0.09), `apply_allowance`, optional `rules_override` (for example a new Basiszins) and `opening_loss_carryforward`.
+`tax`: `mode` (`de` or `none`), `filing` (`single` or `joint`), `church_tax_rate` (0, 0.08 or 0.09), `apply_allowance`, optional `rules_override` (for example a new Basiszins), `opening_loss_carryforward` and `assessed_through`, the last tax year that has a final assessment, such as `2025`; see "Forecast" below.
 
 Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `other_security`, `interest`, and, for actual holdings only, `private_sale_crypto`. Crypto is tax-free after one year, or when the year's gain stays under the exemption limit.
 
@@ -61,6 +61,7 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 - `month_end_series`: both sides at each month end, described below.
 - `gain_by_group`: your gain split by kind of investment, described below.
 - `actual.held_by_account`: what each account holds at the valuation date, described below.
+- `forecast`: the years whose tax has no assessment yet, described below. `null` without one.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
 Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `review` and `difference`. Exit code 0 means all matched or explained, 3 means unresolved evidence or review, and 2 means a difference or invalid input.
@@ -134,3 +135,17 @@ Example: an account has €500 cash, a world ETF worth €400 and a gold ETC wor
 
 - The check `held-by-account-adds-up` proves that the accounts add up to the portfolio's value.
 - Lots are counted across accounts, so one account can sell what another bought. Nothing then says how the asset got there, so the list is `null`, no pie is drawn, and the check `held-by-account-known` asks for review. Book the sale in the account that bought the asset, with an `internal` transfer for the money.
+
+## Forecast
+
+Tax for a year is final only with its tax assessment. Until then, the tax that banks and brokers took in that year can still change: the assessment may give some back or ask for more. Give the last year that has an assessment as `tax.assessed_through`, and the result marks what is not final yet as a forecast.
+
+- **`forecast`** names the years without an assessment in `years`, their first day in `from`, and in `tax_so_far` the tax taken inside the accounts in them.
+- **In the gain by kind,** that tax is an item of its own in the Taxes part, named after its account, such as "Broker, forecast", with `forecast: true`. The part's `forecast` is the sum of these items. The years of `gain_by_group.years` have them too.
+- **Your gain line** is a forecast from `forecast.from` on. The benchmark has none: it is a plan worked out by the rules.
+- **Nothing is estimated.** The amounts stay as recorded, so every total and check is the same with and without `assessed_through`. The forecast only says which amounts can still change.
+- **Tax paid through tax returns** is never a forecast, since an assessment set it.
+
+Example: the last assessment is for 2025, and the valuation date is in 2026. A broker took €1,000 of tax to the end of 2025 and €300 in 2026. The Taxes part is −1,300 with a `forecast` of −300, and its items are "Broker" −1,000 and "Broker, forecast" −300.
+
+Raise `assessed_through` when the next assessment arrives, and record what it changed in `taxes_outside_portfolio`: the tax it set and what was withheld. Before tax, or when the valuation date is in an assessed year, the result has no forecast.

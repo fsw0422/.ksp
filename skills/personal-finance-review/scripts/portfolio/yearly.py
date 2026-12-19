@@ -9,6 +9,7 @@ year before. A year end with an unknown value joins its year with the next one, 
 from datetime import date
 
 from .common import CENT, ZERO, D, money, xirr
+from .forecast import open_taxes
 from .groups import collect, ordered, shown_parts
 
 
@@ -17,7 +18,7 @@ def lump_accounts(portfolio):
     return {event["account"]: (event["group"], event["label"]) for event in portfolio.events if event["type"] == "realized_lump"}
 
 
-def parts_at(day, state, history, portfolio, basis, dated_taxes):
+def parts_at(day, state, history, portfolio, basis, dated_taxes, assessed=None):
     """The shown parts so far at a day, or None when a value is unknown that day."""
     lumps, unrealized, lump_items = lump_accounts(portfolio), {}, []
     held = {}
@@ -39,7 +40,7 @@ def parts_at(day, state, history, portfolio, basis, dated_taxes):
         lump_items.append((group, label, value - state["account_flows"].get(account, ZERO) - inside))
     parts = collect(state["realized"], unrealized, lump_items, {kind: sources.get(kind, {}) for kind in ("income", "fees", "taxes")}, portfolio)
     paid = sum((amount for paid_on, amount in dated_taxes if paid_on and date.fromisoformat(paid_on) <= day), ZERO)
-    return shown_parts(parts, basis, paid)
+    return shown_parts(parts, basis, paid, open_taxes(portfolio, assessed, day))
 
 
 def change(end, start):
@@ -80,13 +81,16 @@ def returns(start, end, rows, flows):
     return out
 
 
-def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, flows):
-    """Periods of whole years where both ends are known, each with its parts, your gain and the benchmark's."""
+def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, flows, assessed=None):
+    """Periods of whole years where both ends are known, each with its parts, your gain and the benchmark's.
+
+    assessed is the last day of the last tax year with an assessment; tax taken inside the accounts after it is a forecast.
+    """
     gains = {row["date"]: row for row in rows}
     year_ends = [day for day in portfolio.states if day.month == 12 and day.day == 31 and str(day) in gains]
     points, misses = [(None, {}, ZERO, ZERO)], []
     for day in sorted(year_ends):
-        found = parts_at(day, portfolio.states[day], history, portfolio, basis, outside["dated"])
+        found = parts_at(day, portfolio.states[day], history, portfolio, basis, outside["dated"], assessed)
         row = gains[str(day)]
         if found is None or row["actual_gain"] is None:
             continue

@@ -142,16 +142,46 @@ RETURN_NOTE = ("Percent per year is money-weighted: the yearly rate your deposit
                "to reach the value. A period of a year or less shows its return over that period.")
 
 
+def forecast_years(forecast):
+    """The years without an assessment, such as "2026" or "2025 to 2026"."""
+    first, last = forecast["years"][0], forecast["years"][-1]
+    return str(first) if first == last else f"{first} to {last}"
+
+
+def forecast_note(currency, forecast, amount=None):
+    """What a lighter part means. amount is the tax taken inside the accounts in the open years; default: all of it."""
+    amount = float(forecast["tax_so_far"]) if amount is None else amount
+    text = f"Forecast, shown lighter: tax for {forecast_years(forecast)} has no assessment yet"
+    if not amount:
+        return text + "."
+    return f"{text}, so the {currency} {abs(amount):,.2f} that banks and brokers {'took' if amount < 0 else 'returned'} can still change."
+
+
+def forecast_notes(result):
+    forecast = result.get("forecast")
+    return [forecast_note(result["currency"], forecast)] if forecast else []
+
+
 def gain_line(result, series, rows, benchmark, gains):
-    found = result.get("gain_by_group") or {}
+    """Both gain lines. Your line is a forecast from the first day of the first year without an assessment."""
+    found, forecast = result.get("gain_by_group") or {}, result.get("forecast")
+    you = {"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")}
+    if forecast:
+        you["forecast_from"] = forecast["from"]
     return {
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
-        "series": [{"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")},
-                   {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")}],
-        "notes": series_notes(series) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
+        "series": [you, {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")}],
+        "notes": series_notes(series) + forecast_notes(result) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
     }
+
+
+def forecast_part(part):
+    """The forecast end of a part's bar. None when the part has none, or when it is no piece of the bar: it has the
+    other sign or is larger than the bar, such as a refund inside a part that is a cost."""
+    amount, forecast = float(part["amount"]), float(part.get("forecast") or 0)
+    return forecast if forecast and forecast * amount > 0 and abs(forecast) <= abs(amount) else None
 
 
 def group_bars(result, benchmark):
@@ -159,13 +189,13 @@ def group_bars(result, benchmark):
     found = result.get("gain_by_group")
     if not found:
         return []
-    bars = [{"label": part["group"], "value": float(part["amount"]), "hue": "aqua" if float(part["amount"]) >= 0 else "red"}
-            for part in found["parts"]]
+    bars = [{"label": part["group"], "value": float(part["amount"]), "hue": "aqua" if float(part["amount"]) >= 0 else "red",
+             **({"forecast": forecast_part(part)} if forecast_part(part) else {})} for part in found["parts"]]
     totals = [{"label": "You in total", "value": float(found["total"]), "hue": "blue"},
               {"label": "Benchmark in total", "value": float(found["benchmark_gain"]), "hue": "orange"}]
     return [{"name": "gain-by-group", "kind": "bars", "title": f"Gain by kind of investment, {years_of(result['period'])}",
              "subtitle": f"Value minus net money paid in, {result['currency']}, {BASIS[found['basis']]}",
-             "bars": bars, "totals": totals, "notes": [f"Benchmark: {benchmark}.", *GROUP_NOTES]}]
+             "bars": bars, "totals": totals, "notes": [f"Benchmark: {benchmark}.", *GROUP_NOTES, *forecast_notes(result)]}]
 
 
 # A kind keeps its color in every account's pie. Another kind gets one of the colors still free; all of these may touch.

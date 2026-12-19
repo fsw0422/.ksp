@@ -15,7 +15,8 @@ from finance_checks import InputError, required_text
 from . import style
 from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
-from .specs import BASIS, RETURN_NOTE, comparison_charts, held_accounts, held_pie, part_amount, return_text, tax_parts, years_of
+from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, held_accounts, held_pie,
+                    part_amount, return_text, tax_parts, years_of)
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -58,18 +59,26 @@ def tax_page_data(result):
     }
 
 
-def period(label, start, end, found):
-    """One choice of the period selector: the bars of the gain by kind, with what is inside each kind, and both totals."""
-    def color(amount):
-        return style.HUES["aqua" if amount >= 0 else "red"]
+def kind(part):
+    """One bar of the gain by kind, with what is inside it. A forecast end and forecast items get the lighter color."""
+    amount = float(part["amount"])
+    hue = "aqua" if amount >= 0 else "red"
+    forecast = forecast_part(part)
+    return {"label": part["group"], "amount": amount, "color": style.HUES[hue],
+            **({"forecast": forecast, "light": style.light(hue)} if forecast else {}),
+            "items": [{"label": item["label"], "amount": float(item["amount"]), **({"color": style.light(hue)} if item.get("forecast") else {})}
+                      for item in part["items"]]}
 
-    parts = [{"label": part["group"], "amount": float(part["amount"]), "color": color(float(part["amount"])),
-              "items": [{"label": item["label"], "amount": float(item["amount"])} for item in part["items"]]} for part in found["parts"]]
+
+def period(label, start, end, found, result):
+    """One choice of the period selector: the bars of the gain by kind, with what is inside each kind, and both totals."""
+    forecast = sum(float(part.get("forecast") or 0) for part in found["parts"])
     totals = [{"label": "You in total", "amount": float(found["total"]), "color": style.HUES["blue"]},
               {"label": "Benchmark in total", "amount": float(found["benchmark_gain"]), "color": style.HUES["orange"]}]
-    return {"label": label, "start": start, "end": end, "parts": parts, "totals": totals,
+    return {"label": label, "start": start, "end": end, "parts": [kind(part) for part in found["parts"]], "totals": totals,
             "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"],
-            "returns": [return_text(found, "actual"), return_text(found, "benchmark")]}
+            "returns": [return_text(found, "actual"), return_text(found, "benchmark")],
+            "forecast_note": forecast_note(result["currency"], result["forecast"], forecast) if forecast else None}
 
 
 TAX_TAB_NOTE = ("Here a tax counts in the year it was for. On the Investments tab, the Taxes bar counts a tax in the year it was paid: "
@@ -149,21 +158,27 @@ def comparison_page_data(result, taxes=None, policy=None, insight=None):
     """The gain lines, the gain by kind with what is inside each kind, and what each account holds, from the same
     specs as the pictures."""
     line, bars, *_ = comparison_charts(result)
-    found = result["gain_by_group"]
+    found, forecast = result["gain_by_group"], result.get("forecast")
+    # The dialog explains the percent, and the page shows the forecast note only with a period that has a forecast,
+    # so the page leaves out both notes the pictures need.
+    dropped = [RETURN_NOTE, *forecast_notes(result)]
     data = {
         "title": line["title"], "currency": result["currency"],
-        # The dialog explains the percent, so the page leaves out the note the picture needs.
-        "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": [note for note in line["notes"] if note != RETURN_NOTE], "dates": line["x"],
-                 "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"]} for item in line["series"]]},
+        "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": [note for note in line["notes"] if note not in dropped], "dates": line["x"],
+                 "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"],
+                             **({"forecast_from": item["forecast_from"], "light": style.light(item["hue"])} if item.get("forecast_from") else {})}
+                            for item in line["series"]],
+                 "forecast_note": forecast_notes(result)[0] if forecast else None},
         "kinds": {
             "title": "Gain by kind of investment", "subtitle": bars["subtitle"] + ". Click a kind for what is inside it.",
             "period_subtitle": f"How much each kind added to or took from your gain in {{period}}, {result['currency']}, "
                                f"{BASIS[found['basis']]}. Click a kind for what is inside it.",
-            "notes": bars["notes"], "benchmark_label": (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"],
-            "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found)]
-                       + [period(item["label"], item["start"], item["end"], item) for item in found.get("years", [])],
+            "notes": [note for note in bars["notes"] if note not in dropped],
+            "benchmark_label": (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"],
+            "periods": [period(f"All years, {years_of(result['period'])}", None, result["period"]["valuation_date"], found, result)]
+                       + [period(item["label"], item["start"], item["end"], item, result) for item in found.get("years", [])],
         },
-        "explainer": explainer(found["basis"], result["currency"], (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"]),
+        "explainer": explainer(found["basis"], result["currency"], (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"], bool(forecast)),
         "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
         "insight": None if insight is None else insight_data(insight),

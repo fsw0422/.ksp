@@ -26,6 +26,7 @@ Engine settings: `benchmark.reserve_amount`, `"invest_schedule": "monthly"`, `bu
 
 - Include every account in scope. Crypto outside the brokers is its own account; see [platforms/crypto-exchanges.md](platforms/crypto-exchanges.md).
 - Give tax paid through returns as `taxes_outside_portfolio` with `assessed_tax` from the assessment and `paid_on`, the day it was paid.
+- Give the last tax year that has a final assessment as `tax.assessed_through`. Tax taken in a later year is then marked as a forecast, in a lighter color in the charts; see "Forecast" in [portfolio-model.md](portfolio-model.md). Raise it when the next assessment arrives.
 - For the month-end series, give `price_history` for the holdings, and `account_values` for an account known only by its total result, such as a closed broker account or crypto outside the brokers. See "Month-end series" in [portfolio-model.md](portfolio-model.md).
 - Platform notes for the exports are in [platforms/](platforms/).
 

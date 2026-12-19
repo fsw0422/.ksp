@@ -4,8 +4,8 @@ from itertools import combinations
 import unittest
 
 from charts.numbers import compact, tick_label
-from charts.specs import HELD_HUES, INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, held_accounts, held_pie, labeled_slices
-from charts.style import ANY_NEIGHBOURS, CLASHES, HUES
+from charts.specs import HELD_HUES, INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, forecast_note, held_accounts, held_pie, labeled_slices
+from charts.style import ANY_NEIGHBOURS, CLASHES, HUES, light
 from finance_checks import InputError
 from portfolio.compare import compare
 from portfolio_fixtures import deposit, model, trade
@@ -167,6 +167,61 @@ class ComparisonChartTests(unittest.TestCase):
         for result in (old_result, {"rows": []}):
             with self.assertRaises(InputError):
                 charts_for(result)
+
+
+FORECAST = {"assessed_through": 2023, "from": "2024-01-01", "years": [2024], "tax_so_far": "-50.00"}
+FORECAST_NOTE = "Forecast, shown lighter: tax for 2024 has no assessment yet, so the EUR 50.00 that banks and brokers took can still change."
+
+
+def with_forecast(result, forecast=-50, taxes=-200, start="2024-02-01"):
+    """A comparison whose tax from start on has no assessment yet, and whose Taxes part holds that much forecast tax."""
+    result["forecast"] = {**FORECAST, "from": start, "tax_so_far": f"{forecast:.2f}"}
+    result["gain_by_group"] = {**result["gain_by_group"], "basis": "after_tax", "total": "700.00", "benchmark_gain": "900.00", "parts": [
+        {"group": "ETFs", "amount": "900.00", "items": [{"label": "Fund", "amount": "900.00"}]},
+        {"group": "Taxes", "amount": f"{taxes:.2f}", "forecast": f"{forecast:.2f}", "items": [
+            {"label": "Broker", "amount": f"{taxes - forecast:.2f}"}, {"label": "Broker, forecast", "amount": f"{forecast:.2f}", "forecast": True}]}]}
+    return result
+
+
+class ForecastChartTests(unittest.TestCase):
+    def result(self):
+        events = [deposit("2024-01-02", "1000"), trade("2024-01-02", "buy", "FUND", "90", "-900")]
+        return compare(model(events, ComparisonChartTests.PRICES, {"FUND": {"price": "20", "category": "equities", "tax_class": "equity_fund"}}), None)
+
+    def test_your_line_is_a_forecast_from_its_first_day_and_the_benchmark_has_none(self):
+        line = charts_for(with_forecast(self.result()))[0]
+        self.assertEqual([item.get("forecast_from") for item in line["series"]], ["2024-02-01", None])
+        self.assertEqual(line["notes"], [FORECAST_NOTE, RETURN_NOTE])
+
+    def test_the_taxes_bar_names_its_forecast_end_and_no_other_bar_does(self):
+        bars = charts_for(with_forecast(self.result()))[1]
+        self.assertEqual([(row["label"], row.get("forecast")) for row in bars["bars"]], [("ETFs", None), ("Taxes", -50.0)])
+        self.assertTrue(all("forecast" not in row for row in bars["totals"]))
+        self.assertEqual(bars["notes"][-1], FORECAST_NOTE)
+
+    def test_a_forecast_that_is_no_piece_of_its_bar_is_not_drawn(self):
+        # A refund in the open year inside a part that is a cost, and a forecast larger than its bar.
+        for forecast, taxes in ((50, -200), (-300, -200)):
+            bars = charts_for(with_forecast(self.result(), forecast, taxes))[1]
+            self.assertNotIn("forecast", bars["bars"][1], (forecast, taxes))
+
+    def test_the_note_names_the_years_and_what_was_taken_or_returned(self):
+        open_years = {**FORECAST, "years": [2024, 2025]}
+        self.assertEqual(forecast_note("EUR", open_years, -1234.5),
+                         "Forecast, shown lighter: tax for 2024 to 2025 has no assessment yet, so the EUR 1,234.50 that banks and brokers took can still change.")
+        self.assertIn("EUR 12.00 that banks and brokers returned", forecast_note("EUR", FORECAST, 12))
+        self.assertEqual(forecast_note("EUR", FORECAST, 0), "Forecast, shown lighter: tax for 2024 has no assessment yet.")
+
+    def test_a_comparison_without_a_forecast_has_no_lighter_part_and_no_note(self):
+        line, bars, *_ = charts_for(self.result())
+        self.assertTrue(all("forecast_from" not in item for item in line["series"]))
+        self.assertTrue(all("forecast" not in row for row in bars["bars"]))
+        self.assertFalse(any("Forecast" in note for note in line["notes"] + bars["notes"]))
+
+    def test_the_lighter_color_is_the_hue_mixed_with_white(self):
+        self.assertEqual(light("blue"), "#9dc4f1")  # 55% of the way from #257de0 to white: 37 to 157, 125 to 196, 224 to 241
+        for hue, color in HUES.items():
+            self.assertTrue(all(int(light(hue)[at:at + 2], 16) > int(color[at:at + 2], 16) for at in (1, 3, 5)), hue)
 
 
 def held(*kinds, account="broker", label="Broker"):

@@ -14,6 +14,14 @@ DARK_LABEL_ON = {"yellow"}  # a label inside this fill is near-black; inside the
 
 SURFACE, INK, SECONDARY, GRID, BASELINE = "#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 LABEL_ON_FILL, DARK_LABEL = "#ffffff", "#0b0b0b"
+FORECAST_TINT = 0.55  # the share of white in the color of a forecast part, which is not final yet
+
+
+def light(hue):
+    """The lighter color of a hue's forecast part: the hue mixed with white."""
+    channels = [int(HUES[hue][at:at + 2], 16) for at in (1, 3, 5)]
+    return "#" + "".join(f"{round(channel + (255 - channel) * FORECAST_TINT):02x}" for channel in channels)
+
 
 # Sizes in points; 0.75 pt is one screen pixel when the image is shown at its natural size.
 WIDTH_IN, HEIGHT_IN, DPI = 8.0, 4.5, 200

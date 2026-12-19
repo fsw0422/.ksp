@@ -7,7 +7,8 @@ from pathlib import Path
 
 from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
-from test_chart_specs import held, tax_result, year_row
+from charts.style import light
+from test_chart_specs import FORECAST_NOTE, held, tax_result, with_forecast, year_row
 
 ROWS = (year_row(2023, income_tax_on_salary=1000, pension=300, health=200, care=50, unemployment=40),
         year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, pension=310, health=210, care=55, unemployment=45))
@@ -196,6 +197,38 @@ class ComparisonPageTests(unittest.TestCase):
         chosen = page[page.index("function selectPeriod("):page.index("function drawHeld(")]
         self.assertIn('document.getElementById("held").hidden = !data.held.length || (index !== 0 && index !== data.kinds.periods.length - 1);', chosen)
         self.assertLess(page.index("\ndrawHeld();"), page.index("\nselectChoice(0);"))
+
+    def test_a_forecast_gets_the_lighter_color_in_the_line_the_taxes_bar_and_its_items(self):
+        data = comparison_page_data(with_forecast(self.result()))
+        you, benchmark = data["line"]["series"]
+        self.assertEqual((you["forecast_from"], you["light"]), ("2024-02-01", light("blue")))
+        self.assertNotIn("light", benchmark)
+        etfs, taxes = data["kinds"]["periods"][0]["parts"]
+        self.assertNotIn("forecast", etfs)
+        self.assertEqual((taxes["forecast"], taxes["light"]), (-50.0, light("red")))
+        self.assertEqual(taxes["items"], [{"label": "Broker", "amount": -150.0}, {"label": "Broker, forecast", "amount": -50.0, "color": light("red")}])
+
+    def test_the_forecast_note_shows_only_with_a_period_that_has_a_forecast(self):
+        result = with_forecast(self.result())
+        result["gain_by_group"]["years"] = [{**result["gain_by_group"], "label": "2023", "start": None, "end": "2024-01-31",
+                                             "parts": [{"group": "ETFs", "amount": "900.00", "items": []}]}]
+        data = comparison_page_data(result)
+        self.assertEqual(data["line"]["forecast_note"], FORECAST_NOTE)
+        self.assertEqual([period["forecast_note"] for period in data["kinds"]["periods"]], [FORECAST_NOTE, None])
+        self.assertNotIn(FORECAST_NOTE, data["line"]["notes"] + data["kinds"]["notes"])
+        page = pages_for(result)[0]["html"]
+        self.assertIn('showNote("line-forecast", forecast ? full.forecast_note : null);', page)
+        self.assertIn('showNote("kinds-forecast", kinds.forecast_note);', page)
+        self.assertIn('draw(Math.max(first - 1, 0), days.length, item.light);', page)
+        self.assertIn('fill: item.forecast ? item.light : item.color', page)
+
+    def test_the_dialog_explains_a_forecast_only_when_there_is_one(self):
+        def titles(result):
+            return [section["title"] for section in comparison_page_data(result)["explainer"]["sections"]]
+
+        self.assertEqual(titles(with_forecast(self.result()))[3:5], ["Taxes", "Forecast, the lighter parts"])
+        self.assertNotIn("Forecast, the lighter parts", titles(self.result()))
+        self.assertIsNone(comparison_page_data(self.result())["line"]["forecast_note"])
 
     def test_each_period_names_both_returns(self):
         data = comparison_page_data(self.result())
