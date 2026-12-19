@@ -22,7 +22,8 @@ Open the printed URL in the app's built-in browser, following the `browser-pilot
 |---|---|---|
 | `portfolio_model.py` | `gain-by-month` | Lines: your gain and the benchmark's at each month end. Gain is value minus net money in |
 | | `gain-by-group` | Bars: your gain by kind of investment (ETFs, stocks, bonds, crypto), then interest on cash, fees and taxes, and below them your total and the benchmark's |
-| | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, and the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund. A period selector shows any one year |
+| | `held-<account>` | Pie for each account that holds something at the valuation date: its kinds of investment, cash included. Example: `held-main-broker` |
+| | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund, and what each account holds. A period selector shows any one year |
 | `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
 | | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
 | | `social-insurance-by-part` | Pie |
@@ -38,11 +39,12 @@ Show each chart next to its table of exact amounts. A chart never replaces the t
 - **Estimates.** The note names the accounts whose values were supplied as a whole. Say which of them are estimates.
 - **Joined parts in the tax charts.** The colors can keep seven parts apart. So tax on investment income and tax on private sale gains are one part, and church tax joins the solidarity surcharge. The label names what is inside, for example "Tax on investment income and crypto gains". The table keeps them apart.
 - **Gain by kind.** A kind can lose money, so this is bars, not a pie: gains point right, losses left. The bars add up to "You in total", and the check `gain-by-group-adds-up` proves it. A bar named "Not grouped" means an asset or a closed account has no group yet; see "Gain by kind of investment" in [portfolio-model.md](portfolio-model.md).
+- **What an account holds.** The pie is of the valuation date, at the comparison's valuation prices, so it is as old as they are. A share is a share of that account, not of all accounts. Example: €500 cash beside a €400 world ETF and €100 of gold is 50% cash. Cash below zero cannot be a slice: a note names it, and the page's table keeps it.
 - **Left out.** Tax-office charges and negative parts are not drawn. A note says so, and the tables keep them.
 
 ## Draw again instead of storing
 
-A chart is made from the result file only. Save the result with the project's state and draw the charts into the temporary copy when they are needed. A comparison saved before `month_end_series` existed has no chart: run the engine again first.
+A chart is made from the result file only. Save the result with the project's state and draw the charts into the temporary copy when they are needed. A comparison saved before `month_end_series` existed has no chart, and one saved before `held_by_account` existed has no pie of what an account holds: run the engine again first.
 
 ## The comparison page
 
@@ -53,6 +55,7 @@ A chart is made from the result file only. Save the result with the project's st
 - **On a phone.** Each chart is drawn at the width it has on screen, and again when that width changes, so its labels keep their size. Below 480px wide the margins narrow, each kind's name stands above its bar, the gain lines show every second or third year or month, and the tax bars show "’21" and "12K". Bars and slices show a tip only for a mouse: a tap opens the kind or year, whose amounts are in the table.
 - Beside each line's name stands its return in the chosen period, such as "You, +6.7% per year". One year shows "+16.9% in this period". A note under the chart says how it is counted; see "Return in percent" in [portfolio-model.md](portfolio-model.md). The picture `gain-by-month` names the return over all years the same way. A result saved before the returns existed shows the names alone: run the engine again.
 - Click a kind, or tab to it and press Enter, to list what is inside it: each asset, closed account, or account for interest, fees and taxes. The up and down arrow keys move between kinds. Escape or "Show all kinds" goes back to the list of kinds.
+- **What each account holds.** Below the bars, each account that holds something has a pie of its kinds of investment, cash included, and beside it a table: each kind's amount and its share of the account, with what is inside the kind under it, such as each fund. A kind has the same color in every account. The card is of the valuation date, so it shows with all years and with the last period, and not under an earlier year. See "What each account holds" in [portfolio-model.md](portfolio-model.md).
 - A comparison without `gain_by_group` gets no page; run the engine again.
 - **Policy notes.** Draw with `--policy references/policy-notes-germany.json` and a card above the tabs lists what changed in tax and money policy in the chosen year: folded for all years, open for one year. Each note says whether it touches salary or investments and links its source; a plan that is not law is marked "proposal only". The file holds public rules only, never the user's data. Before relying on it for a later year, check the new year's changes against official sources, add them, and update `checked_on`. A change already decided or proposed for a coming year goes under that year, such as 2027's contribution ceilings, and that year then appears in the period selector too, even before either tab has data for it.
 - **Taxes tab.** Draw with `--taxes <tax breakdown result>` and the page gets two tabs, Investments and Taxes. The Taxes tab is the tax page below, inside the comparison page. Clicking the Taxes bar on the Investments tab offers a link to it. The two tabs count a tax in different years: Investments in the year it was paid, Taxes in the year it was for. Example: tax on 2021 gains settled in 2024 counts in 2024 on Investments and in 2021 on Taxes. Tax on investments is in both; the page says not to add them up.
@@ -81,7 +84,7 @@ The view shows a macro outlook; [macro-outlook.md](macro-outlook.md) says how on
 - What each chart shows is in `scripts/charts/specs.py`. Drawing is in `scripts/charts/draw.py`. Colors and sizes are in `scripts/charts/style.py`.
 - A page's data is made in `scripts/charts/pages.py`, from the same specs as the pictures. Its layout and clicks are in `scripts/charts/tax_page.html` and `scripts/charts/comparison_page.html`, plain HTML and JavaScript with no outside libraries.
 - The Insight view is `scripts/charts/insight_view.html`: its styles, its markup and one function, `drawInsight`. `scripts/charts/insight.py` makes its data from an outlook result and puts the view into `comparison_page.html` or into `insight_page.html`, the page that shows it alone. Change the view there once, and both pages follow. It puts every text in as text, never as HTML, because facts and notes come from the web.
-- A part keeps its color in every chart. For example, pension insurance is always yellow.
+- A part keeps its color in every chart. For example, pension insurance is always yellow, and in the pies of what an account holds cash is always blue (`HELD_HUES`).
 - Two parts that touch must never get a pair of colors from `CLASHES`. Those pairs are too alike, for colour-blind readers or for everyone; the list comes from the palette's validator. The five colors in `ANY_NEIGHBOURS` may touch in any order.
 - A part between two others can be zero. Example: in a year without solidarity surcharge, tax on investments sits directly on pension insurance, so that pair must not clash either. `test_chart_specs.py` checks these cases.
 - For a new kind of result, add a function to `specs.py` that returns chart specs, name it in `charts_for`, and add a test with made-up numbers.

@@ -8,8 +8,9 @@
     uv run scripts/draw_charts.py result.json --output-dir charts
 
 It needs matplotlib, which uv installs for the run. The result decides the charts:
-- a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark, and gain-by-group,
-  bars of your gain by kind of investment with both totals, and the page comparison.html: the lines and the bars,
+- a comparison (portfolio_model.py): gain-by-month, a line for you and one for the benchmark, gain-by-group,
+  bars of your gain by kind of investment with both totals, and held-<account>, a pie of what each account holds
+  at the valuation date, cash included, and the page comparison.html: the lines, the bars and the pies,
   where a click on a kind lists what is inside it and a period selector shows one year at a time. With
   --taxes tax-breakdown.json, that page gets a Taxes tab: the tax page, with overall totals and the split by year.
   With --policy references/policy-notes-germany.json, it shows the tax and money policy changes of the chosen year;

@@ -163,6 +163,18 @@ def group_check(by_group):
             "detail": "The parts of the gain by group add up to the view's value minus net money in.", "difference": str(difference)}
 
 
+def held_check(actual):
+    accounts = actual["held_by_account"]
+    if accounts is None:
+        return {"id": "held-by-account-known", "status": "review",
+                "detail": "An account sold more of an asset than it had, so the asset moved between accounts without an event that says so. "
+                          "What each account holds is left out. Book the sale in the account that bought the asset, "
+                          "with an internal transfer for the money."}
+    difference = sum((account["value"] for account in accounts), ZERO) - actual["value"]
+    return {"id": "held-by-account-adds-up", "status": "matched" if abs(difference) < D("0.005") else "difference",
+            "detail": "What each account holds, cash included, adds up to the portfolio's value.", "difference": money(difference)}
+
+
 def year_check(misses):
     return {"id": "gain-by-group-by-year-adds-up", "status": "difference" if misses else "matched",
             "detail": "At each known year end the parts of the gain by kind add up to the gain line. " + "; ".join(misses[:3]),
@@ -193,7 +205,7 @@ def compare(model, base_dir, tax_mode=None):
     by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
-    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses)] + cash_checks(actual), explanations)
+    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses), held_check(actual)] + cash_checks(actual), explanations)
     return {
         "schema_version": 1, "model": "cash-flow-matched benchmark", "currency": currency,
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,

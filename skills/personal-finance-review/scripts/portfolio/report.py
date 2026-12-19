@@ -42,6 +42,15 @@ def serialize_realized(value):
             for asset, bucket in sorted(value.items())}
 
 
+def serialize_held(accounts):
+    """What each account holds, with money rounded at every level. None, for a split that is not known, stays None."""
+    if accounts is None:
+        return None
+    return [{**account, "value": money(account["value"]), "kinds": [
+        {**kind, "value": money(kind["value"]), "items": [{**item, "value": money(item["value"])} for item in kind["items"]]}
+        for kind in account["kinds"]]} for account in accounts]
+
+
 ACTUAL_FIELDS = {
     "holdings": lambda value: [{k: (str(v) if k in {"quantity", "price"} else money(v) if isinstance(v, Decimal) else v) for k, v in holding.items()} for holding in value],
     "declared_closing_cash": lambda value: [{k: (money(v) if isinstance(v, Decimal) else v) for k, v in row.items()} for row in value],
@@ -52,6 +61,7 @@ ACTUAL_FIELDS = {
     "realized_lumps": lambda value: [{**lump, "amount": money(lump["amount"])} for lump in value],
     "outside": lambda value: {"items": value["items"], "net_paid": money(value["net_paid"])},
     "identity_difference": str,
+    "held_by_account": serialize_held,
 }
 
 

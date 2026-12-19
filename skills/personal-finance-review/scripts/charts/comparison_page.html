@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comparison</title>
-<meta name="claude:search" content="A personal finance page that compares an investment portfolio's gain with a plan of buying a world index fund every month. Pick a year to zoom the gain lines, see gain by kind of investment, and click a kind for what is inside it. A Taxes tab can show taxes and social insurance by year as stacked bars and a pie. An Insight tab can rank kinds of assets across scenarios of the coming years.">
+<meta name="claude:search" content="A personal finance page that compares an investment portfolio's gain with a plan of buying a world index fund every month. Pick a year to zoom the gain lines, see gain by kind of investment, click a kind for what is inside it, and see what each account holds as a pie, cash included. A Taxes tab can show taxes and social insurance by year as stacked bars and a pie. An Insight tab can rank kinds of assets across scenarios of the coming years.">
 <style>
   /* Light only, like the tax page: the chart colors are checked on a light background. */
   :root {
@@ -45,6 +45,14 @@
   td { padding: 5px 0; border-top: 1px solid var(--grid); }
   th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; white-space: nowrap; }
   tr.total td { font-weight: 600; }
+  .held-account + .held-account { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--grid); }
+  .held-account .layout { align-items: center; }
+  .held-pie { flex: 0 0 200px; width: 200px; height: 200px; }
+  .held-pie .slice { stroke: var(--surface); stroke-width: 1.5; }
+  .held-pie text { font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  @media (max-width: 860px) { .held-pie { align-self: center; } }
+  tr.inside td { color: var(--secondary); padding-top: 2px; }
+  tr.inside td:first-child { padding-left: 18px; }
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
   .note { color: var(--secondary); font-size: 12px; margin: 8px 0 0; }
   button { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--baseline);
@@ -157,6 +165,7 @@
       </div>
     </div>
   </section>
+  <section class="card" id="held" aria-label="What you hold" hidden></section>
   </div>
   <div class="panel" id="taxes" role="tabpanel" aria-labelledby="tab-taxes" hidden>
     <iframe id="tax-frame" title="Taxes and social insurance"></iframe>
@@ -488,7 +497,60 @@ function selectPeriod(index, chosen) {
   drawLines(kinds);
   drawKinds();
   choose(null);
+  /* What an account holds is of the valuation date, so it shows with all years and with the last period only. */
+  document.getElementById("held").hidden = !data.held.length || (index !== 0 && index !== data.kinds.periods.length - 1);
 }
+
+/* What each account holds at the valuation date: a pie of its kinds of investment, cash included, beside a table of
+   their amounts, their shares of the account and what is inside each kind. Only what is above zero can be a slice. */
+function drawHeld() {
+  const card = document.getElementById("held");
+  for (const account of data.held) {
+    const box = document.createElement("div");
+    box.className = "held-account";
+    box.innerHTML = `<h2>${escape(account.title)}</h2><p class="subtitle">${escape(account.subtitle)}</p>`
+      + `<div class="layout"><svg class="held-pie" viewBox="-104 -104 208 208" role="img"></svg><div class="split"><table>`
+      + `<thead><tr><th>Kind</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody></tbody></table></div></div>`;
+    card.appendChild(box);
+    drawHeldPie(box.querySelector("svg"), account.slices);
+    const body = box.querySelector("tbody");
+    const add = (cells, className) => {
+      const tr = document.createElement("tr");
+      if (className) tr.className = className;
+      tr.innerHTML = cells.map((html, at) => `<td${at ? ' class="num"' : ""}>${html}</td>`).join("");
+      body.appendChild(tr);
+    };
+    const percent = (share) => share.toFixed(1).replace("-", MINUS) + "%";
+    for (const row of account.rows) {
+      add([`<span class="swatch" style="background:${row.color}"></span>${escape(row.label)}`, cents.format(row.amount).replace("-", MINUS), percent(row.share)]);
+      for (const item of row.items) add([escape(item.label), cents.format(item.amount), ""], "inside");
+    }
+    add(["Total", cents.format(account.total), "100.0%"], "total");
+    for (const text of account.notes) { const p = document.createElement("p"); p.className = "note"; p.textContent = text; box.appendChild(p); }
+  }
+}
+function drawHeldPie(pie, slices) {
+  const total = slices.reduce((sum, slice) => sum + slice.amount, 0);
+  const share = (slice) => (100 * slice.amount / total).toFixed(1) + "%";
+  pie.setAttribute("aria-label", slices.map((slice) => `${slice.label} ${share(slice)}`).join(", "));
+  let angle = -Math.PI / 2;
+  for (const slice of slices) {
+    const sweep = 2 * Math.PI * slice.amount / total, end = angle + sweep;
+    const point = (a) => `${(100 * Math.cos(a)).toFixed(3)},${(100 * Math.sin(a)).toFixed(3)}`;
+    const shape = slices.length === 1 ? el("circle", { r: 100 }, pie)
+      : el("path", { d: `M0,0 L${point(angle)} A100,100 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(end)} Z` }, pie);
+    shape.setAttribute("class", "slice");
+    shape.setAttribute("fill", slice.color);
+    shape.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${escape(slice.label)}</strong><br>${cents.format(slice.amount)} ${data.currency}, ${share(slice)}`); });
+    shape.addEventListener("mouseleave", hideTip);
+    if (sweep / (2 * Math.PI) >= 0.07) {
+      const middle = angle + sweep / 2;
+      el("text", { x: 64 * Math.cos(middle), y: 64 * Math.sin(middle), fill: slice.ink }, pie).textContent = Math.round(100 * slice.amount / total) + "%";
+    }
+    angle = end;
+  }
+}
+drawHeld();
 selectChoice(0);
 redrawOnResize(document.getElementById("lines"), () => drawLines(kinds));
 redrawOnResize(document.getElementById("kinds"), () => { drawKinds(); choose(chosenKind); });

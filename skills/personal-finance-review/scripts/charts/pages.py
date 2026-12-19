@@ -15,7 +15,7 @@ from finance_checks import InputError, required_text
 from . import style
 from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
-from .specs import BASIS, RETURN_NOTE, comparison_charts, part_amount, return_text, tax_parts, years_of
+from .specs import BASIS, RETURN_NOTE, comparison_charts, held_accounts, held_pie, part_amount, return_text, tax_parts, years_of
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -48,7 +48,7 @@ def tax_page_data(result):
         "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split.",
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
-                   "ink": style.DARK_LABEL if part["hue"] in style.DARK_LABEL_ON else style.LABEL_ON_FILL} for part in shown],
+                   "ink": ink(part["hue"])} for part in shown],
         "gaps": list(result.get("gaps") or []),
         "undeclared_losses": [{"year": str(loss["year"]), "kind": loss["kind"], "amount": round(float(loss["amount"]), 2),
                                "detail": loss.get("detail") or ""} for loss in result.get("undeclared_losses") or []],
@@ -120,9 +120,35 @@ def policy_data(raw):
             "notes": sorted(found, key=lambda note: note["year"])}
 
 
+def held_data(result):
+    """What each account holds at the valuation date: the slices of the same pie as the picture, and a table row for
+    every kind with its share of the account and what is inside it."""
+    found = []
+    for account in held_accounts(result):
+        spec, total = held_pie(result, account), float(account["value"])
+        hues = {item["label"]: item["hue"] for item in spec["slices"]}
+        found.append({
+            "title": spec["title"], "subtitle": spec["subtitle"], "notes": spec["notes"], "total": total,
+            "slices": [{"label": item["label"], "amount": item["amount"], "color": style.HUES[item["hue"]], "ink": ink(item["hue"])}
+                       for item in spec["slices"]],
+            # A kind folded into Other, or below zero and so not drawn, gets Other's gray. Cash names only its account,
+            # as the title does, so it lists nothing inside.
+            "rows": [{"label": kind["kind"], "amount": float(kind["value"]), "share": round(100 * float(kind["value"]) / total, 1),
+                      "color": style.HUES[hues.get(kind["kind"], "other")],
+                      "items": [] if kind["kind"] == "Cash" else [{"label": item["label"], "amount": float(item["value"])} for item in kind["items"]]}
+                     for kind in account["kinds"] if float(kind["value"])]})
+    return found
+
+
+def ink(hue):
+    """The color of a label inside a fill of this hue."""
+    return style.DARK_LABEL if hue in style.DARK_LABEL_ON else style.LABEL_ON_FILL
+
+
 def comparison_page_data(result, taxes=None, policy=None, insight=None):
-    """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
-    line, bars = comparison_charts(result)
+    """The gain lines, the gain by kind with what is inside each kind, and what each account holds, from the same
+    specs as the pictures."""
+    line, bars, *_ = comparison_charts(result)
     found = result["gain_by_group"]
     data = {
         "title": line["title"], "currency": result["currency"],
@@ -141,6 +167,7 @@ def comparison_page_data(result, taxes=None, policy=None, insight=None):
         "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
         "insight": None if insight is None else insight_data(insight),
+        "held": held_data(result),
     }
     if taxes is not None:
         policy_years = [note["year"] for note in data["policy"]["notes"]] if data["policy"] else []

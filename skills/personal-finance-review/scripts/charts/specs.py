@@ -5,6 +5,8 @@ also when a part between them is zero: test_chart_specs.py checks this against s
 """
 
 from collections import Counter
+from datetime import date
+import re
 
 from finance_checks import InputError
 import money_use
@@ -124,7 +126,8 @@ def comparison_charts(result):
     def gains(name):
         return [None if row[name] is None else float(row[name]) for row in rows]
 
-    return [gain_line(result, series, rows, benchmark, gains)] + group_bars(result, benchmark)
+    return ([gain_line(result, series, rows, benchmark, gains)] + group_bars(result, benchmark)
+            + [held_pie(result, account) for account in held_accounts(result)])
 
 
 def return_text(found, side):
@@ -163,6 +166,35 @@ def group_bars(result, benchmark):
     return [{"name": "gain-by-group", "kind": "bars", "title": f"Gain by kind of investment, {years_of(result['period'])}",
              "subtitle": f"Value minus net money paid in, {result['currency']}, {BASIS[found['basis']]}",
              "bars": bars, "totals": totals, "notes": [f"Benchmark: {benchmark}.", *GROUP_NOTES]}]
+
+
+# A kind keeps its color in every account's pie. Another kind gets one of the colors still free; all of these may touch.
+HELD_HUES = {"Cash": "blue", "ETFs": "aqua", "Gold": "yellow", "Crypto": "red", "Bonds": "green"}
+
+
+def day_text(day):
+    """2026-12-15 as "15 Dec 2026"."""
+    found = date.fromisoformat(day)
+    return f"{found.day} {found:%b %Y}"
+
+
+def held_accounts(result):
+    """The accounts that hold something at the valuation date. A result saved before held_by_account existed has none,
+    and so has one whose split by account is not known."""
+    return [account for account in result["actual"].get("held_by_account") or [] if float(account["value"]) > 0]
+
+
+def held_pie(result, account):
+    """One account at the valuation date: a slice for each kind of investment, cash included. Cash below zero cannot
+    be a slice, so a note names it."""
+    currency = result["currency"]
+    kinds = [{"label": kind["kind"], "amount": float(kind["value"])} for kind in account["kinds"]]
+    notes = [f"{kind['label']} of {currency} \u2212{-kind['amount']:,.2f} is below zero, so the pie leaves it out."
+             for kind in kinds if kind["amount"] < 0]
+    return pie("held-" + re.sub(r"[^a-z0-9]+", "-", account["account"].lower()).strip("-"),
+               f"What {account['label']} holds on {day_text(result['period']['valuation_date'])}",
+               f"{currency}, by kind of investment, cash included",
+               labeled_slices([kind for kind in kinds if kind["amount"] > 0], HELD_HUES), notes)
 
 
 GROUP_NOTES = ["Each kind holds its sales' results, what is still held minus its cost, and its dividends. "

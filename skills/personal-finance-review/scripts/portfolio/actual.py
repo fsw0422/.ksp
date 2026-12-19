@@ -7,6 +7,7 @@ import finance_checks as checks
 from .common import ACTUAL_QTY_EPS, D, ONE, ZERO, InputError, dec, money, opt_dec, parse_day
 from .german_tax import acquisition_factor
 from .groups import actual_parts, parse_groups
+from .held import held_by_account
 from .ledger import Ledger
 from .prices import PriceSeries
 
@@ -102,6 +103,7 @@ class ActualPortfolio:
         holdings = self._holdings(ledger.lots)
         result = self._summary(ledger, holdings)
         self.gain_parts = actual_parts(ledger, holdings, self)
+        result["held_by_account"] = held_by_account(ledger, holdings, self)
         result["declared_closing_cash"] = self._declared_cash(ledger.cash)
         result["outside"] = self._outside_taxes(tax)
         result["tax_if_sold"], result["liquidation_notes"] = self._liquidation(tax, holdings, ledger.lots, end)

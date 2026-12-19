@@ -33,11 +33,11 @@ Engine settings: `benchmark.reserve_amount`, `"invest_schedule": "monthly"`, `bu
 
 Start with the period, valuation date, scope and tax basis. Then one table with columns **You**, **Plan** and **Difference**: net money in, value after tax paid, gain, annual return (money-weighted), taxes paid, and tax and value if sold today.
 
-Then show the line chart of gain at each month end and the bars of gain by kind of investment, both drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The bars need `asset_groups` and a `group` on each `realized_lump`. Send the page `comparison.html` too, where a click on a kind lists what is inside it. Say where your line has gaps and which values are estimates.
+Then show the line chart of gain at each month end and the bars of gain by kind of investment, both drawn with `scripts/draw_charts.py` ([charts.md](charts.md)). The bars need `asset_groups` and a `group` on each `realized_lump`. Send the page `comparison.html` too, where a click on a kind lists what is inside it and each account shows what it holds as a pie. Say where your line has gaps and which values are estimates.
 
 Add what the request needs:
 
-- What your value consists of, by account.
+- What your value consists of, by account: `actual.held_by_account`, with each kind's share of the account, cash included, beside its pie from `scripts/draw_charts.py`.
 - Crypto on its own, when in scope: euros in, euros back, coins left, result before and after tax, and what the same euros earned in the plan. For the last row, run the engine again without the crypto account and compare the two plan values.
 - Period by period, when the user asks for the trend: your gain, the plan's gain and the difference between dated rows of `month_end_series`.
 - Other versions: another reserve, no reserve, or investing on arrival (`"invest_schedule": "on_arrival"`).

@@ -60,6 +60,7 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 - `actual` and `benchmark_after_tax`: cash, invested value, realized and unrealized gains, income, fees, taxes, tax if sold, and per-asset realized gains and losses. The benchmark also lists its trades and Vorabpauschale events.
 - `month_end_series`: both sides at each month end, described below.
 - `gain_by_group`: your gain split by kind of investment, described below.
+- `actual.held_by_account`: what each account holds at the valuation date, described below.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
 Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `review` and `difference`. Exit code 0 means all matched or explained, 3 means unresolved evidence or review, and 2 means a difference or invalid input.
@@ -120,3 +121,16 @@ Group by what an asset holds: a bond ETF counts as Bonds, a gold ETC as Gold. Fo
 
 Example: 1,000 paid in on 2 January 2023 is worth 1,050 at the year end, so 2023 returns 5%. It is worth 1,090 on 28 March 2024, so 2024 returns 40 / 1,050 = 3.8%, and all 451 days return 7.2% per year.
 
+## What each account holds
+
+`actual.held_by_account` lists each account that holds something at the valuation date, with its `label`, its `value` and its `kinds`, largest first:
+
+- **Each kind of investment** as in the gain by kind, such as ETFs or Crypto, with its `value` and, in `items`, each asset by its label. An asset counts at its valuation price.
+- **Cash** as a kind of its own.
+
+An empty account, such as a closed one, is left out. `scripts/draw_charts.py` draws a pie for each account; see [charts.md](charts.md).
+
+Example: an account has €500 cash, a world ETF worth €400 and a gold ETC worth €100. Its value is 1,000 and its kinds are Cash 500, ETFs 400 and Gold 100, so half of it is cash.
+
+- The check `held-by-account-adds-up` proves that the accounts add up to the portfolio's value.
+- Lots are counted across accounts, so one account can sell what another bought. Nothing then says how the asset got there, so the list is `null`, no pie is drawn, and the check `held-by-account-known` asks for review. Book the sale in the account that bought the asset, with an `internal` transfer for the money.

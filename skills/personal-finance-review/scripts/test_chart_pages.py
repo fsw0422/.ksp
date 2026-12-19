@@ -7,7 +7,7 @@ from pathlib import Path
 
 from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
-from test_chart_specs import tax_result, year_row
+from test_chart_specs import held, tax_result, year_row
 
 ROWS = (year_row(2023, income_tax_on_salary=1000, pension=300, health=200, care=50, unemployment=40),
         year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, pension=310, health=210, care=55, unemployment=45))
@@ -159,6 +159,43 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertEqual(etfs["items"], [{"label": "World <fund>", "amount": 900.0}])
         self.assertEqual([item["label"] for item in data["kinds"]["periods"][0]["totals"]], ["You in total", "Benchmark in total"])
         self.assertEqual(data["kinds"]["benchmark_label"], "Fund")
+
+    def test_page_shows_what_each_account_holds_as_a_pie_and_a_table(self):
+        result = self.result()
+        account, = comparison_page_data(result)["held"]
+        # 90 units at 20 are 1,800, and 100 of the 1,000 paid in stayed cash.
+        self.assertEqual((account["title"], account["subtitle"], account["total"], account["notes"]),
+                         ("What broker holds on 29 Feb 2024", "EUR, by kind of investment, cash included", 1900.0, []))
+        self.assertEqual(account["slices"], [{"label": "ETFs", "amount": 1800.0, "color": HUES["aqua"], "ink": "#ffffff"},
+                                             {"label": "Cash", "amount": 100.0, "color": HUES["blue"], "ink": "#ffffff"}])
+        self.assertEqual(account["rows"], [
+            {"label": "ETFs", "amount": 1800.0, "share": 94.7, "color": HUES["aqua"], "items": [{"label": "World <fund>", "amount": 1800.0}]},
+            {"label": "Cash", "amount": 100.0, "share": 5.3, "color": HUES["blue"], "items": []}])
+        html = pages_for(result)[0]["html"]
+        self.assertIn('<section class="card" id="held" aria-label="What you hold" hidden></section>', html)
+        self.assertEqual(embedded(html)["held"], [account])
+
+    def test_cash_below_zero_is_a_row_of_the_table_but_not_a_slice(self):
+        result = {**self.result(), "actual": held(("ETFs", "1000"), ("Gold", "50"), ("Cash", "-50"))["actual"]}
+        account, = comparison_page_data(result)["held"]
+        self.assertEqual([item["label"] for item in account["slices"]], ["ETFs", "Gold"])
+        self.assertEqual([(row["label"], row["amount"], row["share"], row["color"]) for row in account["rows"]],
+                         [("ETFs", 1000.0, 100.0, HUES["aqua"]), ("Gold", 50.0, 5.0, HUES["yellow"]), ("Cash", -50.0, -5.0, HUES["other"])])
+        self.assertEqual(account["notes"], ["Cash of EUR \u221250.00 is below zero, so the pie leaves it out."])
+        self.assertEqual(account["slices"][1]["ink"], "#0b0b0b")  # a label inside yellow is dark
+
+    def test_a_comparison_without_the_split_by_account_keeps_its_page(self):
+        result = self.result()
+        del result["actual"]["held_by_account"]
+        self.assertEqual(comparison_page_data(result)["held"], [])
+        self.assertEqual([page["name"] for page in pages_for(result)], ["comparison"])
+
+    def test_what_an_account_holds_shows_with_all_years_and_the_last_period_only(self):
+        """It is of the valuation date, so under an earlier year it would show holdings that year never had."""
+        page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
+        chosen = page[page.index("function selectPeriod("):page.index("function drawHeld(")]
+        self.assertIn('document.getElementById("held").hidden = !data.held.length || (index !== 0 && index !== data.kinds.periods.length - 1);', chosen)
+        self.assertLess(page.index("\ndrawHeld();"), page.index("\nselectChoice(0);"))
 
     def test_each_period_names_both_returns(self):
         data = comparison_page_data(self.result())

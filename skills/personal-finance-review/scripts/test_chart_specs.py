@@ -4,7 +4,7 @@ from itertools import combinations
 import unittest
 
 from charts.numbers import compact, tick_label
-from charts.specs import INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, labeled_slices
+from charts.specs import HELD_HUES, INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, held_accounts, held_pie, labeled_slices
 from charts.style import ANY_NEIGHBOURS, CLASHES, HUES
 from finance_checks import InputError
 from portfolio.compare import compare
@@ -167,6 +167,59 @@ class ComparisonChartTests(unittest.TestCase):
         for result in (old_result, {"rows": []}):
             with self.assertRaises(InputError):
                 charts_for(result)
+
+
+def held(*kinds, account="broker", label="Broker"):
+    """A result with one account that holds these (kind, value) pairs, as the engine reports it."""
+    return {"currency": "EUR", "period": {"start": "2024-01-02", "valuation_date": "2024-03-05"}, "actual": {"held_by_account": [
+        {"account": account, "label": label, "value": f"{sum(float(value) for _, value in kinds):.2f}",
+         "kinds": [{"kind": kind, "value": value, "items": [{"label": f"{kind} item", "value": value}]} for kind, value in kinds]}]}}
+
+
+def held_pies(result):
+    return [held_pie(result, account) for account in held_accounts(result)]
+
+
+class HeldPieTests(unittest.TestCase):
+    def test_a_comparison_gets_a_pie_for_each_account_that_holds_something(self):
+        events = [deposit("2024-01-02", "1000"), trade("2024-01-02", "buy", "FUND", "90", "-900")]
+        prices = [("2024-01-02", "10"), ("2024-03-05", "20")]
+        result = compare(model(events, prices, {"FUND": {"price": "20", "category": "equities", "tax_class": "equity_fund"}}), None)
+        charts = charts_for(result)
+        self.assertEqual([chart["name"] for chart in charts], ["gain-by-month", "gain-by-group", "held-broker"])
+        pie = charts[2]
+        self.assertEqual((pie["kind"], pie["title"], pie["subtitle"]),
+                         ("pie", "What broker holds on 5 Mar 2024", "EUR, by kind of investment, cash included"))
+        # 90 units at 20 are 1,800, and 100 of the 1,000 paid in stayed cash.
+        self.assertEqual([(item["label"], item["amount"]) for item in pie["slices"]], [("Stocks and funds", 1800.0), ("Cash", 100.0)])
+        self.assertEqual(pie["notes"], [])
+
+    def test_a_kind_keeps_its_color_and_another_kind_gets_a_free_one(self):
+        pie, = held_pies(held(("Cash", "500"), ("ETFs", "400"), ("Stocks", "300"), ("Crypto", "200"), ("Gold", "100")))
+        self.assertEqual([(item["label"], item["hue"]) for item in pie["slices"]],
+                         [("Cash", "blue"), ("ETFs", "aqua"), ("Stocks", "green"), ("Crypto", "red"), ("Gold", "yellow")])
+        pie, = held_pies(held(("Gold", "500"), ("Cash", "100")))
+        self.assertEqual([(item["label"], item["hue"]) for item in pie["slices"]], [("Gold", "yellow"), ("Cash", "blue")])
+
+    def test_the_colors_of_kinds_may_all_touch(self):
+        """The slices are in order of size, and the last touches the first, so any two kinds can be neighbours."""
+        self.assertLessEqual(set(HELD_HUES.values()), set(ANY_NEIGHBOURS))
+        self.assertEqual(len(set(HELD_HUES.values())), len(HELD_HUES))
+
+    def test_cash_below_zero_is_not_a_slice_and_a_note_names_it(self):
+        pie, = held_pies(held(("ETFs", "1000"), ("Cash", "-50")))
+        self.assertEqual([(item["label"], item["amount"]) for item in pie["slices"]], [("ETFs", 1000.0)])
+        self.assertEqual(pie["notes"], ["Cash of EUR \u221250.00 is below zero, so the pie leaves it out."])
+
+    def test_no_pie_without_the_split_or_for_an_account_worth_nothing(self):
+        saved_before = {"currency": "EUR", "period": {"valuation_date": "2024-03-05"}, "actual": {}}
+        not_known = {**saved_before, "actual": {"held_by_account": None}}
+        for result in (saved_before, not_known, held(("Cash", "0")), held(("ETFs", "100"), ("Cash", "-150"))):
+            self.assertEqual(held_pies(result), [])
+
+    def test_the_file_is_named_after_the_account(self):
+        pie, = held_pies(held(("Cash", "10"), account="Old_Broker/2", label="Old broker"))
+        self.assertEqual((pie["name"], pie["title"]), ("held-old-broker-2", "What Old broker holds on 5 Mar 2024"))
 
 
 if __name__ == "__main__":
