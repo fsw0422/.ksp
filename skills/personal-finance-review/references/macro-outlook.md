@@ -23,7 +23,7 @@ The user asks for facts without bias, and an AI leans optimistic unless it check
 
 - **Worries, by region.** Example: "US debt is 120% of GDP", "war with Iran". Each gets a verdict: right, wrong, or better or worse than said.
 - **"What if" questions.** Example: "If the AI boom ends, does the state step in as in 2008?"
-- **Horizons.** By default 5 and 10 years, with 10 as the main one. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
+- **Horizons.** By default 5 and 10 years, with 10 as the main one. The main horizon comes first in the outlook and is the one the Insight tab opens on; its buttons go shortest first, such as 5 years, then 10 years. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
 - **The home currency and region,** such as euros and the euro area. Every kind is judged by its buying power there.
 - **The kinds to rank,** when they differ from the default list below.
 
@@ -45,7 +45,7 @@ Look up these twelve components. The table's last column is what each one decide
 | 8 | Wars, energy and trade | Conflicts, shipping routes, oil and gas prices, sanctions, tariffs | Supply shocks that keep inflation up |
 | 9 | The home region | Growth, central bank, weakest governments, elections | Risks close to the user's own money |
 | 10 | Rescue room | How far rates can fall and states can borrow, against the last crisis | Whether a bust gets bailed out, and at what price |
-| 11 | Market gauges | Yields above inflation, gold, oil, the dollar, bitcoin | A cross-check, and the starting prices for the ranking |
+| 11 | Market gauges | Yields above inflation, gold, oil, the dollar, bitcoin, and the cash that a large long-term investor holds, such as Berkshire Hathaway's cash and Treasury bills against its stocks | A cross-check, and the starting prices for the ranking |
 | 12 | Official outlooks | IMF and central bank forecasts and their risk lists | A check on your own bias |
 
 Rules for every fact:
@@ -53,6 +53,7 @@ Rules for every fact:
 - **Looked up on the day.** Every figure has its date and an `https` source, and none comes from memory. Prefer the statistics office or central bank itself. When a figure is someone's estimate, name them in the value, such as "about 36% borrowed (bank estimate)".
 - **Dated honestly.** `as_of` is the day the figure is of, or was published. When a page prints no date, use the day it was read and say so in the value.
 - **Disagreement is shown.** Example: "about 122 to 126% of GDP, by source".
+- **A company's own figures come from its filing.** Example: Berkshire Hathaway's cash from its latest quarterly report, through the SEC's data service (`data.sec.gov`), with news coverage only for a line the data service lacks, and said so.
 - **Missing facts are added.** Example: the user did not list stock prices, but they matter most over ten years.
 - **Nothing personal goes out.** A search or a fetched address holds public terms only, never the user's name, holdings or amounts.
 
