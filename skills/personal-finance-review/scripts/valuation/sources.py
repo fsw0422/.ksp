@@ -17,13 +17,16 @@ Z1 = "https://www.federalreserve.gov/releases/z1/current/z1_csv_files.zip"
 TREASURY = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv"
 BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 VIX = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
+FUND = {"name": "an S&P 500 fund (iShares Core S&P 500, in dollars, at justETF)", "page": "https://www.justetf.com/en/etf-profile.html?isin=IE00B5BMR087",
+        "prices": "https://www.justetf.com/api/etfs/IE00B5BMR087/performance-chart?locale=en&currency=USD&valuesType=MARKET_VALUE"
+                  "&reduceData=false&includeDividends=false&dateFrom={start}&dateTo={end}"}
 EQUITIES = ("LM103164105.Q", "FL793164105.Q")  # shares issued by US nonfinancial and financial companies, at market value
 OUTPUT = "FU086902005.Q"  # gross domestic product of the quarter
 MONTHS = {f"M{number:02d}" for number in range(1, 13)}  # the BLS also sends M13, the year's average
 
 
 def get(url, body=None):
-    request = Request(url, data=body, headers={"User-Agent": AGENT, **({"Content-Type": "application/json"} if body else {})})
+    request = Request(url, data=body, headers={"User-Agent": AGENT, "Accept": "application/json, */*", **({"Content-Type": "application/json"} if body else {})})
     with urlopen(request, timeout=90) as response:
         return response.read()
 
@@ -121,7 +124,26 @@ def vix():
     return {"source": "https://www.cboe.com/tradable_products/vix/vix_historical_data/", "rows": rows, "latest": latest}
 
 
+def fund_rows(answer):
+    """A fund's closing price of each weekday. The site repeats Friday's price over the weekend."""
+    return [{"day": point["date"], "close": float(point["value"]["raw"])} for point in answer["series"] if date.fromisoformat(point["date"]).weekday() < 5]
+
+
+def fund(today):
+    """Daily prices that reach back over the last full month, which the index's ratio to the fund is taken from."""
+    start = date.fromordinal(today.toordinal() - 75).replace(day=1)
+    return {"source": FUND["page"], "fund": FUND["name"], "rows": fund_rows(json.loads(get(FUND["prices"].format(start=start, end=today))))}
+
+
+def daily(today):
+    """The fund's prices, or why they are missing: the models then stay on Shiller's monthly price, and show its age."""
+    try:
+        return fund(today)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        return {"source": FUND["page"], "fund": FUND["name"], "rows": [], "failed": repr(exc)}
+
+
 def fetch(today=None):
     today = today or date.today()
     return {"fetched_on": today.isoformat(), "shiller": shiller(), "equities": equities(), "treasury": treasury(today),
-            "unemployment": unemployment(today), "vix": vix()}
+            "unemployment": unemployment(today), "vix": vix(), "daily": daily(today)}

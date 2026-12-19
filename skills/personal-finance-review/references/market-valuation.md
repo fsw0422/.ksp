@@ -3,7 +3,7 @@
 Say how far the US stock market is from its own normal, with `scripts/market_valuation.py`, and show it in the Insight tab beside the [macro outlook](macro-outlook.md). Use it for requests such as "is the market expensive", "how overvalued are US stocks", or "add the valuation models to the page".
 
 - **What it is:** seven models, each comparing today's value with its own history. They follow the public models of sites such as currentmarketvaluation.com, but are worked out here from first-hand figures.
-- **Why not copy such a site:** its free ratings can be months old. On 19 Dec 2026 that site's free figures were of 30 June, and weekly updates were for paying members. Worked out here, every model was at most 19 days old.
+- **Why not copy such a site:** its free ratings can be months old. On 19 Dec 2026 that site's free figures were of 30 June, and weekly updates were for paying members. Worked out here, the price models were one day old, and the oldest figure 19 days.
 - **Not advice:** it describes prices in general. An expensive market can stay expensive for years, so it is no signal to buy or sell, and the page says so.
 - **US only:** these series exist for the US market. US stocks are the largest part of a world stock fund, so the result matters for one, but it says nothing about other markets.
 
@@ -45,12 +45,17 @@ Every model says the day of its newest figure, its age in days, and how often it
 
 | Source updates it | Stale after | Used by |
 | --- | --- | --- |
-| Daily | 7 days | Yield curve, VIX |
-| Monthly | 45 days | CAPE, the trend, the profit yield, the Sahm rule |
+| Daily | 7 days | Yield curve, VIX, and the four price models with a daily price |
+| Monthly | 45 days | The Sahm rule, and the price models without a daily price |
 | Quarterly | 190 days | Buffett indicator, when it cannot be moved forward |
 
-- **A running month counts from its first day.** Shiller's price for the month in progress is of the day he updated his file, so the page does not call it today's.
-- **The Fed's quarter is moved forward.** The Z.1 accounts come about ten weeks after a quarter ends. The Buffett indicator is moved to the newest month with the S&P 500's change since, and marked `estimate`.
+- **The stock price is of the last trading day.** Shiller gives one S&P 500 price a month, which can be weeks old. A fund that follows the index has a price every day. So the index of the fund's newest day is that price times the index's ratio to the fund over the last full month, and the four price models use it, marked `estimate`.
+  - Example: in November 2026 the index averaged 7,390 and the fund 797.1, a ratio of 9.27. A fund price of 788.58 on 18 December gives an index of about 7,311. The index closed at 7,301 that day, 0.1% away.
+  - The ratio moved by about 0.2% from month to month in 2026, so expect the estimate to be that close.
+  - The fund is the iShares Core S&P 500 in dollars, from justETF, as [price-sources.md](price-sources.md) describes. It is no first-hand source, so the note under each model names it.
+  - When the fund's prices are missing, or lack 15 trading days of the last full month, the models stay on Shiller's monthly price and show its age.
+- **A running month counts from its first day.** Without a daily price, Shiller's price for the month in progress is of the day he updated his file, so the page does not call it today's.
+- **The Fed's quarter is moved forward.** The Z.1 accounts come about ten weeks after a quarter ends. The Buffett indicator is moved to the newest price with the S&P 500's change since, and marked `estimate`.
 - **Profits lag.** The profit yield uses the newest published year of profits, and its note says which month they run to.
 - **A stale price model still counts in the average.** The result says how many are stale, so say so when you report the average.
 
@@ -63,12 +68,12 @@ python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --previous outloo
     --valuation valuation-2030-03-11.json --output outlook-2030-03-11.json
 ```
 
-- `fetch` downloads the five series and nothing else. It sends public addresses only, never anything of the user's. Shiller's file is an old Excel workbook, so it needs `xlrd`.
+- `fetch` downloads the five series and the fund's daily prices, and nothing else. It sends public addresses only, never anything of the user's. Shiller's file is an old Excel workbook, so it needs `xlrd`.
 - `rate` does the arithmetic and looks nothing up. Exit code 2 means the series were refused, with the reason as JSON.
 - `macro_outlook.py --valuation` carries the result into the outlook, and the Insight tab then shows the card "How far US stocks are from normal". Without it, the card is hidden.
 - Keep `valuation-series.json` as the latest copy only, and each dated `valuation-<date>.json`, in `.personal-finance/outlook/`.
 
-**When a source fails,** `fetch` stops with the error and writes nothing. Do not rate an old series file as if it were new: rate it with today's `--as-of`, so its figures show as stale, or leave `--valuation` out and say which source failed.
+**When a source fails,** `fetch` stops with the error and writes nothing. The fund's daily prices are the exception: without them the series say why under `daily.failed`, and the models use Shiller's monthly price. Do not rate an old series file as if it were new: rate it with today's `--as-of`, so its figures show as stale, or leave `--valuation` out and say which source failed.
 
 ## Models left out
 

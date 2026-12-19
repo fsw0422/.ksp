@@ -12,6 +12,7 @@ from finance_checks import InputError
 
 START = "1950-01"  # the history each normal is taken from
 BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
+FULL_MONTH = 15  # trading days of a month a fund needs, for its ratio to the index to count
 MAX_AGE = {"daily": 7, "monthly": 45, "quarterly": 190}  # days, after which a model's newest figure counts as stale
 LEFT_OUT = [
     {"label": "Junk bond spreads", "why": "The index belongs to ICE and is published through FRED, which refuses a shell."},
@@ -57,6 +58,42 @@ def from_trend(values):
     return gaps[-1] / spread, values[-1] - gaps[-1]
 
 
+def following(month):
+    year, number = (int(part) for part in month.split("-"))
+    return f"{year + number // 12}-{number % 12 + 1:02d}"
+
+
+def with_daily_price(shiller, daily):
+    """Shiller's rows, ending with the S&P 500 of the newest day that an S&P 500 fund has a price for.
+
+    Shiller gives one price a month: a full month's is the average of its days, and the running month's is of the day he
+    last updated his file. A fund that follows the index has a price every day. So the index of its newest day is that
+    price times the index's ratio to the fund over the last full month. Without enough days of that month, nothing changes."""
+    rows, newest = shiller["rows"], daily["rows"][-1]
+    month, last = newest["day"][:7], shiller["rows"][-1]
+    full = [row for row in rows if row["month"] < month][-1]
+    closes = [row["close"] for row in daily["rows"] if row["day"][:7] == full["month"]]
+    if month not in (last["month"], following(last["month"])) or len(closes) < FULL_MONTH:
+        return shiller
+    price = newest["close"] * full["price"] / fmean(closes)
+    moved = {**last, "month": month, "price": price, "cape": last["cape"] and last["cape"] * price / last["price"], "earnings": None, "day": newest["day"],
+             "note": f"The S&P 500 of {newest['day']} is an estimate, {price:,.0f}, from the daily price of {daily['fund']}, "
+                     f"since Shiller's newest price is of {last['month']}."}
+    return {**shiller, "rows": rows[:len(rows) - (last["month"] == month)] + [moved]}
+
+
+def dated(row, today):
+    """When a Shiller row's price is from: its day once a daily price moved it there, else its month."""
+    if "day" in row:
+        return {"as_of": date.fromisoformat(row["day"]), "cadence": "daily", "estimate": True}
+    return {"as_of": month_end(row["month"], today), "cadence": "monthly"}
+
+
+def noted(*notes):
+    notes = [note for note in notes if note]
+    return {"note": " ".join(notes)} if notes else {}
+
+
 def gauge(ident, label, shown, normal, how, as_of, cadence, source, today, **more):
     age = (today - as_of).days
     return {"id": ident, "label": label, "shown": shown, "normal": normal, "how": how, "as_of": as_of.isoformat(), "age_days": age,
@@ -72,7 +109,7 @@ def cape(shiller, today):
     deviation, mean = from_mean([row["cape"] for row in rows])
     return priced("cape", "Price against 10 years of profits (CAPE)", deviation, shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
                   how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
-                  as_of=month_end(rows[-1]["month"], today), cadence="monthly", source=shiller["source"], today=today)
+                  source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
 def mean_reversion(shiller, today):
@@ -80,7 +117,7 @@ def mean_reversion(shiller, today):
     deviation, trend = from_trend([math.log(row["price"] * latest_prices / row["cpi"]) for row in rows])
     return priced("mean_reversion", "S&P 500 against its long-term trend", deviation, shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(trend):,.0f}",
                   how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
-                  as_of=month_end(rows[-1]["month"], today), cadence="monthly", source=shiller["source"], today=today)
+                  source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
 def yield_gap(shiller, treasury, today):
@@ -94,8 +131,8 @@ def yield_gap(shiller, treasury, today):
     return priced("yield_gap", "Stocks' profit yield minus the 10-year Treasury yield", -deviation, shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
                   how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
                       "Below normal means stocks pay little extra over bonds.",
-                  as_of=month_end(latest["month"], today), cadence="monthly", source=shiller["source"], today=today,
-                  note=f"Profits are those of the year to {known[-1]['month']}, the newest published.")
+                  source=shiller["source"], today=today, **dated(latest, today),
+                  **noted(f"Profits are those of the year to {known[-1]['month']}, the newest published.", latest.get("note")))
 
 
 def buffett(equities, shiller, today):
@@ -110,11 +147,11 @@ def buffett(equities, shiller, today):
         ratios.append(ratios[-1] * now["price"] / then)
     deviation, trend = from_trend([math.log(ratio) for ratio in ratios])
     quarter = rows[-1]["quarter"].replace("-", " ")
-    dated = {"as_of": month_end(now["month"], today), "cadence": "monthly", "estimate": True,
-             "note": f"The Fed's figures end with {quarter}; moved to {now['month']} with the S&P 500's change since."} if moved else \
-            {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
+    when = {**dated(now, today), "estimate": True, **noted(f"The Fed's figures end with {quarter}; moved to {now.get('day', now['month'])} "
+                                                           "with the S&P 500's change since.", now.get("note"))} if moved else \
+           {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
     return priced("buffett", "Value of all US shares against US output (Buffett indicator)", deviation, shown=f"{ratios[-1]:.0%} of GDP",
-                  normal=f"{math.exp(trend):.0%} of GDP", how=buffett.__doc__, source=equities["source"], today=today, **dated)
+                  normal=f"{math.exp(trend):.0%} of GDP", how=buffett.__doc__, source=equities["source"], today=today, **when)
 
 
 def yield_curve(treasury, today):
@@ -163,6 +200,8 @@ def rate(series, as_of):
     today = date.fromisoformat(as_of)
     try:
         shiller = trimmed(series["shiller"])
+        if (series.get("daily") or {}).get("rows"):
+            shiller = with_daily_price(shiller, series["daily"])
         prices = [cape(shiller, today), mean_reversion(shiller, today), buffett(series["equities"], shiller, today),
                   yield_gap(shiller, series["treasury"], today)]
         economy = [yield_curve(series["treasury"], today), sahm(series["unemployment"], today)]

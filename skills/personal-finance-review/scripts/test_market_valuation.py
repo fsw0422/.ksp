@@ -38,6 +38,14 @@ def series():
     }
 
 
+def with_fund(newest_day="1952-12-19", days=20):
+    """The series with a fund at 10.00 on each day of November 1952, and at 11.00 on its newest day."""
+    found = series()
+    found["daily"] = {"source": "https://example.com/fund", "fund": "a made-up fund",
+                      "rows": [{"day": f"1952-11-{day:02d}", "close": 10.0} for day in range(1, days + 1)] + [{"day": newest_day, "close": 11.0}]}
+    return found
+
+
 def gauges(result):
     return {gauge["id"]: gauge for group in result["groups"] for gauge in group["gauges"]}
 
@@ -122,6 +130,29 @@ class RateTests(unittest.TestCase):
         self.assertTrue(all(later[name]["stale"] for name in ("cape", "yield_curve", "sahm", "vix")))
         self.assertEqual(later["vix"]["age_days"], 72)
 
+    def test_a_fund_brings_the_price_models_to_its_newest_day(self):
+        november = 100.0 * 2 ** (34 / 35)  # the index's average of November, when the fund stood at 10.00
+        found = gauges(rate(with_fund(), "1952-12-20"))
+        for name in ("cape", "mean_reversion", "buffett", "yield_gap"):
+            self.assertEqual((found[name]["as_of"], found[name]["updated"], found[name]["estimate"], found[name]["age_days"]), ("1952-12-19", "daily", True, 1), name)
+            self.assertIn("a made-up fund", found[name]["note"])
+        self.assertEqual(found["mean_reversion"]["shown"], f"{november * 1.1:,.0f}")
+        self.assertEqual(found["cape"]["shown"], f"{10.0 * november * 1.1 / 200:.1f}")  # Shiller's CAPE of December, moved with the price
+        self.assertIn("1952-12-19", found["buffett"]["note"])
+        self.assertIn("1952-09", found["yield_gap"]["note"])
+        self.assertEqual(found["sahm"], self.gauges["sahm"])
+
+    def test_a_fund_starts_a_month_that_shiller_does_not_have_yet(self):
+        early = with_fund()
+        early["shiller"]["rows"] = early["shiller"]["rows"][:-1]  # Shiller's file ends with November
+        found = gauges(rate(early, "1952-12-20"))
+        self.assertEqual((found["mean_reversion"]["as_of"], found["mean_reversion"]["shown"]), ("1952-12-19", f"{100.0 * 2 ** (34 / 35) * 1.1:,.0f}"))
+        self.assertIn("1952-11", found["mean_reversion"]["note"])
+
+    def test_a_fund_without_the_last_full_month_changes_nothing(self):
+        for found in (with_fund(days=10), with_fund(newest_day="1953-02-02"), {**series(), "daily": {"rows": [], "failed": "no answer"}}):
+            self.assertEqual(rate(found, "1952-12-20")["groups"], self.result["groups"])
+
     def test_series_that_lack_a_part_are_refused(self):
         broken = series()
         del broken["vix"]
@@ -150,6 +181,10 @@ class ReaderTests(unittest.TestCase):
         answer = {"Results": {"series": [{"data": [{"year": "2030", "period": "M11", "value": "4.0"}, {"year": "2030", "period": "M10", "value": "-"},
                                                     {"year": "2030", "period": "M09", "value": "4.2"}, {"year": "2030", "period": "M13", "value": "4.1"}]}]}}
         self.assertEqual(sources.unemployment_rows(answer), [{"month": "2030-09", "rate": 4.2}, {"month": "2030-11", "rate": 4.0}])
+
+    def test_fund_rows_skip_the_weekend(self):
+        answer = {"series": [{"date": "2030-12-13", "value": {"raw": 7.5}}, {"date": "2030-12-14", "value": {"raw": 7.5}}, {"date": "2030-12-16", "value": {"raw": 7.75}}]}
+        self.assertEqual(sources.fund_rows(answer), [{"day": "2030-12-13", "close": 7.5}, {"day": "2030-12-16", "close": 7.75}])
 
     def test_vix_keeps_each_month_end_and_the_newest_close(self):
         text = "DATE,OPEN,HIGH,LOW,CLOSE\n11/27/2030,1,1,1,15.5\n11/29/2030,1,1,1,16.5\n12/17/2030,1,1,1,20.4\n12/18/2030,1,1,1,17.4\n"
