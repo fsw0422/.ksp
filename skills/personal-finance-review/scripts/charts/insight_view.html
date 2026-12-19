@@ -289,7 +289,7 @@ window.drawInsight = function (insight) {
     const deviations = (text) => `${signed(Number(text))} standard deviations`;
     $("in-valuation-card").hidden = false;
     $("in-valuation-sub").textContent = `Each model compares today's value with its own history, in standard deviations: within 1 either way counts as normal, `
-      + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. `
+      + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. A model marked \"estimate\" uses a figure brought up to date, as its details say. `
       + "It covers US stocks only, the largest part of a world stock fund.";
     $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal, ${valuation.overall.rating}.`;
     const row = (gauge, prices) => {
