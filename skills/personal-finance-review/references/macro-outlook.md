@@ -258,6 +258,7 @@ Keep every dated pair in the Finance folder, under `.personal-finance/outlook/`:
 | `outlook-input-<date>.json` | That day's input |
 | `outlook-<date>.json` | That day's result |
 | `latest-saved.json` | The names of the latest input and result, the command that draws the page, and the page's artifact, if any |
+| `valuation-<date>.json`, `valuation-series.json` | That day's [market valuation](market-valuation.md), and the latest fetched series |
 | `decisions.md` | The user's preferences, how each worked-out middle value was calculated, and each review with its reasons |
 
 ## The weekly check
@@ -269,6 +270,7 @@ A check with no one watching follows these steps, and changes nothing the user d
 3. **Facts.** Look each one up again, at the source [macro-sources.md](macro-sources.md) names, and update its value, date and source. A fact whose source is not official yet moves to the official one. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
 4. **Events.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
 5. **Yardsticks.** Update each one's `value`, `as_of` and `source`.
+   - **Valuation.** When the saved outlook has one, fetch and rate it again, as [market-valuation.md](market-valuation.md) says, and pass it with `--valuation` in step 7. If a source fails, leave `--valuation` out and report which one.
 6. Leave the odds, words, price weights, lines and the `review` as they are.
 7. Run the script with `--previous` and act on its exit code, as the diagram shows.
 8. Save the pair, and update `latest-saved.json`. Add to `decisions.md` only after a review.

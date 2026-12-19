@@ -1,0 +1,184 @@
+"""How far the US stock market is from its own normal, worked out from first-hand series. Needs only the standard library.
+
+Each model compares today's value with its history, in standard deviations, and says how old its newest figure is.
+It describes prices in general. It never says what to buy or sell.
+"""
+
+from datetime import date
+import math
+from statistics import fmean, pstdev
+
+from finance_checks import InputError
+
+START = "1950-01"  # the history each normal is taken from
+BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
+MAX_AGE = {"daily": 7, "monthly": 45, "quarterly": 190}  # days, after which a model's newest figure counts as stale
+LEFT_OUT = [
+    {"label": "Junk bond spreads", "why": "The index belongs to ICE and is published through FRED, which refuses a shell."},
+    {"label": "Price against sales", "why": "S&P's sales figures are not published as a free series."},
+    {"label": "Margin debt", "why": "It needs the market's total value for each month, which no free first-hand source gives."},
+    {"label": "Leading indicator, state indexes, policy uncertainty, consumer confidence",
+     "why": "Each belongs to one publisher, some behind a paywall, and none measures prices."},
+]
+
+
+def rating(deviation):
+    return next((label for floor, label in BANDS if deviation > floor), "strongly undervalued")
+
+
+def month_end(month, today):
+    """The last day of a month such as 2026-12. A month still running counts from its first day, since its figure is of some day before today."""
+    year, number = (int(part) for part in month.split("-"))
+    last = date.fromordinal(date(year + number // 12, number % 12 + 1, 1).toordinal() - 1)
+    return last if last <= today else date(year, number, 1)
+
+
+def quarter_end(quarter, today):
+    year, number = quarter.split("-Q")
+    return month_end(f"{year}-{int(number) * 3:02d}", today)
+
+
+def from_mean(values):
+    """How many standard deviations the last value is from the mean of them all, and that mean."""
+    mean, spread = fmean(values), pstdev(values)
+    if not spread:
+        raise InputError("A series that never moves has no normal range")
+    return (values[-1] - mean) / spread, mean
+
+
+def from_trend(values):
+    """The same against a straight line through evenly spaced values, and the line's last value."""
+    count, middle, mean = len(values), (len(values) - 1) / 2, fmean(values)
+    slope = sum((index - middle) * (value - mean) for index, value in enumerate(values)) / sum((index - middle) ** 2 for index in range(count))
+    gaps = [value - (mean + slope * (index - middle)) for index, value in enumerate(values)]
+    spread = pstdev(gaps)
+    if not spread:
+        raise InputError("A series that sits on its trend has no normal range")
+    return gaps[-1] / spread, values[-1] - gaps[-1]
+
+
+def gauge(ident, label, shown, normal, how, as_of, cadence, source, today, **more):
+    age = (today - as_of).days
+    return {"id": ident, "label": label, "shown": shown, "normal": normal, "how": how, "as_of": as_of.isoformat(), "age_days": age,
+            "stale": age > MAX_AGE[cadence], "updated": cadence, "source": source, **more}
+
+
+def priced(ident, label, deviation, **rest):
+    return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), **rest)
+
+
+def cape(shiller, today):
+    rows = [row for row in shiller["rows"] if row["cape"] is not None]
+    deviation, mean = from_mean([row["cape"] for row in rows])
+    return priced("cape", "Price against 10 years of profits (CAPE)", deviation, shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
+                  how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
+                  as_of=month_end(rows[-1]["month"], today), cadence="monthly", source=shiller["source"], today=today)
+
+
+def mean_reversion(shiller, today):
+    rows, latest_prices = shiller["rows"], shiller["rows"][-1]["cpi"]
+    deviation, trend = from_trend([math.log(row["price"] * latest_prices / row["cpi"]) for row in rows])
+    return priced("mean_reversion", "S&P 500 against its long-term trend", deviation, shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(trend):,.0f}",
+                  how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
+                  as_of=month_end(rows[-1]["month"], today), cadence="monthly", source=shiller["source"], today=today)
+
+
+def yield_gap(shiller, treasury, today):
+    """Profits as a share of the price, minus the 10-year Treasury yield. A low gap means stocks are dear against bonds."""
+    rows = shiller["rows"]
+    known = [row for row in rows if row["earnings"] is not None]
+    gaps = [row["earnings"] / row["price"] * 100 - row["yield"] for row in known]
+    latest = rows[-1]
+    gaps.append(known[-1]["earnings"] / latest["price"] * 100 - treasury["rows"][-1]["ten_years"])  # the newest price and yield
+    deviation, mean = from_mean(gaps)
+    return priced("yield_gap", "Stocks' profit yield minus the 10-year Treasury yield", -deviation, shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
+                  how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
+                      "Below normal means stocks pay little extra over bonds.",
+                  as_of=month_end(latest["month"], today), cadence="monthly", source=shiller["source"], today=today,
+                  note=f"Profits are those of the year to {known[-1]['month']}, the newest published.")
+
+
+def buffett(equities, shiller, today):
+    """The value of all US companies' shares against a year of US output, against its own rising trend."""
+    rows = equities["rows"]
+    ratios = [row["equities"] / sum(past["gdp"] for past in rows[index - 3:index + 1]) for index, row in enumerate(rows) if index >= 3]
+    months = {row["month"]: row["price"] for row in shiller["rows"]}
+    year, number = rows[-1]["quarter"].split("-Q")
+    then, now = months.get(f"{year}-{int(number) * 3:02d}"), shiller["rows"][-1]
+    moved = bool(then) and now["month"] > f"{year}-{int(number) * 3:02d}"
+    if moved:  # bring the last quarter's share values to the newest month with the S&P 500's move since
+        ratios.append(ratios[-1] * now["price"] / then)
+    deviation, trend = from_trend([math.log(ratio) for ratio in ratios])
+    quarter = rows[-1]["quarter"].replace("-", " ")
+    dated = {"as_of": month_end(now["month"], today), "cadence": "monthly", "estimate": True,
+             "note": f"The Fed's figures end with {quarter}; moved to {now['month']} with the S&P 500's change since."} if moved else \
+            {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
+    return priced("buffett", "Value of all US shares against US output (Buffett indicator)", deviation, shown=f"{ratios[-1]:.0%} of GDP",
+                  normal=f"{math.exp(trend):.0%} of GDP", how=buffett.__doc__, source=equities["source"], today=today, **dated)
+
+
+def yield_curve(treasury, today):
+    """Inverted, short rates above long ones, has come before almost every US recession."""
+    rows = treasury["rows"]
+    last = date.fromisoformat(rows[-1]["day"])
+    year = [row for row in rows if (last - date.fromisoformat(row["day"])).days <= 365]
+    inverted = sum(row["ten_years"] < row["three_months"] for row in year)
+    gap = rows[-1]["ten_years"] - rows[-1]["three_months"]
+    level = "high" if gap < 0 else "raised" if inverted else "normal"
+    notes = {"high": "Inverted now.", "raised": f"Not inverted now, but it was on {inverted} of the last year's trading days. Recessions have often started after the curve turned back.",
+             "normal": "Not inverted now, nor on any trading day of the last year."}
+    return gauge("yield_curve", "Yield curve: 10-year minus 3-month Treasury", f"{gap:+.2f} points", "above 0", yield_curve.__doc__, last, "daily",
+                 treasury["source"], today, rating=f"{level} recession risk", level=level, note=notes[level])
+
+
+def sahm(unemployment, today):
+    """The Sahm rule: a rise of 0.5 points in the three-month average, from its low of the year before, has marked the start of every US recession since 1970."""
+    rates = [row["rate"] for row in unemployment["rows"]]
+    if len(rates) < 15:
+        raise InputError("The Sahm rule needs 15 months of unemployment rates")
+    averages = [fmean(rates[index - 2:index + 1]) for index in range(2, len(rates))]
+    rise = averages[-1] - min(averages[-13:-1])
+    level = "high" if rise >= 0.5 else "raised" if rise >= 0.3 else "normal"
+    return gauge("sahm", "Unemployment's rise (Sahm rule)", f"{rise:+.2f} points", "below 0.50", sahm.__doc__, month_end(unemployment["rows"][-1]["month"], today),
+                 "monthly", unemployment["source"], today, rating=f"{level} recession risk", level=level,
+                 note=f"US unemployment was {rates[-1]:.1f}% in {unemployment['rows'][-1]['month']}.")
+
+
+def vix(fear, today):
+    """The swings that option prices expect over the next 30 days. High means fear, low means calm, which often comes before falls."""
+    closes = [row["close"] for row in fear["rows"]] + [fear["latest"]["close"]]
+    deviation, mean = from_mean(closes)
+    mood = "fearful" if deviation > 1 else "complacent" if deviation < -1 else "neutral"
+    return gauge("vix", "Expected swings (VIX)", f"{closes[-1]:.1f}", f"{mean:.1f}", vix.__doc__, date.fromisoformat(fear["latest"]["day"]), "daily", fear["source"], today,
+                 deviation=f"{deviation:.2f}", rating=mood, level={"fearful": "raised", "complacent": "raised"}.get(mood, "normal"))
+
+
+def trimmed(series):
+    """The Shiller rows the normals are taken from."""
+    return {**series, "rows": [row for row in series["rows"] if row["month"] >= START]}
+
+
+def rate(series, as_of):
+    """Every model's value, normal, distance and age on one day, and the average distance of the price models."""
+    today = date.fromisoformat(as_of)
+    try:
+        shiller = trimmed(series["shiller"])
+        prices = [cape(shiller, today), mean_reversion(shiller, today), buffett(series["equities"], shiller, today),
+                  yield_gap(shiller, series["treasury"], today)]
+        economy = [yield_curve(series["treasury"], today), sahm(series["unemployment"], today)]
+        mood = [vix(series["vix"], today)]
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError) as exc:
+        if isinstance(exc, InputError):
+            raise
+        raise InputError(f"The series do not have what the models need: {exc!r}") from exc
+    average = fmean(float(model["deviation"]) for model in prices)
+    return {
+        "as_of": as_of, "fetched_on": series.get("fetched_on"), "market": "US stocks",
+        "overall": {"deviation": f"{average:.2f}", "rating": rating(average), "models": len(prices), "stale": sum(model["stale"] for model in prices)},
+        "bands": [{"above": floor, "label": label} for floor, label in BANDS] + [{"above": None, "label": "strongly undervalued"}],
+        "groups": [{"id": "prices", "label": "Prices against their own history", "gauges": prices},
+                   {"id": "recession", "label": "Recession signals", "gauges": economy},
+                   {"id": "mood", "label": "Mood", "gauges": mood}],
+        "left_out": LEFT_OUT,
+        "not_advice": "Describes prices in general. Expensive markets can stay expensive for years, so this is no signal to buy or sell.",
+    }

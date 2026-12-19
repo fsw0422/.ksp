@@ -27,6 +27,9 @@ Each address below is the page to cite. Where a shell can read the figure more s
 | Dollar against a broad basket | The Fed's H.10 release, `https://www.federalreserve.gov/releases/h10/current/` | The same page; a past week at `/releases/h10/<yyyymmdd>/` |
 | Wars and sanctions, US view | Congressional Research Service, such as `https://www.congress.gov/crs-product/R48887` | Not from a shell: read its copy at `https://www.everycrsreport.com/reports/<id>.html` |
 | World outlook | IMF World Economic Outlook, `https://www.imf.org/en/publications/weo/` | The same pages |
+| S&P 500 prices, profits and CAPE, monthly | Robert Shiller's data, `https://shillerdata.com/` | The `ie_data.xls` that the page links; the copy at Yale ends in 2023 |
+| Market value of US companies' shares, and output | The Fed's Z.1 accounts, `https://www.federalreserve.gov/releases/z1/` | `https://www.federalreserve.gov/releases/z1/current/z1_csv_files.zip` |
+| Expected swings (VIX) | CBOE, `https://www.cboe.com/tradable_products/vix/vix_historical_data/` | `https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv` |
 | A company's cash, spending or debt | Its filing, `https://data.sec.gov/api/xbrl/companyfacts/CIK<10 digits>.json` | The same address |
 
 ## Where no official source is reachable

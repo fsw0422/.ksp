@@ -1,0 +1,202 @@
+"""Synthetic tests for the market valuation models and their sources' readers; no personal records, no network. They need only the standard library."""
+
+import copy
+import io
+import json
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from pathlib import Path
+import tempfile
+import unittest
+
+import macro_outlook
+import market_valuation
+from charts.insight import insight_data
+from finance_checks import InputError
+from outlook import outlook
+from test_macro_outlook import MODEL
+from valuation import rate, sources
+from valuation.models import from_mean, from_trend, month_end, rating
+
+MONTHS = [f"{year}-{month:02d}" for year in range(1950, 1953) for month in range(1, 13)]
+
+
+def series():
+    """Three made-up years: prices that double, steady profits and consumer prices, and a CAPE that swings between 10 and 30."""
+    shiller = [{"month": month, "price": 100.0 * 2 ** (index / 35), "earnings": 5.0 if index < 33 else None, "cpi": 10.0, "yield": 4.0,
+                "cape": 10.0 if index % 2 else 30.0} for index, month in enumerate(MONTHS)]
+    quarters = [f"{year}-Q{quarter}" for year in range(1950, 1953) for quarter in range(1, 5)][:11]  # the Fed's figures end one quarter early
+    return {
+        "fetched_on": "1952-12-20",
+        "shiller": {"source": "https://example.com/shiller", "rows": [{"month": "1949-12", "price": 1.0, "earnings": 1.0, "cpi": 10.0, "yield": 4.0, "cape": 99.0}] + shiller},
+        "equities": {"source": "https://example.com/z1", "rows": [{"quarter": quarter, "equities": 400.0 + 40 * (index % 2), "gdp": 100.0} for index, quarter in enumerate(quarters)]},
+        "treasury": {"source": "https://example.com/yields", "rows": [{"day": "1952-06-02", "three_months": 3.0, "ten_years": 4.0},
+                                                                    {"day": "1952-12-19", "three_months": 3.5, "ten_years": 4.5}]},
+        "unemployment": {"source": "https://example.com/jobs", "rows": [{"month": month, "rate": 4.0} for month in MONTHS[-18:]]},
+        "vix": {"source": "https://example.com/vix", "rows": [{"month": month, "close": 10.0 if index % 2 else 30.0} for index, month in enumerate(MONTHS[:-1])],
+                "latest": {"day": "1952-12-19", "close": 20.0}},
+    }
+
+
+def gauges(result):
+    return {gauge["id"]: gauge for group in result["groups"] for gauge in group["gauges"]}
+
+
+class DistanceTests(unittest.TestCase):
+    def test_distance_from_the_mean_is_in_standard_deviations(self):
+        deviation, mean = from_mean([1.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertEqual((round(deviation, 4), mean), (1.4142, 3.0))
+
+    def test_distance_from_a_trend_ignores_steady_growth(self):
+        deviation, trend = from_trend([0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0, 8.0, 11.0])
+        self.assertGreater(deviation, 1.0)
+        self.assertLess(trend, 11.0)
+        self.assertRaises(InputError, from_trend, [1.0, 2.0, 3.0])
+        self.assertRaises(InputError, from_mean, [2.0, 2.0])
+
+    def test_the_bands_name_each_distance(self):
+        self.assertEqual([rating(value) for value in (2.5, 1.5, 0.0, -1.0, -1.5, -2.5)],
+                         ["strongly overvalued", "overvalued", "fairly valued", "undervalued", "undervalued", "strongly undervalued"])
+
+    def test_a_running_month_counts_from_its_first_day(self):
+        self.assertEqual(month_end("1952-11", date(1952, 12, 20)), date(1952, 11, 30))
+        self.assertEqual(month_end("1952-12", date(1952, 12, 20)), date(1952, 12, 1))
+
+
+class RateTests(unittest.TestCase):
+    def setUp(self):
+        self.result = rate(series(), "1952-12-20")
+        self.gauges = gauges(self.result)
+
+    def test_every_model_has_a_value_a_normal_a_rating_a_date_and_a_source(self):
+        self.assertEqual(list(self.gauges), ["cape", "mean_reversion", "buffett", "yield_gap", "yield_curve", "sahm", "vix"])
+        for gauge in self.gauges.values():
+            self.assertTrue(all(gauge[key] for key in ("label", "shown", "normal", "rating", "how", "as_of", "source", "updated")), gauge)
+
+    def test_the_normals_start_in_1950(self):
+        self.assertEqual((self.gauges["cape"]["shown"], self.gauges["cape"]["normal"], self.gauges["cape"]["deviation"]), ("10.0", "20.0", "-1.00"))
+
+    def test_steady_growth_sits_on_its_trend(self):
+        self.assertLess(abs(float(self.gauges["mean_reversion"]["deviation"])), 2.0)
+        self.assertEqual(self.gauges["mean_reversion"]["shown"], "200")
+
+    def test_a_low_gap_over_bonds_counts_as_expensive(self):
+        gauge = self.gauges["yield_gap"]
+        self.assertEqual(gauge["shown"], "-2.00 points")  # 5 of profit on a price of 200 is 2.5%, minus the newest Treasury yield of 4.5%
+        self.assertGreater(float(gauge["deviation"]), 0)
+        self.assertIn("1952-09", gauge["note"])
+
+    def test_the_last_quarter_is_moved_to_the_newest_month_and_marked_as_an_estimate(self):
+        gauge = self.gauges["buffett"]
+        self.assertTrue(gauge["estimate"])
+        self.assertIn("1952 Q3", gauge["note"])
+        self.assertEqual(gauge["as_of"], "1952-12-01")
+        late = series()
+        late["shiller"]["rows"] = late["shiller"]["rows"][:-3]  # the monthly prices end with the Fed's quarter
+        gauge = gauges(rate(late, "1952-12-20"))["buffett"]
+        self.assertEqual((gauge["shown"], gauge["as_of"], gauge["updated"], gauge.get("estimate")), ("100% of GDP", "1952-09-30", "quarterly", None))
+
+    def test_the_average_covers_the_price_models_only(self):
+        prices = [float(self.gauges[name]["deviation"]) for name in ("cape", "mean_reversion", "buffett", "yield_gap")]
+        self.assertEqual(self.result["overall"]["deviation"], f"{sum(prices) / 4:.2f}")
+        self.assertEqual(self.result["overall"]["models"], 4)
+
+    def test_a_curve_that_was_inverted_within_a_year_still_counts(self):
+        self.assertEqual(self.gauges["yield_curve"]["level"], "normal")
+        was, now = series(), series()
+        was["treasury"]["rows"][0].update(three_months=5.0)
+        now["treasury"]["rows"][1].update(three_months=5.0)
+        self.assertEqual(gauges(rate(was, "1952-12-20"))["yield_curve"]["level"], "raised")
+        self.assertEqual(gauges(rate(now, "1952-12-20"))["yield_curve"]["rating"], "high recession risk")
+
+    def test_the_sahm_rule_fires_at_half_a_point(self):
+        self.assertEqual((self.gauges["sahm"]["shown"], self.gauges["sahm"]["level"]), ("+0.00 points", "normal"))
+        rising = series()
+        for row, rate_now in zip(rising["unemployment"]["rows"][-3:], (4.3, 4.6, 4.9)):
+            row["rate"] = rate_now
+        self.assertEqual(gauges(rate(rising, "1952-12-20"))["sahm"]["rating"], "high recession risk")  # the average of 4.6 is 0.6 above the low of 4.0
+
+    def test_an_old_figure_is_marked_stale(self):
+        self.assertFalse(any(gauge["stale"] for gauge in self.gauges.values()))
+        later = gauges(rate(series(), "1953-03-01"))
+        self.assertTrue(all(later[name]["stale"] for name in ("cape", "yield_curve", "sahm", "vix")))
+        self.assertEqual(later["vix"]["age_days"], 72)
+
+    def test_series_that_lack_a_part_are_refused(self):
+        broken = series()
+        del broken["vix"]
+        self.assertRaises(InputError, rate, broken, "1952-12-20")
+
+
+class ReaderTests(unittest.TestCase):
+    def test_shiller_rows_keep_months_and_leave_gaps_empty(self):
+        cells = [["Date", "P"], [1950.01, 16.88, 1.15, 2.34, 23.5, 1950.04, 2.32, "", "", "", "", "", "NA"],
+                 [1950.1, 19.87, 1.41, "", 24.6, 1950.79, 2.43, "", "", "", "", "", 11.9]]
+        self.assertEqual(sources.shiller_rows(cells), [
+            {"month": "1950-01", "price": 16.88, "earnings": 2.34, "cpi": 23.5, "yield": 2.32, "cape": None},
+            {"month": "1950-10", "price": 19.87, "earnings": None, "cpi": 24.6, "yield": 2.43, "cape": 11.9}])
+
+    def test_equities_add_both_kinds_of_company_and_skip_quarters_without_output(self):
+        levels = [{"date": "1945:Q4", "LM103164105.Q": "100", "FL793164105.Q": "20"}, {"date": "1950:Q1", "LM103164105.Q": "300", "FL793164105.Q": "50"}]
+        flows = [{"date": "1945:Q4", "FU086902005.Q": "ND"}, {"date": "1950:Q1", "FU086902005.Q": "70"}]
+        self.assertEqual(sources.equities_rows(levels, flows), [{"quarter": "1950-Q1", "equities": 350.0, "gdp": 70.0}])
+
+    def test_treasury_rows_are_sorted_by_day(self):
+        text = 'Date,"3 Mo","10 Yr"\n12/18/2030,4.42,4.98\n01/02/2030,4.10,\n12/17/2030,4.40,4.99\n'
+        self.assertEqual(sources.treasury_rows([text]), [{"day": "2030-12-17", "three_months": 4.4, "ten_years": 4.99},
+                                                         {"day": "2030-12-18", "three_months": 4.42, "ten_years": 4.98}])
+
+    def test_unemployment_skips_a_month_that_was_not_published(self):
+        answer = {"Results": {"series": [{"data": [{"year": "2030", "period": "M11", "value": "4.0"}, {"year": "2030", "period": "M10", "value": "-"},
+                                                    {"year": "2030", "period": "M09", "value": "4.2"}, {"year": "2030", "period": "M13", "value": "4.1"}]}]}}
+        self.assertEqual(sources.unemployment_rows(answer), [{"month": "2030-09", "rate": 4.2}, {"month": "2030-11", "rate": 4.0}])
+
+    def test_vix_keeps_each_month_end_and_the_newest_close(self):
+        text = "DATE,OPEN,HIGH,LOW,CLOSE\n11/27/2030,1,1,1,15.5\n11/29/2030,1,1,1,16.5\n12/17/2030,1,1,1,20.4\n12/18/2030,1,1,1,17.4\n"
+        self.assertEqual(sources.vix_rows(text), ([{"month": "2030-11", "close": 16.5}], {"day": "2030-12-18", "close": 17.4}))
+
+
+class CommandLineTests(unittest.TestCase):
+    def run_in(self, main, arguments):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(arguments)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_rate_writes_a_result_that_an_outlook_carries_to_the_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = {name: Path(folder) / f"{name}.json" for name in ("series", "valuation", "model", "outlook")}
+            files["series"].write_text(json.dumps(series()), encoding="utf-8")
+            files["model"].write_text(json.dumps(MODEL), encoding="utf-8")
+            code, _, _ = self.run_in(market_valuation.main, ["rate", str(files["series"]), "--as-of", "1952-12-20", "--output", str(files["valuation"])])
+            self.assertEqual(code, 0)
+            code, _, _ = self.run_in(macro_outlook.main, [str(files["model"]), "--valuation", str(files["valuation"]), "--output", str(files["outlook"])])
+            self.assertEqual(code, 0)
+            result = json.loads(files["outlook"].read_text(encoding="utf-8"))
+        self.assertEqual(result["valuation"]["overall"]["models"], 4)
+        self.assertEqual(insight_data(result)["valuation"], result["valuation"])
+
+    def test_an_outlook_without_a_valuation_has_none(self):
+        self.assertNotIn("valuation", outlook(copy.deepcopy(MODEL)))
+        self.assertIsNone(insight_data(outlook(copy.deepcopy(MODEL)))["valuation"])
+        self.assertRaises(InputError, outlook, copy.deepcopy(MODEL), None, {"overall": {}})
+
+    def test_a_broken_series_file_fails_with_a_message(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "series.json"
+            path.write_text("{}", encoding="utf-8")
+            code, out, err = self.run_in(market_valuation.main, ["rate", str(path)])
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(json.loads(err)["status"], "failed")
+
+
+class ViewTests(unittest.TestCase):
+    def test_the_view_shows_the_valuation_only_when_there_is_one(self):
+        view = (Path(__file__).parent / "charts" / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn('id="in-valuation-card" hidden', view)
+        self.assertIn("if (insight.valuation) drawValuation(insight.valuation);", view)
+        self.assertIn("gauge.stale", view)
+
+
+if __name__ == "__main__":
+    unittest.main()

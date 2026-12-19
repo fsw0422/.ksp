@@ -84,6 +84,14 @@
   .insight .in-fact .in-small { flex-basis: 100%; }
   /* On a phone a fact reads top to bottom: what it is, its value, its date. */
   @media (max-width: 480px) { .insight .in-fact { display: block; } .insight .in-fact-value { display: block; text-align: left; } }
+  /* How far US stocks are from normal: one row for each model, its bar on a scale of standard deviations. */
+  .insight .in-gauge .in-row { grid-template-columns: 1fr auto; }
+  .insight .in-gauge .in-track { grid-column: 1 / 3; }
+  .insight .in-gauge .in-detail { padding-left: 4px; }
+  .insight .in-gauge-axis { margin-left: 4px; }
+  .insight .in-overall { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .insight .in-tag[data-level="raised"] { border-color: #f2a600; color: var(--ink); }
+  .insight .in-tag[data-level="high"] { border-color: #ec4647; color: var(--ink); }
   .insight .in-method > summary { font-weight: 600; }
   .insight .in-method p { font-size: 14px; line-height: 1.45; margin-top: 10px; }
 </style>
@@ -111,6 +119,14 @@
     <h2>How each kind does in each scenario</h2>
     <p class="in-sub" id="in-grid-sub"></p>
     <div class="in-scroll"><table class="in-grid" id="in-grid"></table></div>
+  </section>
+  <section class="card" aria-label="How far US stocks are from normal" id="in-valuation-card" hidden>
+    <h2>How far US stocks are from normal</h2>
+    <p class="in-sub" id="in-valuation-sub"></p>
+    <p class="in-overall" id="in-valuation-overall"></p>
+    <div id="in-valuation"></div>
+    <p class="in-note" id="in-valuation-advice"></p>
+    <details class="in-review"><summary>Models left out, and why</summary><ul class="in-list" id="in-valuation-left-out"></ul></details>
   </section>
   <section class="card" aria-label="Events that trigger a review">
     <h2>What would trigger a review</h2>
@@ -268,7 +284,40 @@ window.drawInsight = function (insight) {
       + "A price counts more over a longer time, because the price paid at the start says more about ten years than about five.";
   }
 
+  function drawValuation(valuation) {
+    const REACH = 3, at = (value) => 50 + 50 * Math.max(-REACH, Math.min(REACH, value)) / REACH;
+    const deviations = (text) => `${signed(Number(text))} standard deviations`;
+    $("in-valuation-card").hidden = false;
+    $("in-valuation-sub").textContent = `Each model compares today's value with its own history, in standard deviations: within 1 either way counts as normal, `
+      + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. `
+      + "It covers US stocks only, the largest part of a world stock fund.";
+    $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal, ${valuation.overall.rating}.`;
+    const row = (gauge, prices) => {
+      const value = gauge.deviation === undefined ? null : Number(gauge.deviation);
+      const bar = value === null ? null : h("span", { class: "in-track", style: `--step: ${50 / REACH}%` }, h("span", { class: "in-zero" }),
+        h("span", { class: "in-bar", style: `left: ${at(Math.min(0, value))}%; width: ${Math.abs(at(value) - 50)}%; background: ${!prices ? "var(--baseline)" : value > 0 ? insight.colors.down : insight.colors.up}` }));
+      return h("details", { class: "in-kind in-gauge", name: "in-gauge" },
+        h("summary", { "aria-label": `${gauge.label}: ${gauge.shown}, ${gauge.rating}. Show how it is worked out.` },
+          h("span", { class: "in-row" },
+            h("span", { class: "in-name" }, gauge.label, h("span", { class: "in-tag", "data-level": gauge.level }, gauge.rating),
+              gauge.estimate ? h("span", { class: "in-tag" }, "estimate") : null, gauge.stale ? h("span", { class: "in-tag", "data-level": "raised" }, "stale") : null),
+            h("span", { class: "in-score" }, plain(gauge.shown)), bar)),
+        h("div", { class: "in-detail" },
+          h("p", { class: "in-note" }, gauge.how),
+          h("p", { class: "in-note" }, `Now ${plain(gauge.shown)}, normal ${plain(gauge.normal)}`, value === null ? "." : `: ${deviations(gauge.deviation)} from normal.`),
+          gauge.note ? h("p", { class: "in-note" }, gauge.note) : null,
+          h("p", { class: "in-note" }, `Newest figure of ${dayText(gauge.as_of)}, ${gauge.age_days} days old; the source updates it ${gauge.updated}`,
+            gauge.stale ? ", so it is overdue. " : ". ", source(gauge.source))));
+    };
+    $("in-valuation").replaceChildren(...valuation.groups.flatMap((group) => [h("h3", {}, group.label), ...group.gauges.map((gauge) => row(gauge, group.id === "prices")),
+      group.id === "prices" ? h("div", { class: "in-axis in-gauge-axis", "aria-hidden": "true" },
+        [-3, -2, -1, 0, 1, 2, 3].map((mark) => h("span", { style: `left: ${at(mark)}%` }, mark ? signed(mark).replace(/\.?0+$/, "") : "0"))) : null]).filter(Boolean));
+    $("in-valuation-advice").textContent = valuation.not_advice;
+    for (const item of valuation.left_out) $("in-valuation-left-out").append(h("li", {}, h("strong", {}, item.label + ": "), item.why));
+  }
+
   drawHead();
+  if (insight.valuation) drawValuation(insight.valuation);
   $("in-events").replaceChildren(...insight.events.map((event) => h("li", {},
     h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
     h("span", { class: "in-small" }, `${event.happened ? "Happened" : "Not happened"}, checked on ${dayText(event.checked_on)}. Would move: ${event.moves}. `, source(event.source)),

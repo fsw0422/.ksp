@@ -2,11 +2,13 @@
 
 from .changes import compare
 from .ranking import rank
-from .reading import WORDS, read
+from .reading import WORDS, InputError, read
 
 
-def outlook(model, previous=None):
-    """The outlook of one day: every horizon's ranking, and what changed since the outlook before it."""
+def outlook(model, previous=None, valuation=None):
+    """The outlook of one day: every horizon's ranking, and what changed since the outlook before it.
+
+    valuation, a result of market_valuation.py, is carried along as it is, for the page to show."""
     found = read(model)
     result = {
         "as_of": found["as_of"], "investor": found["investor"], "points": WORDS, "scenarios": found["scenarios"],
@@ -15,4 +17,8 @@ def outlook(model, previous=None):
         "events": found["events"], "facts": found["facts"], "notes": found["notes"], "review": found["review"],
     }
     result["changes"] = compare(result, previous)
+    if valuation is not None:
+        if not (isinstance(valuation, dict) and isinstance(valuation.get("groups"), list) and isinstance(valuation.get("overall"), dict)):
+            raise InputError("Expected a valuation result of market_valuation.py")
+        result["valuation"] = valuation
     return result
