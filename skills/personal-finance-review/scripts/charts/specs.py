@@ -76,8 +76,41 @@ def part_amount(values, part):
     return sum(float(values[part["section"]][kind]) for kind in part["kinds"])
 
 
+def withheld_note(currency, year, brokers):
+    """What the bar of a year in progress holds, and what it still misses."""
+    known = ["wage tax and social insurance from the payroll certificate"] if year.get("payroll") else []
+    if brokers > 0:
+        names = " and ".join(sorted({item["provider"] for item in year["brokers"]}))
+        through = max((item["through"] for item in year["brokers"] if item.get("through")), default=None)
+        known.append(f"{currency} {brokers:,.2f} of tax that {names} took{f' to {day_text(through)}' if through else ''}, solidarity surcharge included")
+    missing = "" if year.get("payroll") else " Salary tax and social insurance are missing until the year's payroll certificate is in the files."
+    return (f"Forecast, shown lighter: {year['year']} has no assessment yet. Its bar holds only what was withheld so far: "
+            f"{' and '.join(known)}.{missing}")
+
+
+def forecast_rows(result):
+    """Years in progress in the shape of an assessed year's row: what was withheld so far, by kind, with a note.
+
+    Tax that brokers took counts as tax on investment income, surcharge included, since their records do not split it.
+    A year with nothing above zero is left out. These rows are in no total.
+    """
+    rows = []
+    for year in result.get("years_in_progress") or []:
+        pay = year.get("payroll") or {}
+        brokers = sum(float(item["net_withheld"]) for item in year.get("brokers") or [])
+        taxes = {kind: 0.0 for _, section, kinds, _ in TAX_PARTS if section == "taxes" for kind in kinds}
+        taxes.update(income_tax_on_salary=float(pay.get("wage_tax_withheld") or 0), solidarity_surcharge=float(pay.get("wage_surcharge_withheld") or 0),
+                     tax_on_investment_income=max(0.0, brokers))
+        insurance = {part: float((pay.get("social_insurance") or {}).get(part) or 0) for part in INSURANCE_LABELS}
+        if any(amount > 0 for amount in [*taxes.values(), *insurance.values()]):
+            rows.append({"year": year["year"], "taxes": taxes, "social_insurance": insurance, "gross_pay": pay.get("gross_pay") or 0,
+                         "note": withheld_note(result["currency"], year, brokers)})
+    return rows
+
+
 def tax_charts(result):
-    parts, totals, rows = tax_parts(result), result["totals"], result["rows"]
+    parts, totals, forecast = tax_parts(result), result["totals"], forecast_rows(result)
+    rows = result["rows"] + forecast
     years, currency = years_of(result["period"]), result["currency"]
     slices = [{"label": part["label"], "hue": part["hue"], "amount": part_amount(totals, part)} for part in parts]
     series = [{"label": part["label"], "hue": part["hue"], "values": [part_amount(row, part) for row in rows]} for part in parts]
@@ -86,9 +119,10 @@ def tax_charts(result):
     basis = f"{currency}, tax years with a final assessment, your share of social insurance"
     return [
         pie("taxes-and-insurance-by-kind", f"Taxes and social insurance by kind, {years}", basis, slices, notes),
+        # The bars also show a year in progress, lighter: a forecast, which is in no total and in neither pie.
         {"name": "taxes-and-insurance-by-year", "kind": "stacked_bar", "title": f"Taxes and social insurance by year, {years}",
-         "subtitle": basis, "categories": [str(row["year"]) for row in rows],
-         "series": [item for item in series if any(item["values"])], "notes": notes},
+         "subtitle": basis, "categories": [str(row["year"]) for row in rows], "forecast": [str(row["year"]) for row in forecast],
+         "series": [item for item in series if any(item["values"])], "notes": notes + [row["note"] for row in forecast]},
         pie("social-insurance-by-part", f"Social insurance by part, {years}", f"{currency}, your share",
             [item for item, part in zip(slices, parts) if part["section"] == "social_insurance"]),
     ]

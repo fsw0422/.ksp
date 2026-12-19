@@ -15,8 +15,8 @@ from finance_checks import InputError, required_text
 from . import style
 from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
-from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, held_accounts, held_pie,
-                    part_amount, return_text, tax_parts, years_of)
+from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, forecast_rows, held_accounts,
+                    held_pie, part_amount, return_text, tax_parts, years_of)
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -39,22 +39,30 @@ def selection(label, values, parts):
                                if float(employer.get(key) or 0)]}
 
 
+FORECAST_BAR = " A lighter bar is a forecast: a year with no assessment yet, with only what was withheld so far."
+
+
 def tax_page_data(result):
-    parts = tax_parts(result)
-    shown = [part for part in parts if part_amount(result["totals"], part) > 0]
+    """The bars by year and each year's split. A year in progress is a forecast: a lighter bar after the assessed
+    years, with a note on what it holds. It is in no total."""
+    parts, forecast = tax_parts(result), forecast_rows(result)
+    shown = [part for part in parts if part_amount(result["totals"], part) > 0 or any(part_amount(row, part) > 0 for row in forecast)]
     years = years_of(result["period"])
     return {
         "title": f"Taxes and social insurance by year, {years}", "all_title": "Taxes and social insurance by year",
         "year_title": "Taxes and social insurance, {year}",
-        "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split.",
+        "subtitle": f"{result['currency']}, tax years with a final assessment, your share of social insurance. Click a year for its split."
+                    + (FORECAST_BAR if forecast else ""),
         "currency": result["currency"],
         "parts": [{"label": part["label"], "color": style.HUES[part["hue"]], "section": part["section"],
-                   "ink": ink(part["hue"])} for part in shown],
+                   "ink": ink(part["hue"]), "light": style.light(part["hue"])} for part in shown],
+        "dark_ink": style.DARK_LABEL,
         "gaps": list(result.get("gaps") or []),
         "undeclared_losses": [{"year": str(loss["year"]), "kind": loss["kind"], "amount": round(float(loss["amount"]), 2),
                                "detail": loss.get("detail") or ""} for loss in result.get("undeclared_losses") or []],
         "context": None,
-        "years": [selection(str(row["year"]), row, shown) for row in result["rows"]],
+        "years": [selection(str(row["year"]), row, shown) for row in result["rows"]]
+                 + [{**selection(str(row["year"]), row, shown), "forecast": True, "note": row["note"]} for row in forecast],
         "all": selection(f"All years, {years}", result["totals"], shown),
     }
 
@@ -186,7 +194,8 @@ def comparison_page_data(result, taxes=None, policy=None, insight=None):
     }
     if taxes is not None:
         policy_years = [note["year"] for note in data["policy"]["notes"]] if data["policy"] else []
-        data["shared_periods"] = shared_periods(data["kinds"]["periods"], [str(row["year"]) for row in taxes["rows"]], policy_years)
+        tax_years = [str(row["year"]) for row in taxes["rows"] + forecast_rows(taxes)]
+        data["shared_periods"] = shared_periods(data["kinds"]["periods"], tax_years, policy_years)
     return data
 
 

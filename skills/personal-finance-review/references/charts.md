@@ -25,7 +25,7 @@ Open the printed URL in the app's built-in browser, following the `browser-pilot
 | | `held-<account>` | Pie for each account that holds something at the valuation date: its kinds of investment, cash included. Example: `held-main-broker` |
 | | `comparison.html` | A page: the gain lines, where pointing at a month shows both gains and the gap, the gain-by-kind bars, where a click on a kind lists what is inside it, such as each bond fund, and what each account holds. A period selector shows any one year |
 | `tax_breakdown.py` | `taxes-and-insurance-by-kind` | Pie of the whole period |
-| | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year |
+| | `taxes-and-insurance-by-year` | Stacked bars, one bar for each assessed year, then a lighter one for a year in progress |
 | | `social-insurance-by-part` | Pie |
 | | `taxes-and-insurance.html` | A page: the bars by year, and beside them the pie and amounts of the year you click, or of all years |
 | `money_use.py` | `where-pay-went`, `social-insurance-by-part` | Pies |
@@ -41,6 +41,7 @@ Show each chart next to its table of exact amounts. A chart never replaces the t
 - **Gain by kind.** A kind can lose money, so this is bars, not a pie: gains point right, losses left. The bars add up to "You in total", and the check `gain-by-group-adds-up` proves it. A bar named "Not grouped" means an asset or a closed account has no group yet; see "Gain by kind of investment" in [portfolio-model.md](portfolio-model.md).
 - **What an account holds.** The pie is of the valuation date, at the comparison's valuation prices, so it is as old as they are. A share is a share of that account, not of all accounts. Example: €500 cash beside a €400 world ETF and €100 of gold is 50% cash. Cash below zero cannot be a slice: a note names it, and the page's table keeps it.
 - **Forecast, the lighter parts.** A lighter color means not final yet: tax for that year has no assessment. Your line is lighter from the first day of such a year, and the Taxes bar has a lighter end for the tax that banks and brokers took in it. A note names the years and that tax. The amounts are the recorded ones, not an estimate, and the benchmark has no forecast. Example: with assessments to 2025, the 2026 stretch of your line is lighter. A result without `tax.assessed_through` has no forecast; see "Forecast" in [portfolio-model.md](portfolio-model.md).
+- **Forecast in the tax bars.** A year in progress, `years_in_progress` of the tax breakdown, is a lighter bar after the assessed years. It holds only what was withheld so far: wage tax and social insurance once the year's payroll certificate is in the files, and the tax that brokers took, which counts as tax on investment income with its solidarity surcharge inside. So before the certificate arrives the bar is small: say that it is not the year's tax. It is in no total and in neither pie, and a note names what it holds. Example: with assessments to 2025 and a broker that took €300 in 2026, the 2026 bar is a lighter 300.
 - **Left out.** Tax-office charges and negative parts are not drawn. A note says so, and the tables keep them.
 
 ## Draw again instead of storing
@@ -77,6 +78,7 @@ The view shows a macro outlook; [macro-outlook.md](macro-outlook.md) says how on
 ## The tax page
 
 - Below the chart, one Notes list, one bullet each: the social insurance your employer paid on top of gross pay, which is in none of the figures, with its pension, health and care parts as bullets under it, what else the figures leave out, then the breakdown's notes. All years list every note; a chosen year lists only the notes that start with it and a comma, such as "2021, not declared ...".
+- **Forecast year.** A year in progress is a lighter bar after the assessed years, and the subtitle says so. Choosing it, here or in the comparison page's period picker, shows its split in the lighter colors under a title that ends in "forecast", with a first note on what the bar holds and what it still misses. All years and their pie leave it out.
 - Click a year, or tab to it and press Enter, to see its pie and amounts beside the bars. The title then names the year, so the pie has no heading of its own. Under the pie, in bold, the split's share of gross pay, such as "35.7% of gross pay 65,093.88"; the total is in the table. The left and right arrow keys move between years. Escape or "Show all years" goes back to the whole period.
 - The share of gross pay leaves out tax-office charges; the page says so when a year has them. The result's own share includes them, so it can be 0.1 points higher.
 - The page has a light background only. No set of seven chart colors passes the color-blind checks on a dark background.

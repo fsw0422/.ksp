@@ -146,9 +146,10 @@ def draw_stacked(spec, fig, bottom, top):
     half, gap = style.BAR / 2 * x_per_point, style.GAP * y_per_point
     for index in range(count):
         parts = [(item["hue"], item["values"][index]) for item in spec["series"] if item["values"][index] > 0]
+        forecast = spec["categories"][index] in spec.get("forecast", ())  # a year in progress is drawn lighter
         base = 0.0
         for place, (hue, value) in enumerate(parts):
-            color, end = style.HUES[hue], base + value
+            color, end = style.light(hue) if forecast else style.HUES[hue], base + value
             if place == len(parts) - 1:
                 outline = rounded_top(index - half, index + half, base, end, style.CORNER * x_per_point, style.CORNER * y_per_point)
                 ax.add_patch(PathPatch(outline, facecolor=color, linewidth=0, zorder=2))

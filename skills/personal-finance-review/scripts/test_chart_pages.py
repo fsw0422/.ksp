@@ -8,7 +8,7 @@ from pathlib import Path
 from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
 from charts.style import light
-from test_chart_specs import FORECAST_NOTE, held, tax_result, with_forecast, year_row
+from test_chart_specs import BROKER_NOTE, FORECAST_NOTE, held, in_progress, tax_result, with_forecast, year_row
 
 ROWS = (year_row(2023, income_tax_on_salary=1000, pension=300, health=200, care=50, unemployment=40),
         year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, pension=310, health=210, care=55, unemployment=45))
@@ -44,6 +44,34 @@ class TaxPageTests(unittest.TestCase):
                          [("2023", [1000.0, 0.0, 300.0, 200.0, 50.0, 40.0], 10000.0), ("2024", [1200.0, 80.0, 310.0, 210.0, 55.0, 45.0], 12000.0)])
         self.assertEqual((data["all"]["label"], data["all"]["amounts"][0], data["all"]["gross"], data["all"]["charges"]),
                          ("All years, 2023 to 2024", 2200.0, 22000.0, 25.0))
+
+    def test_a_year_in_progress_is_a_forecast_year_after_the_assessed_ones(self):
+        self.result["years_in_progress"] = [in_progress(2025, [("Broker", "2025-12-14", "90.50")])]
+        data = tax_page_data(self.result)
+        self.assertEqual([(year["label"], year.get("forecast")) for year in data["years"]], [("2023", None), ("2024", None), ("2025", True)])
+        forecast = data["years"][-1]
+        self.assertEqual((forecast["amounts"], forecast["gross"], forecast["note"]), ([0.0, 90.5, 0.0, 0.0, 0.0, 0.0], 0.0, BROKER_NOTE))
+        self.assertEqual(data["all"]["amounts"][1], 80.0)  # the forecast is in no total
+        self.assertTrue(data["subtitle"].endswith("A lighter bar is a forecast: a year with no assessment yet, with only what was withheld so far."))
+        self.assertEqual([part["light"] for part in data["parts"]], [light(hue) for hue in ("blue", "aqua", "yellow", "violet", "magenta", "green")])
+
+    def test_a_part_that_only_the_forecast_has_is_shown(self):
+        result = with_gross(tax_result(year_row(2024, income_tax_on_salary=1200, pension=310)), 12000)
+        self.assertEqual(len(tax_page_data(result)["parts"]), 2)
+        result["years_in_progress"] = [in_progress(2025, [("Broker", "2025-12-14", "90.50")])]
+        self.assertEqual([part["label"] for part in tax_page_data(result)["parts"]],
+                         ["Income tax on salary", "Tax on investment income (flat 25%)", "Pension insurance"])
+
+    def test_the_tax_page_draws_a_forecast_lighter_and_names_it(self):
+        page = (Path(__file__).parent / "charts/tax_page.html").read_text(encoding="utf-8")
+        self.assertIn("const colorOf = (selection, part) => selection.forecast ? part.light : part.color;", page)
+        self.assertIn("const color = colorOf(year, data.parts[part]);", page)
+        self.assertIn('shape.setAttribute("fill", colorOf(selection, info));', page)
+        self.assertIn('yearTitle(selection.label) + (selection.forecast ? ", forecast" : "")', page)
+        notes = page[page.index("  showNotes([\n"):]
+        self.assertLess(notes.index("selection.note,"), notes.index("selection.employer_paid ?"))
+        self.assertNotIn("forecast", tax_page_data(self.result)["subtitle"])
+        self.assertTrue(all("forecast" not in year for year in tax_page_data(self.result)["years"]))
 
     def test_a_part_has_the_same_color_as_in_the_pictures(self):
         colors = {part["label"]: part["color"] for part in tax_page_data(self.result)["parts"]}
@@ -290,6 +318,12 @@ class ComparisonPageTests(unittest.TestCase):
             {"label": "2022", "investments": 2, "taxes": "2022"},
             {"label": "2026", "investments": 3, "taxes": None}])       # no assessment yet
         self.assertEqual(shared_periods(kinds, ["2022"], ["2027"])[-1], {"label": "2027", "investments": None, "taxes": None})  # policy notes only
+
+    def test_the_period_selector_offers_a_forecast_tax_year(self):
+        taxes = with_gross(tax_result(*ROWS), 10000, 12000)
+        taxes["years_in_progress"] = [in_progress(2025, [("Broker", "2025-12-14", "90.50")]), in_progress(2026)]
+        choices = {choice["label"]: choice["taxes"] for choice in comparison_page_data(self.result(), taxes)["shared_periods"]}
+        self.assertEqual(choices, {"All years": None, "2023": "2023", "2024": "2024", "2025": "2025"})
 
     def test_gaps_reach_the_tax_page(self):
         taxes = with_gross(tax_result(*ROWS), 10000, 12000)

@@ -4,7 +4,7 @@ from itertools import combinations
 import unittest
 
 from charts.numbers import compact, tick_label
-from charts.specs import HELD_HUES, INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, forecast_note, held_accounts, held_pie, labeled_slices
+from charts.specs import HELD_HUES, INSURANCE_HUES, MONEY_USE_HUES, RETURN_NOTE, TAX_PARTS, charts_for, forecast_note, forecast_rows, held_accounts, held_pie, labeled_slices
 from charts.style import ANY_NEIGHBOURS, CLASHES, HUES, light
 from finance_checks import InputError
 from portfolio.compare import compare
@@ -106,6 +106,50 @@ class TaxChartTests(unittest.TestCase):
         self.assertEqual(charts_for(tax_result(*self.ROWS))[0]["notes"], [])
         note = charts_for(tax_result(*self.ROWS, charges="25.5"))[0]["notes"][0]
         self.assertIn("EUR 25.50", note)
+
+
+def in_progress(year, brokers=(), payroll=None):
+    """A year without an assessment, as tax_breakdown.py reports it: brokers as (provider, through, net tax withheld)."""
+    found = {"year": year, "brokers": [{"provider": provider, "through": through, "net_withheld": amount} for provider, through, amount in brokers]}
+    return {**found, "payroll": payroll} if payroll else found
+
+
+BROKER_NOTE = ("Forecast, shown lighter: 2025 has no assessment yet. Its bar holds only what was withheld so far: EUR 90.50 of tax that "
+               "Broker took to 14 Dec 2025, solidarity surcharge included. Salary tax and social insurance are missing until the year's "
+               "payroll certificate is in the files.")
+
+
+class TaxForecastTests(unittest.TestCase):
+    def result(self, *years):
+        return {**tax_result(*TaxChartTests.ROWS), "years_in_progress": list(years)}
+
+    def test_a_year_in_progress_is_a_lighter_bar_after_the_assessed_years(self):
+        by_kind, by_year, insurance = charts_for(self.result(in_progress(2025, [("Broker", "2025-12-14", "90.50")])))
+        self.assertEqual((by_year["categories"], by_year["forecast"]), (["2023", "2024", "2025"], ["2025"]))
+        values = {item["label"]: item["values"] for item in by_year["series"]}
+        self.assertEqual(values["Tax on investment income and crypto gains"], [0.0, 100.0, 90.5])
+        self.assertEqual(values["Income tax on salary"], [1000.0, 1200.0, 0.0])
+        self.assertEqual(by_year["notes"], [BROKER_NOTE])
+
+    def test_a_forecast_is_in_no_total_and_in_neither_pie(self):
+        plain, marked = charts_for(self.result()), charts_for(self.result(in_progress(2025, [("Broker", "2025-12-14", "90.50")])))
+        self.assertEqual((marked[0], marked[2]), (plain[0], plain[2]))
+        self.assertEqual((plain[1]["categories"], plain[1]["forecast"], plain[1]["notes"]), (["2023", "2024"], [], []))
+
+    def test_a_payroll_certificate_fills_the_bar_with_what_was_withheld(self):
+        payroll = {"gross_pay": "9000", "wage_tax_withheld": "1100", "wage_surcharge_withheld": "11",
+                   "social_insurance": {"pension": "320", "health": "215", "care": "56", "unemployment": "46"}}
+        row = forecast_rows(self.result(in_progress(2025, [("Broker", "2025-12-14", "90.50"), ("Bank", "2025-11-30", "9.50")], payroll)))[0]
+        self.assertEqual((row["taxes"]["income_tax_on_salary"], row["taxes"]["solidarity_surcharge"], row["taxes"]["tax_on_investment_income"]), (1100.0, 11.0, 100.0))
+        self.assertEqual((row["social_insurance"], row["gross_pay"]), ({"pension": 320.0, "health": 215.0, "care": 56.0, "unemployment": 46.0}, "9000"))
+        self.assertEqual(row["note"], "Forecast, shown lighter: 2025 has no assessment yet. Its bar holds only what was withheld so far: wage tax and social "
+                                      "insurance from the payroll certificate and EUR 100.00 of tax that Bank and Broker took to 14 Dec 2025, "
+                                      "solidarity surcharge included.")
+
+    def test_a_year_with_nothing_above_zero_has_no_bar(self):
+        # Brokers gave back more than they took, and a year known only by a prepayment.
+        self.assertEqual(forecast_rows(self.result(in_progress(2025, [("Broker", "2025-12-14", "-12.00")]), in_progress(2026))), [])
+        self.assertEqual(forecast_rows(tax_result(*TaxChartTests.ROWS)), [])  # a result saved before years in progress existed
 
 
 class MoneyUseChartTests(unittest.TestCase):

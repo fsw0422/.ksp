@@ -131,6 +131,10 @@ function niceStep(top, count) {
   return [1, 2, 2.5, 5, 10].map((m) => m * power).find((step) => step >= raw);
 }
 
+/* A forecast, a year with no assessment yet, has each part's lighter color, and dark labels inside its slices. */
+const colorOf = (selection, part) => selection.forecast ? part.light : part.color;
+const inkOf = (selection, part) => selection.forecast ? data.dark_ink : part.ink;
+
 const tip = document.getElementById("tip");
 function showTip(event, html) {
   tip.innerHTML = html;
@@ -164,14 +168,14 @@ function drawBars() {
   columns = data.years.map((year, index) => {
     const centre = LEFT + band * (index + 0.5), left = centre - barWidth / 2;
     const group = el("g", { class: "year", tabindex: 0, role: "button", "aria-pressed": "false",
-                            "aria-label": `${year.label}: total ${whole.format(totals[index])} ${data.currency}. Show its split.` }, svg);
+                            "aria-label": `${year.label}${year.forecast ? ", forecast" : ""}: total ${whole.format(totals[index])} ${data.currency}. Show its split.` }, svg);
     el("rect", { class: "hit", x: centre - band / 2 + 2, y: TOP - 18, width: band - 4, height: H - TOP - BOTTOM + 18, rx: 6 }, group);
     const present = year.amounts.map((amount, part) => [part, amount]).filter(([, amount]) => amount > 0);
     let base = 0;
     present.forEach(([part, amount], place) => {
       const y0 = y(base), y1 = y(base + amount), last = place === present.length - 1;
       const height = y0 - y1, shown = !last && height > 2 * GAP ? height - GAP : height;
-      const color = data.parts[part].color;
+      const color = colorOf(year, data.parts[part]);
       if (last) {
         const r = Math.min(CORNER, height, barWidth / 2), right = left + barWidth;
         el("path", { class: "segment", fill: color, d: `M${left},${y0} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${right - r} Q${right},${y1} ${right},${y1 + r} V${y0} Z` }, group);
@@ -193,7 +197,7 @@ function drawBars() {
       if (event.key === "Escape") choose(null);
     });
     /* Only a mouse gets the tip: a tap opens the year, whose amounts are in the table. */
-    group.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${year.label}</strong><br>${whole.format(totals[index])} ${data.currency}`
+    group.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${year.label}${year.forecast ? ", forecast" : ""}</strong><br>${whole.format(totals[index])} ${data.currency}`
       + (year.gross ? `, ${share(totals[index], year.gross)} of gross pay` : "") + "<br>Click for the split"); });
     group.addEventListener("mouseleave", hideTip);
     group.classList.toggle("dim", chosenYear !== null && index !== chosenYear);
@@ -222,19 +226,19 @@ function pieSlices(selection) {
     const shape = parts.length === 1 ? el("circle", { r: 100 }, pie)
       : el("path", { d: `M0,0 L${point(angle, 100)} A100,100 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(end, 100)} Z` }, pie);
     shape.setAttribute("class", "slice");
-    shape.setAttribute("fill", info.color);
+    shape.setAttribute("fill", colorOf(selection, info));
     shape.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") showTip(event, `<strong>${info.label}</strong><br>${cents.format(amount)} ${data.currency}, ${share(amount, total)}`); });
     shape.addEventListener("mouseleave", hideTip);
     if (sweep / (2 * Math.PI) >= 0.07) {
       const middle = angle + sweep / 2;
-      el("text", { class: "slice-label", x: 64 * Math.cos(middle), y: 64 * Math.sin(middle), fill: info.ink }, pie).textContent = Math.round(100 * amount / total) + "%";
+      el("text", { class: "slice-label", x: 64 * Math.cos(middle), y: 64 * Math.sin(middle), fill: inkOf(selection, info) }, pie).textContent = Math.round(100 * amount / total) + "%";
     }
     angle = end;
   }
   return { parts, total };
 }
 
-function tableRows(parts, total) {
+function tableRows(parts, total, selection) {
   const body = document.getElementById("rows");
   body.replaceChildren();
   const row = (cells, className) => {
@@ -246,7 +250,7 @@ function tableRows(parts, total) {
   const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   for (const [part, amount] of parts) {
     const info = data.parts[part];
-    row([[`<span class="swatch" style="background:${info.color}"></span>${escape(info.label)}`], [cents.format(amount), true], [share(amount, total), true]]);
+    row([[`<span class="swatch" style="background:${colorOf(selection, info)}"></span>${escape(info.label)}`], [cents.format(amount), true], [share(amount, total), true]]);
   }
   row([["Total"], [cents.format(total), true], [total ? "100.0%" : "", true]], "total");
 }
@@ -258,7 +262,8 @@ function choose(index, told = false) {
   document.getElementById("empty").hidden = true;
   document.getElementById("missing").hidden = true;
   document.getElementById("split-body").hidden = false;
-  document.getElementById("title").textContent = index === null ? (embedded ? data.all_title : data.title) : yearTitle(selection.label);
+  document.getElementById("title").textContent = index === null ? (embedded ? data.all_title : data.title)
+    : yearTitle(selection.label) + (selection.forecast ? ", forecast" : "");
   columns.forEach((column, at) => {
     column.classList.toggle("dim", index !== null && at !== index);
     column.classList.toggle("chosen", at === index);
@@ -273,9 +278,10 @@ function choose(index, told = false) {
   /* Under the pie, in bold: the whole split as a share of gross pay. The total itself is in the table below. */
   document.getElementById("split-summary").textContent =
     selection.gross ? `${share(total, selection.gross)} of gross pay ${cents.format(selection.gross)}` : "";
-  tableRows(parts, total);
+  tableRows(parts, total, selection);
   const losses = data.undeclared_losses.filter((loss) => index === null || loss.year === selection.label);
   showNotes([
+    selection.note,
     selection.employer_paid ? { text: `Your employer paid another ${whole.format(selection.employer_paid)} ${data.currency} of social insurance on top of gross pay; it is not in these figures.`,
       children: selection.employer_parts.map((part) => `${part.label}: ${cents.format(part.amount)} ${data.currency}`) } : "",
     data.context,
