@@ -166,10 +166,30 @@ def comparison_charts(result):
 
 def return_text(found, side):
     """Such as "6.7% per year", or "4.1% in this period" for a year or less; None for a result saved before returns."""
-    rate = found.get(f"{side}_return")
+    return rate_text(found.get(f"{side}_return"), found)
+
+
+def other_return_text(found, key):
+    """The same for another benchmark of the gain line, by its id."""
+    return rate_text((found.get("others_return") or {}).get(key), found)
+
+
+def rate_text(rate, found):
     if rate is None:
         return None
     return f"{rate:+.1%} {'per year' if found['return_per_year'] else 'in this period'}".replace("-", "\u2212")
+
+
+# Other benchmarks of the gain line, in order. Only these stand beside blue and orange without clashing.
+OTHER_HUES = ("aqua", "other")
+
+
+def other_lines(result, rows, found):
+    """A line for each other benchmark, such as a mix of a world fund and gold, after your line and the benchmark's."""
+    return [{"label": item["label"], "hue": OTHER_HUES[min(at, len(OTHER_HUES) - 1)], "id": item["id"],
+             "values": [None if row.get("others") is None else float(row["others"][item["id"]]["gain"]) for row in rows],
+             "return": other_return_text(found, item["id"])}
+            for at, item in enumerate(result.get("other_benchmarks") or [])]
 
 
 RETURN_NOTE = ("Percent per year is money-weighted: the yearly rate your deposits would have needed, each from the day it arrived, "
@@ -197,7 +217,8 @@ def forecast_notes(result):
 
 
 def gain_line(result, series, rows, benchmark, gains):
-    """Both gain lines. Your line is a forecast from the first day of the first year without an assessment."""
+    """Your gain line, the benchmark's and any other benchmark's. Your line is a forecast from the first day of the first
+    year without an assessment."""
     found, forecast = result.get("gain_by_group") or {}, result.get("forecast")
     you = {"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")}
     if forecast:
@@ -206,7 +227,8 @@ def gain_line(result, series, rows, benchmark, gains):
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
-        "series": [you, {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")}],
+        "series": [you, {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")},
+                   *other_lines(result, rows, found)],
         "notes": series_notes(series) + forecast_notes(result) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
     }
 

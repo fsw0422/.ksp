@@ -103,7 +103,8 @@ def draw_line(spec, fig, bottom, top):
     locator = mdates.AutoDateLocator(minticks=4, maxticks=9)
     ax.xaxis.set_major_locator(locator)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=len(spec["series"]) + 1, frameon=False, fontsize=8.5,
+    count = len(spec["series"]) + any(forecast_start(item, spec["x"]) < len(days) for item in spec["series"])
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=count if count <= 3 else 2, frameon=False, fontsize=8.5,
               labelcolor=style.SECONDARY, handlelength=1.6, borderaxespad=0, columnspacing=1.8)
     label_ends(ax, ends)
 

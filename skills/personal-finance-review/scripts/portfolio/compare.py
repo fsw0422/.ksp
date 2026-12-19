@@ -64,6 +64,28 @@ def run_benchmarks(model, base_dir, start, end, tax_spec, mode, flows, shared_fe
     return untaxed, taxed, benchmark_tax, reference
 
 
+def run_others(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days):
+    """The other benchmarks of the gain line, fed the same dated money: after tax when tax is on, else before tax."""
+    found, seen = [], set()
+    for index, spec in enumerate(model.get("other_benchmarks") or []):
+        key = checks.required_text(spec.get("id"), f"other_benchmarks[{index}].id")
+        if key in seen:
+            raise InputError(f"other_benchmarks: id {key!r} is used twice")
+        seen.add(key)
+        strategy = Benchmark(spec, base_dir, GermanTax(tax_spec) if mode == "de" else None)
+        found.append({"id": key, "strategy": strategy, "result": strategy.run(start, end, flows, shared_fees, days)})
+    return found
+
+
+def describe_others(others, net_external):
+    return [{"id": item["id"], "label": item["result"]["label"], "mix": item["result"].get("mix"),
+             "value": money(item["result"]["value"]), "gain": money(item["result"]["value"] - net_external),
+             "taxes_paid": money(item["result"]["taxes_paid"]), "trading_fees": money(item["result"]["trading_fees"]),
+             "vorabpauschale": [{key: (money(value) if key in {"vorabpauschale", "tax"} else str(value)) for key, value in event.items()}
+                                for event in item["result"]["vorabpauschale"]]}
+            for item in others]
+
+
 def build_views(actual, untaxed, taxed, flows, end):
     outside = actual["outside"]["net_paid"]
     views = {
@@ -122,9 +144,9 @@ def run_scenarios(model, actual, reference, mode, currency, end):
     return rows
 
 
-def identity_checks(actual, untaxed, taxed, flows):
+def identity_checks(actual, untaxed, taxed, flows, others=()):
     dust = D("1e-18")
-    benchmark_dust = max(abs(side["identity_difference"]) for side in (untaxed, taxed) if side is not None)
+    benchmark_dust = max(abs(side["identity_difference"]) for side in (untaxed, taxed, *(item["result"] for item in others)) if side is not None)
     return [
         {"id": "actual-gain-identity", "status": "matched" if abs(actual["identity_difference"]) < dust else "difference",
          "detail": "Value minus net money in equals realized + unrealized + income + fees + taxes (division dust below 1e-18 ignored).", "difference": str(actual["identity_difference"])},
@@ -196,10 +218,11 @@ def compare(model, base_dir, tax_mode=None):
     days = month_ends(start, end)
     portfolio, actual, flows, shared_fees = run_actual(model, base_dir, start, end, tax_spec, mode, days)
     untaxed, taxed, benchmark_tax, reference = run_benchmarks(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days)
+    others = run_others(model, base_dir, start, end, tax_spec, mode, flows, shared_fees, days)
     views = build_views(actual, untaxed, taxed, flows, end)
     basis = "after_tax" if mode == "de" else "before_tax"
     history = ValueHistory(model.get("actual") or {}, portfolio.events, reference, base_dir)
-    series = month_end_series(history, portfolio, actual["outside"], reference, views[basis], basis, days)
+    series = month_end_series(history, portfolio, actual["outside"], reference, views[basis], basis, days, others)
     assessed = forecast.last_assessed_day(tax_spec, basis)
     final = shown_parts(portfolio.gain_parts, basis, actual["outside"]["net_paid"], forecast.open_taxes(portfolio, assessed, end))
     by_group = gain_by_group(final, basis, views[basis], actual["net_external"])
@@ -207,7 +230,9 @@ def compare(model, base_dir, tax_mode=None):
     by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows, assessed)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
-    found = explain(identity_checks(actual, untaxed, taxed, flows) + [group_check(by_group), year_check(year_misses), held_check(actual)] + cash_checks(actual), explanations)
+    if others:
+        by_group["others_gain"] = {key: value["gain"] for key, value in series["rows"][-1]["others"].items()}
+    found = explain(identity_checks(actual, untaxed, taxed, flows, others) + [group_check(by_group), year_check(year_misses), held_check(actual)] + cash_checks(actual), explanations)
     return {
         "schema_version": 1, "model": "cash-flow-matched benchmark", "currency": currency,
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,
@@ -215,6 +240,7 @@ def compare(model, base_dir, tax_mode=None):
         "actual": serialize_actual(actual), "benchmark_before_tax": serialize_benchmark(untaxed),
         "benchmark_after_tax": serialize_benchmark(taxed) if taxed else None,
         "benchmark_tax_by_year": benchmark_tax.year_rows(end.year) if benchmark_tax else None,
+        **({"other_benchmarks": describe_others(others, actual["net_external"])} if others else {}),
         "views": {name: serialize_view(view) for name, view in views.items()},
         "month_end_series": series,
         "gain_by_group": by_group,

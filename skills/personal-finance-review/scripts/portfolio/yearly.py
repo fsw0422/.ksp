@@ -72,13 +72,24 @@ def returns(start, end, rows, flows):
     first = start or min((when for when, _ in inside), default=end)
     years = (end - first).days / 365.0
     out = {"return_per_year": years > 366 / 365.0}
-    for side in ("actual", "benchmark"):
-        opening = [] if start is None else [(start, -D(values[str(start)][f"{side}_value"]))]
-        rate = xirr(opening + inside + [(end, D(values[str(end)][f"{side}_value"]))])
+
+    def rate_of(value_at):
+        opening = [] if start is None else [(start, -value_at(values[str(start)]))]
+        rate = xirr(opening + inside + [(end, value_at(values[str(end)]))])
         if rate is not None and not out["return_per_year"]:
             rate = (1.0 + rate) ** years - 1.0
-        out[f"{side}_return"] = None if rate is None else round(rate, 6) + 0.0  # + 0.0 turns -0.0 into 0.0
+        return None if rate is None else round(rate, 6) + 0.0  # + 0.0 turns -0.0 into 0.0
+
+    for side in ("actual", "benchmark"):
+        out[f"{side}_return"] = rate_of(lambda row, side=side: D(row[f"{side}_value"]))
+    if "others" in rows[-1]:
+        out["others_return"] = {key: rate_of(lambda row, key=key: D(row["others"][key]["value"])) for key in rows[-1]["others"]}
     return out
+
+
+def others_gains(row):
+    """The other benchmarks' gains in a month-end row, by id; none in a comparison without other benchmarks."""
+    return {key: D(item["gain"]) for key, item in (row.get("others") or {}).items()}
 
 
 def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, flows, assessed=None):
@@ -88,7 +99,7 @@ def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, fl
     """
     gains = {row["date"]: row for row in rows}
     year_ends = [day for day in portfolio.states if day.month == 12 and day.day == 31 and str(day) in gains]
-    points, misses = [(None, {}, ZERO, ZERO)], []
+    points, misses = [(None, {}, ZERO, ZERO, {})], []
     for day in sorted(year_ends):
         found = parts_at(day, portfolio.states[day], history, portfolio, basis, outside["dated"], assessed)
         row = gains[str(day)]
@@ -97,16 +108,17 @@ def by_year(portfolio, history, benchmark, final_parts, basis, outside, rows, fl
         total = sum((sum(items.values(), ZERO) for items in found.values()), ZERO)
         if abs(total - D(row["actual_gain"])) >= CENT:
             misses.append(f"{day}: parts {money(total)}, gain {row['actual_gain']}")
-        points.append((day, found, D(row["actual_gain"]), D(row["benchmark_gain"])))
+        points.append((day, found, D(row["actual_gain"]), D(row["benchmark_gain"]), others_gains(row)))
     last = rows[-1]
-    points.append((date.fromisoformat(last["date"]), final_parts, D(last["actual_gain"]), D(last["benchmark_gain"])))
+    points.append((date.fromisoformat(last["date"]), final_parts, D(last["actual_gain"]), D(last["benchmark_gain"]), others_gains(last)))
     first_year = min(portfolio.states).year
     periods = []
-    for (start, before, gain0, bench0), (end, after, gain1, bench1) in zip(points, points[1:]):
+    for (start, before, gain0, bench0, others0), (end, after, gain1, bench1, others1) in zip(points, points[1:]):
         parts = ordered(change(after, before))
         periods.append({"label": period_label(first_year if start is None else start.year + 1, end.year),
                         "start": None if start is None else str(start), "end": str(end),
                         "parts": [{**part, "amount": money(part["amount"])} for part in parts],
                         "total": money(gain1 - gain0), "benchmark_gain": money(bench1 - bench0),
+                        **({"others_gain": {key: money(gain - others0.get(key, ZERO)) for key, gain in others1.items()}} if others1 else {}),
                         **returns(start, end, rows, flows)})
     return periods, misses

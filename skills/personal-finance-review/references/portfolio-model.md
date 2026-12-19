@@ -50,6 +50,10 @@ Other `actual` fields:
 
 The cash reserve is exactly one of `invested_fraction` (the reserve is the rest, a share of the whole) and `reserve_amount` (a fixed amount, such as an emergency fund). `invest_schedule` is `on_arrival` (the default: new money is invested on the day it arrives, or the next trading day) or `monthly` (on the first trading day of each month, cash above the reserve is invested). With `monthly` and `reserve_amount`, the same day also sells enough to refill a reserve that fell short. A day is a trading day when the price series has a price for it.
 
+**A mix.** Instead of `asset_id`, `prices` and `tax_class`, a benchmark can hold `mix`: a list of holdings, each with `asset_id`, `label`, `weight`, `prices` and `tax_class`. The weights add up to 1 and split the invested part only; the cash reserve stays as it is. New money goes to the holdings below their weight, and a sale comes from those above it, each in proportion to how far it is off, so the mix moves toward its weights without extra sales. Each holding bought or sold pays its own fee. Only a fund (a `*_fund` tax class) pays the Vorabpauschale. Example: 80% world fund and 20% gold, worth 900 and 100, get the next 100 all in gold, since 1,100 split 80/20 is 880 and 220. The first holding's trading days are the strategy's.
+
+**Other benchmarks.** `other_benchmarks` is an optional list of more benchmarks for the gain line, each a benchmark spec with its own `id`, such as a mix of a world fund and gold. Each is fed the same dated money as `benchmark`, after tax with German tax and before tax without. They change nothing else: the views, the scenarios and the gain by kind still use `benchmark`.
+
 `tax`: `mode` (`de` or `none`), `filing` (`single` or `joint`), `church_tax_rate` (0, 0.08 or 0.09), `apply_allowance`, optional `rules_override` (for example a new Basiszins), `opening_loss_carryforward` and `assessed_through`, the last tax year that has a final assessment, such as `2025`; see "Forecast" below.
 
 Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `other_security`, `interest`, and, for actual holdings only, `private_sale_crypto`. Crypto is tax-free after one year, or when the year's gain stays under the exemption limit.
@@ -62,13 +66,14 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 - `gain_by_group`: your gain split by kind of investment, described below.
 - `actual.held_by_account`: what each account holds at the valuation date, described below.
 - `forecast`: the years whose tax has no assessment yet, described below. `null` without one.
+- `other_benchmarks`: with other benchmarks only, each one's `id`, `label`, `mix` (each holding's weight, shares, price and value at the end), `value`, `gain`, `taxes_paid`, `trading_fees` and Vorabpauschale events.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
 Check statuses are `matched`, `explained`, `arithmetic_only`, `cannot_verify`, `review` and `difference`. Exit code 0 means all matched or explained, 3 means unresolved evidence or review, and 2 means a difference or invalid input.
 
 ## Month-end series
 
-`month_end_series` has a row for the last day of each month and a last row for the valuation date. A row holds `net_money_in`, `actual_value`, `benchmark_value` and both gains (value minus net money in). Its `basis` is `after_tax` with German tax and `before_tax` without. `scripts/draw_charts.py` draws it as the gain lines; see [charts.md](charts.md).
+`month_end_series` has a row for the last day of each month and a last row for the valuation date. A row holds `net_money_in`, `actual_value`, `benchmark_value` and both gains (value minus net money in). With other benchmarks, `others` holds each one's `value` and `gain` by `id`; `gain_by_group` and each of its years then add `others_gain` and `others_return`. Its `basis` is `after_tax` with German tax and `before_tax` without. `scripts/draw_charts.py` draws it as the gain lines; see [charts.md](charts.md).
 
 The benchmark is known for every row. Your side is put together account by account:
 

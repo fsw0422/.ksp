@@ -99,26 +99,29 @@ def tax_adjustment(basis, state, day, dated_taxes):
     return -sum((amount for paid_on, amount in dated_taxes if paid_on and date.fromisoformat(paid_on) <= day), ZERO)
 
 
-def row(day, paid_in, actual_value, benchmark_value, unknown):
+def row(day, paid_in, actual_value, benchmark_value, unknown, others=()):
     out = {"date": str(day), "net_money_in": money(paid_in), "actual_value": money(actual_value),
            "benchmark_value": money(benchmark_value),
            "actual_gain": None if actual_value is None else money(actual_value - paid_in),
            "benchmark_gain": money(benchmark_value - paid_in)}
+    if others:
+        out["others"] = {item["id"]: {"value": money(item["strategy"].values[day]), "gain": money(item["strategy"].values[day] - paid_in)}
+                         for item in others}
     if unknown:
         out["unknown"] = unknown
     return out
 
 
-def month_end_series(history, portfolio, outside, benchmark, view, basis, days):
-    """Rows for each month end, and a last row that is the valuation itself."""
+def month_end_series(history, portfolio, outside, benchmark, view, basis, days, others=()):
+    """Rows for each month end, and a last row that is the valuation itself. Each other benchmark adds its value and gain."""
     rows = []
     for day in days[:-1]:
         state = portfolio.states[day]
         value, unknown = history.value(day, state)
         if value is not None:
             value += tax_adjustment(basis, state, day, outside["dated"])
-        rows.append(row(day, state["net_money_in"], value, benchmark.values[day], unknown))
-    rows.append(row(days[-1], portfolio.states[days[-1]]["net_money_in"], view["actual_value"], view["benchmark_value"], []))
+        rows.append(row(day, state["net_money_in"], value, benchmark.values[day], unknown, others))
+    rows.append(row(days[-1], portfolio.states[days[-1]]["net_money_in"], view["actual_value"], view["benchmark_value"], [], others))
     notes = [f"A holding is valued with its last price from the {MAX_PRICE_AGE_DAYS} days up to the month end."]
     if basis == "after_tax" and any(paid_on is None for paid_on, _ in outside["dated"]):
         notes.append("Tax paid through tax returns without paid_on is taken off in the last row only.")

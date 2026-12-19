@@ -15,7 +15,7 @@ from finance_checks import InputError, required_text
 from . import style
 from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
-from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, forecast_rows, held_accounts,
+from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, forecast_rows, held_accounts, other_return_text,
                     held_pie, part_amount, return_text, tax_parts, years_of)
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
@@ -85,7 +85,8 @@ def period(label, start, end, found, result):
               {"label": "Benchmark in total", "amount": float(found["benchmark_gain"]), "color": style.HUES["orange"]}]
     return {"label": label, "start": start, "end": end, "parts": [kind(part) for part in found["parts"]], "totals": totals,
             "total": totals[0]["amount"], "benchmark_gain": totals[1]["amount"],
-            "returns": [return_text(found, "actual"), return_text(found, "benchmark")],
+            "returns": [return_text(found, "actual"), return_text(found, "benchmark"),
+                        *[other_return_text(found, item["id"]) for item in result.get("other_benchmarks") or []]],
             "forecast_note": forecast_note(result["currency"], result["forecast"], forecast) if forecast else None}
 
 
