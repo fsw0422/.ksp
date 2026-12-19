@@ -1,0 +1,149 @@
+"""Synthetic tests for the Insight view and the two pages that show it; no personal records. They need only the standard library."""
+
+import copy
+import io
+import json
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+import tempfile
+import unittest
+
+import draw_charts
+from charts.insight import VIEW_PLACEHOLDER, insight_data
+from charts.pages import PLACEHOLDER, comparison_page_data, pages_for
+from charts.specs import charts_for
+from charts.style import HUES
+from finance_checks import InputError
+from outlook import outlook
+from portfolio.compare import compare
+from portfolio_fixtures import deposit, model, trade
+from test_chart_pages import embedded
+from test_macro_outlook import MODEL
+
+CHARTS = Path(__file__).parent / "charts"
+VIEW_SCRIPT = "window.drawInsight = function"
+
+
+def comparison():
+    prices = [("2024-01-02", "10"), ("2024-01-31", "12"), ("2024-02-29", "20")]
+    data = model([deposit("2024-01-02", "1000"), trade("2024-01-02", "buy", "FUND", "90", "-900")], prices,
+                 {"FUND": {"price": "20", "category": "equities", "tax_class": "equity_fund", "label": "World fund"}})
+    data["actual"]["asset_groups"] = {"FUND": "ETFs"}
+    return compare(data, None)
+
+
+class InsightPageTests(unittest.TestCase):
+    def setUp(self):
+        self.result = outlook(copy.deepcopy(MODEL))
+
+    def test_an_outlook_gets_a_page_of_its_own_and_no_pictures(self):
+        self.assertEqual([(page["name"], page["title"]) for page in pages_for(self.result)], [("insight", "Insight")])
+        self.assertEqual(charts_for(self.result), [])
+
+    def test_the_page_holds_the_view_and_its_data(self):
+        page = pages_for(self.result)[0]["html"]
+        self.assertNotIn(PLACEHOLDER, page)
+        self.assertNotIn(VIEW_PLACEHOLDER, page)
+        self.assertIn(VIEW_SCRIPT, page)
+        self.assertEqual(embedded(page), insight_data(self.result))
+
+    def test_scores_are_numbers_and_facts_are_grouped_in_the_order_given(self):
+        found = copy.deepcopy(MODEL)
+        found["facts"] += [{**found["facts"][0], "group": "Euro area", "label": "Inflation", "value": "3%"},
+                           {**found["facts"][0], "label": "Gold", "value": "3,000 an ounce", "stale": True}]
+        data = insight_data(outlook(found))
+        best = data["horizons"][0]["ranking"][0]
+        self.assertEqual((best["asset"], best["rank"], best["scenario_score"], best["price_points"], best["score"]), ("bonds", 1, 0.2, 0.25, 0.45))
+        self.assertEqual([(group["label"], [fact["label"] for fact in group["facts"]]) for group in data["fact_groups"]],
+                         [("Prices", ["Oil", "Gold"]), ("Euro area", ["Inflation"])])
+        self.assertEqual([fact["stale"] for fact in data["fact_groups"][0]["facts"]], [False, True])
+
+    def test_bars_have_the_colors_of_gains_and_losses(self):
+        self.assertEqual(insight_data(self.result)["colors"], {"up": HUES["aqua"], "down": HUES["red"]})
+
+    def test_a_comparison_gets_the_two_tabs_only_with_an_outlook(self):
+        result = comparison()
+        alone = pages_for(result)[0]["html"]
+        self.assertIsNone(comparison_page_data(result)["insight"])
+        self.assertNotIn(VIEW_SCRIPT, alone)
+        self.assertNotIn(VIEW_PLACEHOLDER, alone)
+        both = pages_for(result, insight=self.result)
+        self.assertEqual([page["name"] for page in both], ["comparison"])
+        self.assertIn(VIEW_SCRIPT, both[0]["html"])
+        self.assertEqual(embedded(both[0]["html"])["insight"], insight_data(self.result))
+
+    def test_the_two_tabs_sit_at_the_very_top_and_the_address_can_open_insight(self):
+        template = (CHARTS / "comparison_page.html").read_text(encoding="utf-8")
+        self.assertLess(template.index("<main>"), template.index('id="views"'))
+        self.assertLess(template.index('id="views"'), template.index('class="card periods"'))
+        self.assertLess(template.index('id="view-portfolio"'), template.index('id="view-insight"'))
+        self.assertIn('<div class="view" id="panel-insight" role="tabpanel" aria-labelledby="view-insight" hidden>' + VIEW_PLACEHOLDER, template)
+        for name in ("portfolio", "insight"):  # an element named like the address would be scrolled to, past the tabs
+            self.assertNotIn(f'id="{name}"', template)
+        self.assertIn('showView(location.hash === "#insight" ? "insight" : "portfolio")', template)
+        self.assertIn("if (data.insight) {", template)
+
+    def test_only_an_outlook_is_accepted(self):
+        for wrong in ({"views": {}}, {"horizons": []}, {"horizons": [{"years": 10}]}, MODEL):
+            with self.assertRaises(InputError):
+                insight_data(wrong)
+        with self.assertRaises(InputError):
+            pages_for(comparison(), insight=MODEL)
+
+    def test_text_goes_in_as_text_and_cannot_end_the_data_block(self):
+        self.assertNotIn("innerHTML", (CHARTS / "insight_view.html").read_text(encoding="utf-8"))
+        tricky = copy.deepcopy(MODEL)
+        tricky["assets"][2]["label"] = "</script><b>Gold"
+        page = pages_for(outlook(tricky))[0]["html"]
+        self.assertNotIn("</script><b>", page)
+        self.assertEqual(embedded(page)["assets"][2]["label"], "</script><b>Gold")
+
+    def test_pages_load_nothing_from_the_internet_and_describe_themselves_without_figures(self):
+        for page in (pages_for(self.result)[0]["html"], pages_for(comparison(), insight=self.result)[0]["html"]):
+            self.assertNotRegex(page, r"(src|href)=\"https?:")
+            self.assertNotIn("import(", page)
+            tag = page[page.index("</title>"):page.index("<style>")]
+            self.assertIn('<meta name="claude:search" content="A personal finance page', tag)
+            self.assertNotRegex(tag, r"\d")
+        self.assertIn("An Insight tab", (CHARTS / "comparison_page.html").read_text(encoding="utf-8"))
+
+    def test_the_view_fits_a_phone(self):
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width: 480px)", view)
+        self.assertIn(".insight .in-scroll { overflow-x: auto;", view)  # the wide table scrolls inside its card, not the page
+        self.assertIn(".insight > * { min-width: 0; }", view)
+        self.assertIn(".insight .in-fact { display: block; }", view)  # a fact's value stands under its name, not squeezed beside it
+
+    def test_the_view_says_what_the_five_words_mean_and_names_the_currency_in_words(self):
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn("Best gains more than about 4% a year", view)
+        self.assertIn('EUR: ["euro", "euros"]', view)
+
+
+class DrawInsightTests(unittest.TestCase):
+    def run_cli(self, *arguments):
+        printed, errors = io.StringIO(), io.StringIO()
+        with redirect_stdout(printed), redirect_stderr(errors):
+            code = draw_charts.main(list(arguments))
+        return code, printed.getvalue(), errors.getvalue()
+
+    def test_an_outlook_is_drawn_as_a_page_without_matplotlib(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "outlook.json").write_text(json.dumps(outlook(copy.deepcopy(MODEL))), encoding="utf-8")
+            code, printed, _ = self.run_cli(str(folder / "outlook.json"), "--output-dir", str(folder / "charts"))
+            self.assertEqual(code, 0)
+            self.assertEqual([(Path(chart["file"]).name, chart["kind"]) for chart in json.loads(printed)["charts"]], [("insight.html", "page")])
+            self.assertIn(VIEW_SCRIPT, (folder / "charts/insight.html").read_text(encoding="utf-8"))
+
+    def test_the_insight_tab_needs_a_comparison_as_the_first_file(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "outlook.json").write_text(json.dumps(outlook(copy.deepcopy(MODEL))), encoding="utf-8")
+            code, _, errors = self.run_cli(str(folder / "outlook.json"), "--insight", str(folder / "outlook.json"), "--output-dir", str(folder / "charts"))
+            self.assertEqual(code, 2)
+            self.assertIn("--insight adds a tab to a comparison's page", json.loads(errors)["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

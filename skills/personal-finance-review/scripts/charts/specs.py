@@ -10,6 +10,7 @@ from finance_checks import InputError
 import money_use
 from taxes.report import INSURANCE_LABELS, TAX_LABELS
 
+from .insight import is_outlook
 from .style import ANY_NEIGHBOURS
 
 # Color, section of the result, kinds added together, and the label when more than one of the kinds is present.
@@ -169,7 +170,9 @@ GROUP_NOTES = ["Each kind holds its sales' results, what is still held minus its
 
 
 def charts_for(result):
-    """The standard charts of a comparison, a tax breakdown or a money-use result."""
+    """The standard charts of a comparison, a tax breakdown or a money-use result. An outlook has a page and no pictures."""
+    if is_outlook(result):
+        return []
     found = result.get("breakdowns") or {}
     if "views" in result:
         return comparison_charts(result)
@@ -177,4 +180,4 @@ def charts_for(result):
         return tax_charts(result)
     if "where_pay_went" in found:
         return money_use_charts(result)
-    raise InputError("Unknown result: expected a comparison, a tax breakdown or a money-use result")
+    raise InputError("Unknown result: expected a comparison, a tax breakdown, a money-use result or an outlook")

@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Rank kinds of assets across scenarios of the coming years, and say what changed since the outlook before.
+
+    python3 scripts/macro_outlook.py outlook-input.json --previous last-outlook.json --output outlook.json
+
+The input holds the facts with their sources, the scenarios, each horizon's odds and words, the price yardsticks and
+the events that would trigger a review. The script only does the arithmetic and guards the rules: it never looks
+anything up and never sets odds. It ranks kinds of assets in general, never what one person should buy or sell.
+Exit code 3 means that a listed event happened and the odds were not reviewed yet. See references/macro-outlook.md.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+import finance_checks as checks
+from outlook import outlook
+from outlook.reading import InputError
+
+
+def load(path):
+    return json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("input", help="The outlook input, see references/macro-outlook.md")
+    parser.add_argument("--previous", help="The result of the outlook before this one; leave out only for the first")
+    parser.add_argument("--output", help="Write the result as JSON here instead of printing it")
+    args = parser.parse_args(argv)
+    try:
+        result = outlook(load(args.input), load(args.previous) if args.previous else None)
+        checks.emit(result, args.output)
+        return 3 if result["changes"].get("review_due") else 0
+    except (InputError, OSError, json.JSONDecodeError) as exc:
+        sys.stderr.write(json.dumps({"status": "invalid_input", "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

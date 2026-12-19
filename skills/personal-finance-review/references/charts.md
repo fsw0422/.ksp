@@ -28,6 +28,7 @@ Open the printed URL in the app's built-in browser, following the `browser-pilot
 | | `social-insurance-by-part` | Pie |
 | | `taxes-and-insurance.html` | A page: the bars by year, and beside them the pie and amounts of the year you click, or of all years |
 | `money_use.py` | `where-pay-went`, `social-insurance-by-part` | Pies |
+| `macro_outlook.py` | `insight.html` | A page: kinds of assets ranked across scenarios, for each horizon, with the scenarios, the events and the facts behind it. It has no picture, so it needs no matplotlib |
 
 Show each chart next to its table of exact amounts. A chart never replaces the table.
 
@@ -56,6 +57,18 @@ A chart is made from the result file only. Save the result with the project's st
 - **Policy notes.** Draw with `--policy references/policy-notes-germany.json` and a card above the tabs lists what changed in tax and money policy in the chosen year: folded for all years, open for one year. Each note says whether it touches salary or investments and links its source; a plan that is not law is marked "proposal only". The file holds public rules only, never the user's data. Before relying on it for a later year, check the new year's changes against official sources, add them, and update `checked_on`. A change already decided or proposed for a coming year goes under that year, such as 2027's contribution ceilings, and that year then appears in the period selector too, even before either tab has data for it.
 - **Taxes tab.** Draw with `--taxes <tax breakdown result>` and the page gets two tabs, Investments and Taxes. The Taxes tab is the tax page below, inside the comparison page. Clicking the Taxes bar on the Investments tab offers a link to it. The two tabs count a tax in different years: Investments in the year it was paid, Taxes in the year it was for. Example: tax on 2021 gains settled in 2024 counts in 2024 on Investments and in 2021 on Taxes. Tax on investments is in both; the page says not to add them up.
 
+## The Insight view
+
+The view shows a macro outlook; [macro-outlook.md](macro-outlook.md) says how one is made. It is one piece of the page, used twice: as the comparison page's Insight tab, and alone as `insight.html`.
+
+- **Two tabs at the very top.** Draw a comparison with `--insight <outlook result>` and its page gets Portfolio, with everything the page had, and Insight. Without `--insight` the page has no such tabs. `comparison.html#insight` opens the Insight tab directly, and each tab sets the address, so a reload stays on it.
+- **At the top:** the horizon switch, such as 10 years and 5 years, the status since the outlook before (nothing changed, changed, big change, or review due), the day of the check, what changed, and the last review with its reasons.
+- **The ranking.** One bar for each kind: right of the middle line for a score above zero, left for one below. A tag says "expensive today" or "very expensive today", "swings" when the kind's place hangs on the odds, and "up 2" or "down 3" when its rank moved. Click a kind, or tab to it and press Enter, to see how its score is built: each scenario's odds and word, today's price with its yardstick and source, and the rank with each scenario twice as likely. One kind is open at a time.
+- **Below it:** the scenarios with their odds, what the home currency does in each and a case from the past; a table of every kind's word in every scenario, which scrolls sideways on a phone; the events that would trigger a review, each with the day it was checked; the facts by group, each with its date and source; and, folded, how the ranking works and its limits.
+- **A fact that was not found again** at the last check says so beside its date.
+- **Sources open in a new tab.** The view is part of the page, not a frame, so its links work in a Claude artifact too.
+- **On a phone** each fact reads top to bottom: its name, its value, its date.
+
 ## The tax page
 
 - Below the chart, one Notes list, one bullet each: the social insurance your employer paid on top of gross pay, which is in none of the figures, with its pension, health and care parts as bullets under it, what else the figures leave out, then the breakdown's notes. All years list every note; a chosen year lists only the notes that start with it and a comma, such as "2021, not declared ...".
@@ -67,12 +80,13 @@ A chart is made from the result file only. Save the result with the project's st
 
 - What each chart shows is in `scripts/charts/specs.py`. Drawing is in `scripts/charts/draw.py`. Colors and sizes are in `scripts/charts/style.py`.
 - A page's data is made in `scripts/charts/pages.py`, from the same specs as the pictures. Its layout and clicks are in `scripts/charts/tax_page.html` and `scripts/charts/comparison_page.html`, plain HTML and JavaScript with no outside libraries.
+- The Insight view is `scripts/charts/insight_view.html`: its styles, its markup and one function, `drawInsight`. `scripts/charts/insight.py` makes its data from an outlook result and puts the view into `comparison_page.html` or into `insight_page.html`, the page that shows it alone. Change the view there once, and both pages follow. It puts every text in as text, never as HTML, because facts and notes come from the web.
 - A part keeps its color in every chart. For example, pension insurance is always yellow.
 - Two parts that touch must never get a pair of colors from `CLASHES`. Those pairs are too alike, for colour-blind readers or for everyone; the list comes from the palette's validator. The five colors in `ANY_NEIGHBOURS` may touch in any order.
 - A part between two others can be zero. Example: in a year without solidarity surcharge, tax on investments sits directly on pension insurance, so that pair must not clash either. `test_chart_specs.py` checks these cases.
 - For a new kind of result, add a function to `specs.py` that returns chart specs, name it in `charts_for`, and add a test with made-up numbers.
 
-`test_chart_specs.py` and `test_chart_pages.py` need only the standard library. The drawing test needs matplotlib and is skipped without it:
+`test_chart_specs.py`, `test_chart_pages.py` and `test_insight_page.py` need only the standard library. The drawing test needs matplotlib and is skipped without it:
 
 ```sh
 uv run --no-project --with matplotlib python -m unittest discover -s scripts -p 'test_draw_charts.py'

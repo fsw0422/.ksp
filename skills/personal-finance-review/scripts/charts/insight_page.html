@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insight</title>
+<meta name="claude:search" content="A personal finance page that ranks kinds of assets, such as stocks, bonds, gold and cash, by how well they hold up across scenarios of the coming years. Pick a horizon, tap a kind to see how its score is built, and read the scenarios with their odds, the events that would trigger a review, and the facts with their sources. General scenario analysis, not advice.">
+<style>
+  /* Light only, like the comparison page that also shows this view. */
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f9f9f9; --ink: #191919; --secondary: #666666;
+    --grid: #e7e7e7; --baseline: #c2c2c2; --border: rgba(11, 11, 11, 0.10);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body { margin: 0; background: var(--page); color: var(--ink); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  @media (max-width: 480px) { main { padding: 12px; } .card { padding: 16px; } }
+</style>
+</head>
+<body>
+<main>
+__INSIGHT_VIEW__
+</main>
+<script type="application/json" id="data">__PAGE_DATA__</script>
+<script>
+"use strict";
+drawInsight(JSON.parse(document.getElementById("data").textContent));
+</script>
+</body>
+</html>

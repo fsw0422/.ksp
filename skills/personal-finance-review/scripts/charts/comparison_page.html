@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comparison</title>
-<meta name="claude:search" content="A personal finance page that compares an investment portfolio's gain with a plan of buying a world index fund every month. Pick a year to zoom the gain lines, see gain by kind of investment, and click a kind for what is inside it. A Taxes tab can show taxes and social insurance by year as stacked bars and a pie.">
+<meta name="claude:search" content="A personal finance page that compares an investment portfolio's gain with a plan of buying a world index fund every month. Pick a year to zoom the gain lines, see gain by kind of investment, and click a kind for what is inside it. A Taxes tab can show taxes and social insurance by year as stacked bars and a pie. An Insight tab can rank kinds of assets across scenarios of the coming years.">
 <style>
   /* Light only, like the tax page: the chart colors are checked on a light background. */
   :root {
@@ -60,6 +60,17 @@
                     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23666' stroke-width='2'/%3E%3C/svg%3E");
                     background-repeat: no-repeat; background-position: right 14px center; }
   .periods select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* The two views of the page, Portfolio and Insight, in a switch at the very top. */
+  .views { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #ececec; }
+  .views[hidden] { display: none; }
+  .views button { flex: 1; margin: 0; border: 0; border-radius: 9px; background: none; min-height: 44px; font-size: 16px; font-weight: 600;
+                  color: var(--secondary); }
+  .views button:hover { background: rgba(255, 255, 255, 0.5); }
+  .views button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+  .view { display: grid; gap: 20px; min-width: 0; }
+  .view > * { min-width: 0; }
+  .view[hidden] { display: none; }
+  @media (max-width: 480px) { .view { gap: 12px; } }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 -8px; }
   .tabs[hidden] { display: none; }
   .tabs button { margin: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px;
@@ -103,6 +114,11 @@
 </head>
 <body>
 <main>
+  <div class="views" role="tablist" aria-label="View" id="views" hidden>
+    <button type="button" role="tab" id="view-portfolio" aria-controls="panel-portfolio" aria-selected="true">Portfolio</button>
+    <button type="button" role="tab" id="view-insight" aria-controls="panel-insight" aria-selected="false">Insight</button>
+  </div>
+  <div class="view" id="panel-portfolio" role="tabpanel" aria-labelledby="view-portfolio">
   <nav class="card periods" aria-label="Period"><label class="label" for="periods">Period</label><select id="periods"></select></nav>
   <p class="chosen-year" id="chosen-year" hidden></p>
   <details class="card policy" id="policy" hidden>
@@ -145,6 +161,8 @@
   <div class="panel" id="taxes" role="tabpanel" aria-labelledby="tab-taxes" hidden>
     <iframe id="tax-frame" title="Taxes and social insurance"></iframe>
   </div>
+  </div>
+  <div class="view" id="panel-insight" role="tabpanel" aria-labelledby="view-insight" hidden>__INSIGHT_VIEW__</div>
 </main>
 <dialog id="help" aria-labelledby="help-title">
   <div class="top"><h2 id="help-title"></h2><button type="button" id="help-close" aria-label="Close">Close</button></div>
@@ -502,6 +520,29 @@ if (data.taxes_html) {
 }
 document.getElementById("back").addEventListener("click", () => choose(null));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") choose(null); });
+
+/* Views: Portfolio, and Insight when an outlook was given. The address names the view, so #insight opens it directly.
+   No element has that name as its id, or the browser would scroll to it and push the two tabs out of sight. */
+function showView(name) {
+  for (const view of ["portfolio", "insight"]) {
+    document.getElementById("panel-" + view).hidden = view !== name;
+    document.getElementById("view-" + view).setAttribute("aria-selected", String(view === name));
+  }
+  hideTip();
+}
+if (data.insight) {
+  document.getElementById("views").hidden = false;
+  drawInsight(data.insight);
+  const fromAddress = () => showView(location.hash === "#insight" ? "insight" : "portfolio");
+  for (const view of ["portfolio", "insight"]) {
+    document.getElementById("view-" + view).addEventListener("click", () => {
+      showView(view);
+      try { location.hash = view; } catch (error) { /* a page inside a frame may not change its address */ }
+    });
+  }
+  window.addEventListener("hashchange", fromAddress);
+  fromAddress();
+}
 </script>
 </body>
 </html>

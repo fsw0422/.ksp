@@ -1,0 +1,320 @@
+# Macro outlook
+
+Use this for requests such as "how do the next ten years look", "which assets hold up if the AI boom ends", "rank the assets across your scenarios", and for the weekly update of the Insight tab. It looks up the state of the world, sets scenarios with odds, and ranks kinds of assets by how well they hold up across them, in the user's home currency.
+
+Every number in the examples here is made up, except dated facts from history.
+
+## What it is not
+
+- **Not advice.** It ranks kinds of assets in general, such as "gold" or "long government bonds". It never says what this user should buy, sell or hold, or how much: that is personal investment advice, which a licensed advisor gives. When asked for it, say so and offer the ranking instead.
+- **Not a forecast of returns.** A score says how well a kind fits the scenarios. The kind in first place is the one that loses least across these futures, not the one that gains most in the best of them.
+- **Not for trading.** The horizons are years. A weekly check changes the ranking only when a listed event happened or a price crossed a line.
+
+## Be honest about it
+
+The user asks for facts without bias, and an AI leans optimistic unless it checks itself. So:
+
+- **Say which way the odds lean,** and give one check from the market against them. Example: "The odds lean dark: only one scenario, at 20%, is plainly good. Markets expect inflation of about 2% a year over ten years, far below my stagflation scenario."
+- **Name the past case behind each word,** and say when a newer case speaks against it. Example: gold is "best" in a stagflation decade because of the 1970s, yet in 2022 it rose less than prices did.
+- **Show where sources disagree,** as a range with "by source". Never pick the figure that fits the story.
+- **Correct earlier answers** when a new lookup shows they were wrong, and say what changed.
+
+## What the user gives
+
+- **Worries, by region.** Example: "US debt is 120% of GDP", "war with Iran". Each gets a verdict: right, wrong, or better or worse than said.
+- **"What if" questions.** Example: "If the AI boom ends, does the state step in as in 2008?"
+- **Horizons.** By default 5 and 10 years, with 10 as the main one. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
+- **The home currency and region,** such as euros and the euro area. Every kind is judged by its buying power there.
+- **The kinds to rank,** when they differ from the default list below.
+
+Save standing preferences in the outlook's `decisions.md`. Example: "not into short-term trading; willing to rebalance when major geopolitics steers things".
+
+## The facts
+
+Look up these twelve components. The table's last column is what each one decides.
+
+| # | Component | What is looked up | What it decides |
+| --- | --- | --- | --- |
+| 1 | Government debt | Debt and deficit against GDP, interest bill, 10-year yield | How much rescue a state can still afford |
+| 2 | Inflation | Headline and core rate, what drives it, what markets expect | Whether central banks can cut rates |
+| 3 | Central banks | Rate, last move, signalled path | Cheap or dear money ahead |
+| 4 | Growth and jobs | GDP and what carries it, jobs, unemployment | How close a recession is |
+| 5 | Stock prices | Price against 10 years of profits (CAPE), by region | How far stocks can fall, and long-run returns |
+| 6 | The boom of the day | Its size, the share borrowed, revenue against spending | Whether a bust is likely, and how big |
+| 7 | Credit | Who holds the debt: banks, bonds, private lenders, leases | A sharp freeze (2008) or a mild recession (2001) |
+| 8 | Wars, energy and trade | Conflicts, shipping routes, oil and gas prices, sanctions, tariffs | Supply shocks that keep inflation up |
+| 9 | The home region | Growth, central bank, weakest governments, elections | Risks close to the user's own money |
+| 10 | Rescue room | How far rates can fall and states can borrow, against the last crisis | Whether a bust gets bailed out, and at what price |
+| 11 | Market gauges | Yields above inflation, gold, oil, the dollar, bitcoin | A cross-check, and the starting prices for the ranking |
+| 12 | Official outlooks | IMF and central bank forecasts and their risk lists | A check on your own bias |
+
+Rules for every fact:
+
+- **Looked up on the day.** Every figure has its date and an `https` source, and none comes from memory. Prefer the statistics office or central bank itself. When a figure is someone's estimate, name them in the value, such as "about 36% borrowed (bank estimate)".
+- **Dated honestly.** `as_of` is the day the figure is of, or was published. When a page prints no date, use the day it was read and say so in the value.
+- **Disagreement is shown.** Example: "about 122 to 126% of GDP, by source".
+- **Missing facts are added.** Example: the user did not list stock prices, but they matter most over ten years.
+- **Nothing personal goes out.** A search or a fetched address holds public terms only, never the user's name, holdings or amounts.
+
+## Scenarios and odds
+
+- **Four to six scenarios** that exclude each other. Their odds add up to 100, in steps of 5, and none is below 5.
+- **One plainly good, one rare extreme.** The extreme one is listed so that the odds add up honestly, even when it cannot be predicted usefully.
+- **Each says what the home currency does** in it, because that changes what foreign assets are worth at home. Example: in a US debt crisis the euro rises against the dollar, which cuts what US stocks are worth in euros.
+- **Each has a case from the past with a number.** Example: "World stocks counted in euros lost 32.7% in 2002."
+- **Each horizon has its own odds.** Example: a bust within 5 years might get 35%, and "the decade is shaped by a bust" 30%.
+- **Odds are judgment, not measurement.** Label them so wherever they are shown.
+
+Split a scenario in two when the home currency moves the opposite way in its halves. Example: a US debt crisis lifts the euro, and a euro-area debt crisis sinks it.
+
+## The kinds of assets
+
+The default list for an investor in the euro area:
+
+1. World stock index fund
+2. US mega-cap growth stocks
+3. European stocks
+4. Value and emerging-market stocks
+5. Long German government bonds
+6. Euro inflation-protected bonds
+7. Gold
+8. Energy and commodities
+9. Euro cash and short bills
+10. Bitcoin, with smaller coins noted as riskier but not scored
+
+For another home region, swap the three home kinds: its government bonds, its inflation-protected bonds and its cash. Give each kind a `note` with what a reader must know. Example: funds of euro inflation-protected bonds hold mostly French and Italian bonds, since Germany stopped issuing its own in 2024.
+
+## One word for each kind in each scenario
+
+The word says how the kind's buying power in the home currency does over the horizon if that scenario comes true, **as if the kind started at a normal price**. Today's price counts once, in the next step.
+
+| Word | Points | A year, after inflation |
+| --- | --- | --- |
+| Best | +2 | gains more than about 4% |
+| Good | +1 | gains 1 to 4% |
+| Mixed | 0 | within 1% either way, or could go either way |
+| Bad | −1 | loses 1 to 4% |
+| Worst | −2 | loses more than about 4% |
+
+A horizon has its own words, because time changes the answer. Example: in a bust, long government bonds are "best" over 5 years, since yields fall, but only "good" over 10 years, since the gain is spread over more years.
+
+## Today's price
+
+Each kind gets one yardstick, and its value today gets a label. The label's points are multiplied by the horizon's price weight and added to the score.
+
+| Label | Points | A price against its long-run middle value | 10-year government bond yield | Yield above inflation |
+| --- | --- | --- | --- | --- |
+| Very cheap | +2 | below half of it | above 6% | above 4% |
+| Cheap | +1 | below 0.75 times it | above 4% | above 2% |
+| Fair | 0 | between | 2 to 4% | 0 to 2% |
+| Expensive | −1 | above 1.25 times it | below 2% | below 0% |
+| Very expensive | −2 | above double it | below 0% | below −2% |
+
+- **A price** is dearer when it is higher, so it has `cheap_below` and `expensive_above`. Use the price against 10 years of profits (CAPE) for stocks, and the price itself for gold and oil.
+- **A yield** is cheaper when it is higher, so it has `expensive_below` and `cheap_above`.
+- **The two outer lines,** `very_…`, go in together or not at all.
+- **The middle value** is the median of the measure's own history, as its source publishes it. When none is published, as for gold and oil, work it out: take the last 20 yearly prices, bring each to today's money with the consumer price index of the price's currency, and take the median. Say "my own calculation" in the measure, and record the steps in `decisions.md`.
+- **A kind without profits or interest,** such as bitcoin, has no yardstick and counts as fair. So does cash, whose rate follows the central bank.
+- **The lines are judgment.** They stay as they are between reviews, with `normal`. A weekly check changes only `value`, `as_of` and `source`.
+
+Example: gold costs 3,400 against a middle value of 1,480. That is 2.3 times it, above the "very expensive" line of 2,960, so gold loses 2 × 0.25 = 0.50 over 10 years.
+
+Why "very" exists: without it, a kind 30% above its middle value and one 130% above it would lose the same 0.25.
+
+## Horizons and the price weight
+
+| Horizon | Price weight | Why |
+| --- | --- | --- |
+| 10 years | 0.25 | The price paid at the start says a lot about a decade. From 2000 to 2009, large US stocks bought dear returned about −1% a year |
+| 5 years | 0.10 | One cycle: the price counts a little |
+| Under 3 years | 0 | Moods and shocks rule. Stocks looked dear in late 1996 and still doubled by early 2000 |
+
+## The score, the rank and "swings"
+
+1. **Score from the scenarios:** for each scenario, odds × the word's points, added up and divided by 100.
+2. **Price:** add the price weight × the label's points.
+3. **Rank:** the highest score is rank 1. Equal scores share a rank, and the next rank is skipped: 1, 2, 2, 4.
+4. **Swings:** rank every kind again with each scenario in turn twice as likely, at most 100, and the others scaled down to fit. A kind whose best and worst rank are more than two apart "swings": its place hangs on the odds. The others are "steady".
+
+Example, with odds of boom 50, bust 30 and inflation 20, over 10 years:
+
+| Kind | Boom | Bust | Inflation | From the scenarios | Today's price | Score | Rank |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bonds | Mixed 0 | Best +0.60 | Worst −0.40 | 0.20 | Cheap +0.25 | 0.45 | 1 |
+| Gold | Bad −0.50 | Good +0.30 | Best +0.40 | 0.20 | None 0.00 | 0.20 | 2 |
+| Cash | Mixed 0 | Good +0.30 | Bad −0.20 | 0.10 | None 0.00 | 0.10 | 3 |
+| Stocks | Best +1.00 | Worst −0.60 | Bad −0.20 | 0.20 | Expensive −0.25 | −0.05 | 4 |
+
+Three kinds score the same from the scenarios, so today's price alone sets them apart. With "bust" twice as likely, its 30 becomes 60, and the other two shrink from 70 to 40 between them: 28.6 and 11.4.
+
+## Events and reviews
+
+The odds must not drift from week to week. So the input lists **events** that would move them, and only a **review** changes them.
+
+- **An event** can be checked with yes or no, has a line to cross, and names the scenarios it moves. Example: "The strait is shut: no commercial ship crosses for a week. Would move: stagflation up." List 8 to 12 of them, with at least one for each scenario, and both directions where they exist. A dated event, such as an election result, makes a review due on its day.
+- **A review** is due when a listed event happened, or is no longer the case, since the last check. It also runs whenever the user asks.
+- **In a review,** move the odds of the scenarios that the event names, in steps of 5, so that they still add up to 100. Change a word only when the event changes how a kind behaves in a scenario. Give each change a reason in `review.reasons`, and set `review.date` to the outlook's day. Add or drop events in a review too.
+- **Once a year,** a review also works the middle values and lines out again.
+
+What only a review may change, and what every check may change:
+
+| Only in a review | At every check |
+| --- | --- |
+| Odds, words, price weights | Facts: value, date, source |
+| Price lines and `normal` | Events: happened, checked on, source, note |
+| The lists of scenarios, kinds and horizons | Each yardstick's value, date and source |
+
+The script enforces the left column: it refuses an input whose judgment differs from the result before, unless `review.date` is the outlook's day. Never date a review only to get past that check.
+
+A price that crosses a line changes its label and so the ranking, with no review. Example: stocks fall until their CAPE drops below the "expensive" line, the label turns "fair", and stocks gain 0.25 over 10 years.
+
+The result's `changes.status` is one of:
+
+| Status | Meaning |
+| --- | --- |
+| `first` | No outlook before |
+| `unchanged` | No event, no label and no rank moved |
+| `changed` | Something moved, but not much |
+| `big_change` | A kind moved three or more ranks, or the top three are not the same kinds |
+| `review_due` | An event happened and the odds were not reviewed yet |
+
+## Input
+
+Amounts are decimal strings; odds and years are whole numbers. Sources start with `https://`.
+
+```json
+{
+  "as_of": "2030-03-04",
+  "investor": {"currency": "EUR", "home": "euro area"},
+  "scenarios": [
+    {"id": "boom", "label": "Boom", "summary": "Growth is strong and inflation falls.",
+     "home_currency": "likely weaker against the dollar.", "example": "From 1995 to 1999 the S&P 500 more than tripled."},
+    {"id": "bust", "label": "Bust", "summary": "Stocks fall 35 to 50%."},
+    {"id": "inflation", "label": "Inflation", "summary": "Prices rise 4 to 6% a year."}
+  ],
+  "assets": [
+    {"id": "stocks", "label": "Stocks", "note": "Mostly US companies.",
+     "price": {"measure": "Price against 10 years of profits", "value": "30", "normal": "20",
+               "very_cheap_below": "10", "cheap_below": "15", "expensive_above": "25", "very_expensive_above": "40",
+               "as_of": "2030-03-01", "source": "https://example.com/cape"}},
+    {"id": "bonds", "label": "Bonds",
+     "price": {"measure": "Yield of the 10-year bond", "value": "4.5", "unit": "%",
+               "expensive_below": "2", "cheap_above": "4", "as_of": "2030-03-01", "source": "https://example.com/yields"}},
+    {"id": "gold", "label": "Gold"},
+    {"id": "cash", "label": "Cash"}
+  ],
+  "horizons": [
+    {"years": 10, "price_weight": "0.25",
+     "odds": {"boom": 50, "bust": 30, "inflation": 20},
+     "words": {"stocks": {"boom": "best", "bust": "worst", "inflation": "bad"},
+               "bonds": {"boom": "mixed", "bust": "best", "inflation": "worst"},
+               "gold": {"boom": "bad", "bust": "good", "inflation": "best"},
+               "cash": {"boom": "mixed", "bust": "good", "inflation": "bad"}}}
+  ],
+  "events": [
+    {"id": "strait_closes", "label": "The strait is shut: no commercial ship crosses for a week",
+     "moves": "Inflation up", "happened": false, "checked_on": "2030-03-04",
+     "source": "https://example.com/shipping", "note": "About 9 crossings a day now, against 85 before."}
+  ],
+  "facts": [
+    {"group": "Inflation", "label": "Euro-area inflation", "value": "3.7% in February, after 4.0%",
+     "as_of": "2030-03-02", "source": "https://example.com/inflation"}
+  ],
+  "notes": ["A score measures fit, not return."],
+  "review": {"date": "2030-03-04", "reasons": ["First outlook."]}
+}
+```
+
+- **Every kind needs a word for every scenario,** in every horizon, and the odds of each horizon add up to 100. The script refuses anything else.
+- **An event that happened needs a source.** One that did not may have one.
+- **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
+- **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
+- **Facts are shown by `group`,** in the order given. Name the groups after the components, such as "Government debt".
+
+## Run it
+
+```sh
+python3 scripts/macro_outlook.py outlook-input-2030-03-11.json \
+    --previous outlook-2030-03-04.json --output outlook-2030-03-11.json
+```
+
+Leave `--previous` out only for the first outlook. It takes the result of the outlook before, not its input. The script does the arithmetic and guards the rules. It looks nothing up and never sets odds.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The result is written |
+| 3 | The result is written, and a review is due |
+| 2 | The input was refused; the reason is printed as JSON |
+
+The result holds the input as read, each yardstick's `label`, each horizon's `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), and `changes` against the outlook before: events, price labels and rank moves.
+
+## Save it
+
+Keep every dated pair in the Finance folder, under `.personal-finance/outlook/`:
+
+| File | Holds |
+| --- | --- |
+| `outlook-input-<date>.json` | That day's input |
+| `outlook-<date>.json` | That day's result |
+| `latest-saved.json` | The names of the latest input and result, the command that draws the page, and the page's artifact, if any |
+| `decisions.md` | The user's preferences, how each worked-out middle value was calculated, and each review with its reasons |
+
+## The weekly check
+
+A check with no one watching follows these steps, and changes nothing the user did not ask for.
+
+1. Find the Finance folder and read `outlook/latest-saved.json` and `outlook/decisions.md`. Without a saved outlook, stop and say that a first outlook needs the user's worries, horizons and kinds.
+2. Copy the latest input to `outlook-input-<today>.json` and set `as_of` to today.
+3. **Facts.** Look each one up again and update its value, date and source. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
+4. **Events.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
+5. **Yardsticks.** Update each one's `value`, `as_of` and `source`.
+6. Leave the odds, words, price weights, lines and the `review` as they are.
+7. Run the script with `--previous` and act on its exit code, as the diagram shows.
+8. Save the pair, and update `latest-saved.json`. Add to `decisions.md` only after a review.
+9. Draw the page, as [Show it](#show-it) says, and publish it where the project's decisions name a private artifact and say to publish there after each redraw. First read the artifact's state: publish only while it is visible to its owner alone, with its current version as the base. If it is shared with anyone else, do not publish; say so and ask.
+10. Report, as [Report](#report) says.
+
+```mermaid
+flowchart TD
+    Start[New input: facts, events and yardsticks looked up again] --> Run[Run the script with --previous]
+    Run --> Code{Exit code?}
+    Code -->|0| Save[Save, draw the page, publish, report]
+    Code -->|3, an event happened| Review[Review: move the odds, give reasons, date the review today]
+    Review --> Run
+    Code -->|2, input refused| Fix[Fix the input. If the judgment drifted, put it back]
+    Fix --> Run
+```
+
+When a lookup tool is missing or the web cannot be reached, change nothing, save nothing, and report that the check did not run.
+
+## Show it
+
+The outlook is shown as the page's Insight view; [charts.md](charts.md) describes it.
+
+```sh
+uv run scripts/draw_charts.py comparison-2030-03-04-after-tax.json --insight outlook-2030-03-11.json --output-dir charts
+python3 scripts/draw_charts.py outlook-2030-03-11.json --output-dir charts
+```
+
+- **With a comparison,** `--insight` gives its page two tabs at the very top, Portfolio and Insight. Add `--taxes` and `--policy` as the project's saved command has them. `comparison.html#insight` opens the Insight tab directly.
+- **Alone,** an outlook result draws `insight.html`, which needs no matplotlib.
+
+## Report
+
+Keep it short, and lead with what changed:
+
+- **The status in words.** Example: "Nothing changed since 4 March", or "Big change: an event happened, and gold moved from rank 2 to rank 5 over 10 years".
+- **Each event that happened,** how the odds moved, and why.
+- **Each price label that flipped and each rank that moved,** by horizon.
+- **Facts that were not found again.**
+- **The limits,** in one line: the odds are judgment, and a score measures fit, not return.
+
+Never say what to buy or sell. On a big change, say that the ranking moved and that the decision stays with the user. On request only, add two facts from the user's own records: the current split by kind, and the tax that selling would trigger, which the comparison works out as "if sold today".
+
+## Tests
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_macro_outlook.py'
+```
+
+`test_macro_outlook.py` needs only the standard library, and uses made-up scenarios, odds and prices.

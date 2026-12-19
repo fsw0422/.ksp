@@ -1,0 +1,288 @@
+<style>
+  /* The Insight view. It sits in the comparison page's Insight tab, or alone in insight_page.html, so it brings its own
+     rules and relies on its page only for the colors, the page width and the cards. */
+  .insight { display: grid; gap: 20px; }
+  .insight > * { min-width: 0; }
+  @media (max-width: 480px) { .insight { gap: 12px; } }
+  .insight h1 { font-size: 20px; margin: 0; }
+  .insight h2 { font-size: 16px; margin: 0 0 2px; }
+  .insight h3 { font-size: 13px; margin: 16px 0 2px; color: var(--secondary); font-weight: 600; }
+  .insight p { margin: 0; }
+  .insight a { color: #1c63b5; }
+  .insight .in-sub { color: var(--secondary); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+  .insight .in-note { color: var(--secondary); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+  .insight .in-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .insight button { font: inherit; margin: 0; cursor: pointer; }
+  .insight .in-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--page); border: 1px solid var(--border); }
+  .insight .in-switch button { border: 0; background: none; border-radius: 8px; padding: 0 14px; min-height: 36px; font-size: 14px; color: var(--secondary); }
+  .insight .in-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+  .insight .in-status { display: inline-block; font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: 999px;
+                        padding: 3px 12px 3px 10px; margin-right: 6px; background: var(--page); }
+  .insight .in-status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--baseline); }
+  .insight .in-status[data-status="changed"]::before { background: #257de0; }
+  .insight .in-status[data-status="big_change"]::before { background: #f2a600; }
+  .insight .in-status[data-status="review_due"]::before { background: #ec4647; }
+  .insight .in-dates { color: var(--secondary); font-size: 13px; }
+  .insight .in-list { margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+  .insight .in-list li { margin: 6px 0; }
+  .insight .in-small { display: block; color: var(--secondary); font-size: 12px; }
+  .insight details > summary { cursor: pointer; }
+  .insight .in-review { margin-top: 10px; font-size: 13px; color: var(--secondary); }
+
+  /* The ranking: one bar for each kind, left of the middle line for a score below zero. A tap opens how the score is built. */
+  .insight .in-kind { border-top: 1px solid var(--grid); }
+  .insight [hidden] { display: none !important; }
+  .insight .in-kind > summary { list-style: none; display: block; padding: 9px 4px; border-radius: 6px; }
+  .insight .in-row { display: grid; grid-template-columns: 22px 1fr auto; column-gap: 8px; row-gap: 5px; align-items: baseline; }
+  .insight .in-kind > summary::-webkit-details-marker { display: none; }
+  .insight .in-kind > summary:hover { background: rgba(11, 11, 11, 0.04); }
+  .insight .in-kind > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .insight .in-rank { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .insight .in-name { font-size: 14px; line-height: 1.3; }
+  .insight .in-kind[open] .in-name { font-weight: 700; }
+  .insight .in-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--page);
+                     border: 1px solid var(--border); color: var(--secondary); font-size: 11px; font-weight: 400; white-space: nowrap; }
+  .insight .in-score { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .insight .in-track { position: relative; grid-column: 2 / 4; height: 14px; background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px); background-size: var(--step) 100%; }
+  .insight .in-track .in-zero { position: absolute; top: -2px; bottom: -2px; left: 50%; width: 1px; background: var(--baseline); }
+  .insight .in-track .in-bar { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; min-width: 2px; }
+  /* The axis starts where the bars do: after the summary's padding, the rank column and its gap. */
+  .insight .in-axis { position: relative; height: 18px; margin: 2px 4px 0 34px; border-top: 1px solid var(--grid); }
+  .insight .in-axis span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .insight .in-detail { padding: 2px 4px 14px 34px; }
+  @media (max-width: 480px) { .insight .in-detail { padding-left: 4px; } }
+  .insight table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .insight th { color: var(--secondary); font-weight: 400; text-align: left; padding: 4px 0; }
+  .insight td { padding: 5px 0; border-top: 1px solid var(--grid); }
+  .insight .in-num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 10px; white-space: nowrap; }
+  .insight tr.in-sum td { font-weight: 600; }
+
+  .insight .in-scenario { padding: 12px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.45; }
+  .insight .in-scenario-top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .insight .in-odds { height: 8px; border-radius: 4px; background: var(--page); margin: 5px 0 7px; overflow: hidden; }
+  .insight .in-odds span { display: block; height: 100%; border-radius: 4px; background: #257de0; }
+
+  .insight .in-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .insight .in-grid { min-width: 620px; }
+  .insight .in-grid th, .insight .in-grid td { padding: 5px 6px; border-top: 1px solid var(--grid); text-align: center; vertical-align: middle; }
+  .insight .in-grid thead th { font-size: 12px; line-height: 1.3; vertical-align: bottom; border-top: 0; }
+  .insight .in-grid th:first-child { text-align: left; color: var(--ink); position: sticky; left: 0; background: var(--surface); min-width: 120px; max-width: 150px; }
+  .insight .in-word { display: block; border-radius: 4px; padding: 3px 4px; font-size: 12px; }
+  .insight .in-word[data-word="best"] { background: rgba(0, 184, 148, 0.50); font-weight: 600; }
+  .insight .in-word[data-word="good"] { background: rgba(0, 184, 148, 0.20); }
+  .insight .in-word[data-word="mixed"] { background: #efefef; }
+  .insight .in-word[data-word="bad"] { background: rgba(236, 70, 71, 0.18); }
+  .insight .in-word[data-word="worst"] { background: rgba(236, 70, 71, 0.48); font-weight: 600; }
+
+  .insight .in-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; border: 1.5px solid var(--baseline); }
+  .insight .in-dot[data-happened="true"] { background: #ec4647; border-color: #ec4647; }
+  .insight .in-events { list-style: none; padding-left: 0; }
+  .insight .in-events li { padding: 8px 0; margin: 0; border-top: 1px solid var(--grid); }
+  .insight .in-fact { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; padding: 7px 0; border-top: 1px solid var(--grid);
+                      font-size: 14px; line-height: 1.4; }
+  .insight .in-fact-value { font-weight: 600; text-align: right; }
+  .insight .in-fact .in-small { flex-basis: 100%; }
+  /* On a phone a fact reads top to bottom: what it is, its value, its date. */
+  @media (max-width: 480px) { .insight .in-fact { display: block; } .insight .in-fact-value { display: block; text-align: left; } }
+  .insight .in-method > summary { font-weight: 600; }
+  .insight .in-method p { font-size: 14px; line-height: 1.45; margin-top: 10px; }
+</style>
+<div class="insight">
+  <section class="card" aria-label="Insight">
+    <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Horizon"></div></div>
+    <p class="in-sub" id="in-intro"></p>
+    <p><span class="in-status" id="in-status"></span><span class="in-dates" id="in-dates"></span></p>
+    <ul class="in-list" id="in-changes" hidden></ul>
+    <details class="in-review"><summary id="in-review-title"></summary><ul class="in-list" id="in-review"></ul></details>
+  </section>
+  <section class="card" aria-label="Ranking">
+    <h2 id="in-ranking-title"></h2>
+    <p class="in-sub" id="in-ranking-sub"></p>
+    <div id="in-ranking"></div>
+    <div class="in-axis" id="in-axis" aria-hidden="true"></div>
+    <p class="in-note">Tap a kind to see how its score is built. A score measures how well a kind fits the scenarios, not what it will earn.</p>
+  </section>
+  <section class="card" aria-label="Scenarios">
+    <h2 id="in-scenarios-title"></h2>
+    <p class="in-sub">The odds are judgment, not measurement. They add up to 100 and change only in a review.</p>
+    <div id="in-scenarios"></div>
+  </section>
+  <section class="card" aria-label="Each kind in each scenario">
+    <h2>How each kind does in each scenario</h2>
+    <p class="in-sub" id="in-grid-sub"></p>
+    <div class="in-scroll"><table class="in-grid" id="in-grid"></table></div>
+  </section>
+  <section class="card" aria-label="Events that trigger a review">
+    <h2>What would trigger a review</h2>
+    <p class="in-sub">Each event is checked at every update. When one happens, the odds are looked at again; until then they stay as they are.</p>
+    <ul class="in-list in-events" id="in-events"></ul>
+  </section>
+  <section class="card" aria-label="Facts">
+    <h2>The facts behind it</h2>
+    <p class="in-sub">Looked up again at every update, each with its date and source.</p>
+    <div id="in-facts"></div>
+  </section>
+  <details class="card in-method">
+    <summary>How the ranking works, and its limits</summary>
+    <p id="in-method-words"></p>
+    <p id="in-method-price"></p>
+    <p>A kind is marked "swings" when its rank moves by more than two places once any one scenario is made twice as likely. Its place then hangs on the odds.</p>
+    <ul class="in-list" id="in-notes"></ul>
+  </details>
+</div>
+<script>
+/* Fills the Insight view from an outlook result. All text goes in as text, never as HTML. */
+window.drawInsight = function (insight) {
+  "use strict";
+  const MINUS = "−", $ = (id) => document.getElementById(id);
+  function h(tag, attributes = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attributes)) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === "class") node.className = value; else if (key === "style") node.style.cssText = value; else node.setAttribute(key, value);
+    }
+    node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+    return node;
+  }
+  const signed = (value) => (value > 0 ? "+" : value < 0 ? MINUS : "") + Math.abs(value).toFixed(2);
+  const plain = (text) => String(text).replace("-", MINUS);
+  const capital = (word) => word[0].toUpperCase() + word.slice(1);
+  const dayText = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const source = (url) => url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "Source") : null;
+  const [coin, coins] = { EUR: ["euro", "euros"], USD: ["dollar", "dollars"], GBP: ["pound", "pounds"], CHF: ["franc", "francs"] }[insight.investor.currency]
+    || [insight.investor.currency, insight.investor.currency];
+  const scenarioName = Object.fromEntries(insight.scenarios.map((scenario) => [scenario.id, scenario.label]));
+  const assetOf = Object.fromEntries(insight.assets.map((asset) => [asset.id, asset]));
+  const changes = insight.changes;
+  /* One scale for every horizon, so a bar means the same after switching. */
+  const reach = Math.max(0.5, Math.ceil(2 * Math.max(...insight.horizons.flatMap((horizon) => horizon.ranking.map((row) => Math.abs(row.score))))) / 2);
+  const step = reach > 1.5 ? 1 : 0.5, place = (value) => 50 + 50 * value / reach;
+  let horizon = insight.horizons[0];
+
+  function drawHead() {
+    $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
+      + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`;
+    const status = { first: "First outlook", unchanged: "Nothing changed", changed: "Changed", big_change: "Big change", review_due: "Review due" };
+    $("in-status").textContent = status[changes.status] + (changes.previous_as_of ? ` since ${dayText(changes.previous_as_of)}` : "");
+    $("in-status").dataset.status = changes.status;
+    $("in-dates").textContent = `Checked on ${dayText(insight.as_of)}.`;
+    const list = $("in-changes"), add = (...parts) => list.append(h("li", {}, ...parts));
+    for (const event of changes.events || []) add(h("strong", {}, event.happened ? "Happened: " : "No longer the case: "), `${event.label}. Would move: ${event.moves}.`);
+    if (changes.review_due) add("The odds have not been reviewed since, so the ranking below still uses the old ones.");
+    for (const flip of changes.price_labels || []) add(`${flip.label}: today's price went from ${flip.from} to ${flip.to}.`);
+    for (const move of changes.rank_moves || []) add(`${move.label}: rank ${move.from} to ${move.to}, over ${move.years} years.`);
+    list.hidden = !list.children.length;
+    $("in-review-title").textContent = `Odds and words last reviewed on ${dayText(insight.review.date)}`;
+    for (const reason of insight.review.reasons) $("in-review").append(h("li", {}, reason));
+    insight.horizons.forEach((item) => {
+      const button = h("button", { type: "button", "aria-pressed": String(item === horizon) }, `${item.years} years`);
+      button.addEventListener("click", () => { horizon = item; drawHorizon(); });
+      $("in-horizons").append(button);
+    });
+    $("in-horizons").hidden = insight.horizons.length < 2;
+  }
+
+  function priceLine(price) {
+    if (!price) return h("p", { class: "in-note" }, "No price yardstick for this kind, so today's price counts as fair.");
+    const value = (text) => plain(Number(text).toLocaleString("en-GB", { maximumFractionDigits: 2 })) + price.unit;
+    /* A price names its bounds from dear to cheap, and so does a yield, whose bounds run the other way. */
+    const bounds = ["very_expensive_above", "expensive_above", "cheap_below", "very_cheap_below", "very_expensive_below", "expensive_below", "cheap_above", "very_cheap_above"]
+      .filter((key) => key in price).map((key) => `${key.replace(/_/g, " ")} ${value(price[key])}`).join(", ");
+    return h("p", { class: "in-note" }, `Today's price: ${price.measure}: ${value(price.value)}`, price.normal ? `, normal ${value(price.normal)}` : "",
+             `. It counts as ${bounds}. As of ${dayText(price.as_of)}. `, source(price.source));
+  }
+
+  function detail(row) {
+    const words = horizon.words[row.asset], asset = assetOf[row.asset];
+    const body = h("tbody", {}, insight.scenarios.map((scenario) => h("tr", {},
+      h("td", {}, scenario.label), h("td", { class: "in-num" }, horizon.odds[scenario.id] + "%"),
+      h("td", { class: "in-num" }, capital(words[scenario.id])),
+      h("td", { class: "in-num" }, signed(horizon.odds[scenario.id] * insight.points[words[scenario.id]] / 100)))));
+    const sum = (label, value, name) => h("tr", { class: name }, h("td", { colspan: 3 }, label), h("td", { class: "in-num" }, signed(value)));
+    body.append(sum("From the scenarios", row.scenario_score), sum(`Today's price: ${row.price_label}`, row.price_points), sum("Score", row.score, "in-sum"));
+    const ranks = Object.entries(row.rank_if_twice_as_likely);
+    const when = (rank) => ranks.filter(([, found]) => found === rank).map(([scenario]) => scenarioName[scenario]).join(" or ");
+    const { best, worst } = row.rank_range;
+    const range = best === worst ? `It stays at rank ${row.rank} when any one scenario is made twice as likely.`
+      : `With any one scenario twice as likely, its rank runs from ${best} to ${worst}.`
+        + (best < row.rank ? ` Best with ${when(best)} likelier.` : "") + (worst > row.rank ? ` Worst with ${when(worst)} likelier.` : "");
+    return h("div", { class: "in-detail" },
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Scenario"), h("th", { class: "in-num" }, "Odds"), h("th", { class: "in-num" }, "It does"),
+                                         h("th", { class: "in-num" }, "Counts"))), body),
+      priceLine(asset.price), h("p", { class: "in-note" }, range), asset.note ? h("p", { class: "in-note" }, asset.note) : null);
+  }
+
+  function drawRanking() {
+    $("in-ranking-title").textContent = `Ranking for the next ${horizon.years} years`;
+    const weight = Number(horizon.price_weight);
+    $("in-ranking-sub").textContent = `Each scenario's odds times how the kind does in it, from ${MINUS}2 to +2. Then today's price: ${weight.toFixed(2)} off `
+      + `when it is expensive, ${(2 * weight).toFixed(2)} off when very expensive, and the same added when cheap.`;
+    const moved = Object.fromEntries((changes.rank_moves || []).filter((move) => move.years === horizon.years).map((move) => [move.asset, move.from - move.to]));
+    $("in-ranking").replaceChildren(...horizon.ranking.map((row) => {
+      const move = moved[row.asset], from = place(Math.min(0, row.score)), width = Math.abs(place(row.score) - 50);
+      return h("details", { class: "in-kind", name: "in-kind" },
+        h("summary", { "aria-label": `Rank ${row.rank}, ${row.label}, score ${signed(row.score)}. Show how it is built.` },
+          h("span", { class: "in-row" },
+            h("span", { class: "in-rank" }, row.rank),
+            h("span", { class: "in-name" }, row.label,
+              row.price_label !== "fair" ? h("span", { class: "in-tag" }, `${row.price_label} today`) : null,
+              row.steady ? null : h("span", { class: "in-tag" }, "swings"),
+              move ? h("span", { class: "in-tag" }, `${move > 0 ? "up" : "down"} ${Math.abs(move)}`) : null),
+            h("span", { class: "in-score" }, signed(row.score)),
+            h("span", { class: "in-track", style: `--step: ${50 * step / reach}%` }, h("span", { class: "in-zero" }),
+              h("span", { class: "in-bar", style: `left: ${from}%; width: ${width}%; background: ${row.score < 0 ? insight.colors.down : insight.colors.up}` })))),
+        detail(row));
+    }));
+    const marks = [];
+    for (let mark = -reach; mark <= reach + 1e-9; mark += step) marks.push(mark);
+    $("in-axis").replaceChildren(...marks.map((mark) => h("span", { style: `left: ${place(mark)}%` }, mark ? signed(mark).replace(/\.?0+$/, "") : "0")));
+  }
+
+  function drawScenarios() {
+    $("in-scenarios-title").textContent = `Scenarios and their odds, ${horizon.years} years`;
+    $("in-scenarios").replaceChildren(...insight.scenarios.map((scenario) => h("div", { class: "in-scenario" },
+      h("div", { class: "in-scenario-top" }, h("span", {}, scenario.label), h("span", {}, horizon.odds[scenario.id] + "%")),
+      h("div", { class: "in-odds" }, h("span", { style: `width: ${horizon.odds[scenario.id]}%` })),
+      h("p", {}, scenario.summary),
+      scenario.home_currency ? h("p", { class: "in-note" }, `The ${coin}: ${scenario.home_currency}`) : null,
+      scenario.example ? h("p", { class: "in-note" }, `From the past: ${scenario.example}`) : null)));
+  }
+
+  function drawGrid() {
+    $("in-grid-sub").textContent = `Over ${horizon.years} years, as if each kind started at a normal price. Best to worst rank, top to bottom.`;
+    $("in-grid").replaceChildren(
+      h("thead", {}, h("tr", {}, h("th", {}, "Kind"), insight.scenarios.map((scenario) => h("th", {}, scenario.label, h("span", { class: "in-small" }, horizon.odds[scenario.id] + "%"))))),
+      h("tbody", {}, horizon.ranking.map((row) => h("tr", {}, h("th", { scope: "row" }, row.label),
+        insight.scenarios.map((scenario) => { const word = horizon.words[row.asset][scenario.id]; return h("td", {}, h("span", { class: "in-word", "data-word": word }, capital(word))); })))));
+  }
+
+  function drawHorizon() {
+    [...$("in-horizons").children].forEach((button, index) => button.setAttribute("aria-pressed", String(insight.horizons[index] === horizon)));
+    drawRanking();
+    drawScenarios();
+    drawGrid();
+    const weights = insight.horizons.map((item) => `${Number(item.price_weight).toFixed(2)} over ${item.years} years`).join(", ");
+    $("in-method-price").textContent = `Then today's price counts once: a kind whose price is expensive by its own yardstick loses ${weights}. `
+      + "A very expensive one loses twice that, and a cheap or very cheap one gains the same. "
+      + "A price counts more over a longer time, because the price paid at the start says more about ten years than about five.";
+  }
+
+  drawHead();
+  $("in-events").replaceChildren(...insight.events.map((event) => h("li", {},
+    h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
+    h("span", { class: "in-small" }, `${event.happened ? "Happened" : "Not happened"}, checked on ${dayText(event.checked_on)}. Would move: ${event.moves}. `, source(event.source)),
+    event.note ? h("span", { class: "in-small" }, event.note) : null)));
+  for (const group of insight.fact_groups) {
+    $("in-facts").append(h("h3", {}, group.label), ...group.facts.map((fact) => h("div", { class: "in-fact" },
+      h("span", {}, fact.label), h("span", { class: "in-fact-value" }, fact.value),
+      h("span", { class: "in-small" }, `As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `, source(fact.source)))));
+  }
+  const points = Object.entries(insight.points).map(([word, value]) => `${capital(word)} ${value > 0 ? "+" : value < 0 ? MINUS : ""}${Math.abs(value)}`).join(", ");
+  $("in-method-words").textContent = `Each kind gets one word for each scenario: ${points}. The word says how the kind's buying power in `
+    + `${coins} does over the horizon if that scenario comes true, as if the kind started at a normal price: Best gains more than about 4% a year `
+    + `after inflation, Good 1 to 4%, Mixed stays within 1% either way, Bad loses 1 to 4%, and Worst loses more. `
+    + "The score adds up each scenario's odds times its word's points, divided by 100.";
+  for (const note of insight.notes) $("in-notes").append(h("li", {}, note));
+  drawHorizon();
+};
+</script>

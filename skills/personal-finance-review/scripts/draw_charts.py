@@ -16,7 +16,10 @@ It needs matplotlib, which uv installs for the run. The result decides the chart
 - a tax breakdown (tax_breakdown.py): taxes-and-insurance-by-kind (pie), taxes-and-insurance-by-year (stacked bars)
   and social-insurance-by-part (pie), and the page taxes-and-insurance.html: the bars by year, where a click on
   a year shows that year's pie and amounts beside them;
-- a money-use result (money_use.py): where-pay-went and social-insurance-by-part (pies).
+- a money-use result (money_use.py): where-pay-went and social-insurance-by-part (pies);
+- an outlook (macro_outlook.py): the page insight.html and no pictures: kinds of assets ranked across scenarios, with
+  the odds, the events that would trigger a review and the facts. With --insight outlook.json, a comparison's page
+  gets two tabs at the very top instead, Portfolio and Insight.
 Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
 """
 
@@ -33,22 +36,24 @@ from charts.specs import charts_for
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("result", help="Result file of portfolio_model.py, tax_breakdown.py or money_use.py")
+    parser.add_argument("result", help="Result file of portfolio_model.py, tax_breakdown.py, money_use.py or macro_outlook.py")
     parser.add_argument("--output-dir", required=True, help="Folder for the image files; it is created when missing")
     parser.add_argument("--format", choices=["png", "svg"], default="png")
     parser.add_argument("--taxes", help="A tax breakdown result (tax_breakdown.py): adds a Taxes tab to a comparison's page")
     parser.add_argument("--policy", help="A file of policy notes, such as references/policy-notes-germany.json: shows them "
                                          "above the tabs of a comparison's page")
+    parser.add_argument("--insight", help="An outlook result (macro_outlook.py): adds the Portfolio and Insight tabs at the "
+                                          "very top of a comparison's page")
     args = parser.parse_args(argv)
     try:
         result = json.loads(Path(args.result).expanduser().read_text(encoding="utf-8"))
-        taxes = json.loads(Path(args.taxes).expanduser().read_text(encoding="utf-8")) if args.taxes else None
-        if taxes is not None and "views" not in result:
-            raise InputError("--taxes adds a tab to a comparison's page; the first file must be a comparison")
-        policy = json.loads(Path(args.policy).expanduser().read_text(encoding="utf-8")) if args.policy else None
-        if policy is not None and "views" not in result:
-            raise InputError("--policy adds notes to a comparison's page; the first file must be a comparison")
-        specs, pages = charts_for(result), pages_for(result, taxes, policy)
+        extras = {}
+        for name, does in (("taxes", "adds a tab to"), ("policy", "adds notes to"), ("insight", "adds a tab to")):
+            path = getattr(args, name)
+            extras[name] = json.loads(Path(path).expanduser().read_text(encoding="utf-8")) if path else None
+            if path and "views" not in result:
+                raise InputError(f"--{name} {does} a comparison's page; the first file must be a comparison")
+        specs, pages = charts_for(result), pages_for(result, **extras)
         folder = Path(args.output_dir).expanduser()
         folder.mkdir(parents=True, exist_ok=True)
         written = []
@@ -56,8 +61,8 @@ def main(argv=None):
             target = folder / f"{page['name']}.html"
             target.write_text(page["html"], encoding="utf-8")
             written.append({"file": str(target), "kind": "page", "title": page["title"], "notes": []})
-        from charts.draw import draw  # matplotlib is needed only from here on
-
+        if specs:
+            from charts.draw import draw  # matplotlib is needed only from here on
         for spec in specs:
             target = folder / f"{spec['name']}.{args.format}"
             draw(spec, target)

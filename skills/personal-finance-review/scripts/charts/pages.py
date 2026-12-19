@@ -3,7 +3,8 @@
 The tax page shows the bars by year; a click on a year shows that year's pie and amounts beside the bars.
 The comparison page shows the gain lines, where pointing at a month shows both gains, and the gain by kind of
 investment, where a click on a kind lists what is inside it. Given a tax breakdown too, it gets a second tab with
-the tax page inside it.
+the tax page inside it. Given an outlook too, it gets two tabs at the very top, Portfolio and Insight; an outlook
+alone gets the Insight view as a page of its own.
 """
 
 import json
@@ -13,10 +14,12 @@ from finance_checks import InputError, required_text
 
 from . import style
 from .explainer import explainer
+from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
 from .specs import BASIS, RETURN_NOTE, comparison_charts, part_amount, return_text, tax_parts, years_of
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
+INSIGHT_TEMPLATE = Path(__file__).with_name("insight_page.html")
 PLACEHOLDER = "__PAGE_DATA__"
 
 
@@ -117,7 +120,7 @@ def policy_data(raw):
             "notes": sorted(found, key=lambda note: note["year"])}
 
 
-def comparison_page_data(result, taxes=None, policy=None):
+def comparison_page_data(result, taxes=None, policy=None, insight=None):
     """The gain lines and the gain by kind, from the same specs as the pictures, with what is inside each kind."""
     line, bars = comparison_charts(result)
     found = result["gain_by_group"]
@@ -137,6 +140,7 @@ def comparison_page_data(result, taxes=None, policy=None):
         "explainer": explainer(found["basis"], result["currency"], (result.get("benchmark_after_tax") or result["benchmark_before_tax"])["label"]),
         "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
+        "insight": None if insight is None else insight_data(insight),
     }
     if taxes is not None:
         policy_years = [note["year"] for note in data["policy"]["notes"]] if data["policy"] else []
@@ -144,23 +148,28 @@ def comparison_page_data(result, taxes=None, policy=None):
     return data
 
 
-def fill(data, template=TEMPLATE):
-    """The page with its data. '<' is escaped, so no text in the data can end the script block."""
+def fill(data, template=TEMPLATE, insight=False):
+    """The page with its data, and with the Insight view when it shows one. '<' is escaped, so no text in the data can end the script block."""
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
-    return template.read_text(encoding="utf-8").replace(PLACEHOLDER, text)
+    page = template.read_text(encoding="utf-8")
+    return (with_view(page) if insight else page.replace(VIEW_PLACEHOLDER, "")).replace(PLACEHOLDER, text)
 
 
-def pages_for(result, taxes=None, policy=None):
-    """The interactive pages of a result: [{name, title, html}]. A tax breakdown and a comparison with gain by kind have one.
+def pages_for(result, taxes=None, policy=None, insight=None):
+    """The interactive pages of a result: [{name, title, html}]. A tax breakdown, a comparison with gain by kind and an outlook have one.
 
     taxes, a tax breakdown result, adds a Taxes tab to the comparison page. policy, a file of policy notes, adds a card
-    above the tabs with what changed in the chosen year.
+    above the tabs with what changed in the chosen year. insight, an outlook result, adds the Portfolio and Insight
+    tabs at the very top.
     """
+    if is_outlook(result):
+        data = insight_data(result)
+        return [{"name": "insight", "title": data["title"], "html": fill(data, INSIGHT_TEMPLATE, insight=True)}]
     if "views" in result:
         if not result.get("gain_by_group") or not result.get("month_end_series"):
             return []
-        data = comparison_page_data(result, taxes, policy)
-        return [{"name": "comparison", "title": data["title"], "html": fill(data, COMPARISON_TEMPLATE)}]
+        data = comparison_page_data(result, taxes, policy, insight)
+        return [{"name": "comparison", "title": data["title"], "html": fill(data, COMPARISON_TEMPLATE, insight=insight is not None)}]
     if "by_kind" not in (result.get("breakdowns") or {}):
         return []
     data = tax_page_data(result)
