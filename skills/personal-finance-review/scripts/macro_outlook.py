@@ -27,7 +27,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("input", help="The outlook input, see references/macro-outlook.md")
     parser.add_argument("--previous", help="The result of the outlook before this one; leave out only for the first")
-    parser.add_argument("--valuation", help="A result of market_valuation.py, to show how far US stocks are from normal")
+    parser.add_argument("--valuation", help="A result of market_valuation.py: shows how far US stocks are from normal, and gives a yardstick with from_valuation its value")
     parser.add_argument("--output", help="Write the result as JSON here instead of printing it")
     args = parser.parse_args(argv)
     try:

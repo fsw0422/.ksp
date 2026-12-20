@@ -14,6 +14,8 @@ from outlook import outlook
 from outlook.ranking import twice_as_likely
 
 SOURCE = "https://example.com/figures"
+VALUATION = {"overall": {"deviation": "0.40", "rating": "fairly valued"}, "groups": [{"id": "prices", "gauges": [
+    {"id": "cape", "value": "24.0", "shown": "24.0", "as_of": "2030-03-08", "source": "https://example.com/valuation", "estimate": True, "stale": False}]}]}
 MODEL = {
     "as_of": "2030-03-04",
     "investor": {"currency": "EUR", "home": "euro area"},
@@ -245,6 +247,42 @@ class ChangeTests(unittest.TestCase):
                     self.before)
         with self.assertRaises(InputError):
             outlook(a_week_later(), MODEL)
+
+
+class ValuationPriceTests(unittest.TestCase):
+    """A yardstick can take its value from the market valuation, so the ranking and the valuation show one figure."""
+
+    def stocks_from_the_valuation(self, **by_hand):
+        found = a_week_later()
+        found["assets"][0]["price"] = {"measure": "Price against profits", "from_valuation": "cape", "normal": "20", "cheap_below": "15",
+                                       "expensive_above": "25", **by_hand}
+        return found
+
+    def test_a_yardstick_takes_value_day_and_source_from_the_valuations_model(self):
+        price = outlook(self.stocks_from_the_valuation(), None, VALUATION)["assets"][0]["price"]
+        self.assertEqual((price["value"], price["as_of"], price["source"], price["label"]), ("24.0", "2030-03-08", "https://example.com/valuation", "fair"))
+        self.assertEqual((price["from_valuation"], price["estimate"], price["stale"]), ("cape", True, False))
+
+    def test_the_valuations_figure_wins_over_one_given_by_hand(self):
+        by_hand = {"value": "30", "as_of": "2030-03-01", "source": SOURCE}
+        self.assertEqual(outlook(self.stocks_from_the_valuation(**by_hand), None, VALUATION)["assets"][0]["price"]["value"], "24.0")
+        alone = outlook(self.stocks_from_the_valuation(**by_hand))["assets"][0]["price"]  # no valuation that day, so the one by hand counts
+        self.assertEqual((alone["value"], alone["label"], "from_valuation" in alone), ("30", "expensive", False))
+
+    def test_it_is_refused_without_a_valuation_or_a_value_by_hand(self):
+        with self.assertRaisesRegex(InputError, "Pass --valuation, or give value, as_of and source by hand"):
+            outlook(self.stocks_from_the_valuation())
+        with self.assertRaisesRegex(InputError, "the valuation has no model cape"):
+            outlook(self.stocks_from_the_valuation(), None, {**VALUATION, "groups": []})
+        saved_before_models_had_a_value = copy.deepcopy(VALUATION)
+        del saved_before_models_had_a_value["groups"][0]["gauges"][0]["value"]
+        with self.assertRaisesRegex(InputError, "Rate the series again"):
+            outlook(self.stocks_from_the_valuation(), None, saved_before_models_had_a_value)
+
+    def test_the_valuations_figure_moves_the_ranking_without_a_review(self):
+        changes = outlook(self.stocks_from_the_valuation(), outlook(model()), VALUATION)["changes"]  # stocks were at 30, expensive
+        self.assertEqual(changes["price_labels"], [{"asset": "stocks", "label": "Stocks", "from": "expensive", "to": "fair"}])
+        self.assertEqual(changes["judgment"], [])
 
 
 class ReferenceTests(unittest.TestCase):

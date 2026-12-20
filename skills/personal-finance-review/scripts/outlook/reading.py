@@ -63,12 +63,29 @@ def price_label(value, bounds):
     return "fair"
 
 
-def price(raw, label, as_of):
+def from_valuation(raw, label, valuation):
+    """A yardstick that names a model of the market valuation takes that model's value, day and source,
+    so the ranking and the valuation card show one figure. Without a valuation it needs a value of its own."""
+    model = checks.required_text(raw["from_valuation"], f"{label}.from_valuation")
+    if valuation is None:
+        if raw.get("value") is None:
+            raise InputError(f"{label}: its value comes from the valuation's model {model}. Pass --valuation, or give value, as_of and source by hand")
+        return raw, {}
+    gauges = [gauge for group in valuation.get("groups") or [] for gauge in group.get("gauges") or []]
+    found = next((gauge for gauge in gauges if gauge.get("id") == model), None)
+    if found is None or found.get("value") is None:
+        raise InputError(f"{label}.from_valuation: the valuation has no model {model} with a value. Rate the series again with this version")
+    taken = {"from_valuation": model, "estimate": found.get("estimate") is True, "stale": found.get("stale") is True}
+    return {**raw, "value": found["value"], "as_of": found.get("as_of"), "source": found.get("source")}, taken
+
+
+def price(raw, label, as_of, valuation=None):
     """A price yardstick: one measure, its value today, and the values where its label changes."""
     if raw is None:
         return None
     if not isinstance(raw, dict):
         raise InputError(f"{label}: expected an object, or leave it out for a kind with no yardstick")
+    raw, taken = from_valuation(raw, label, valuation) if raw.get("from_valuation") is not None else (raw, {})
     given = [keys for keys in PRICE_BOUNDS if any(key in raw for key in keys)]
     if len(given) != 1 or not all(key in raw for key in given[0][1:3]) or (given[0][0] in raw) != (given[0][3] in raw):
         raise InputError(f"{label}: give cheap_below and expensive_above for a price, or expensive_below and cheap_above for a yield; "
@@ -80,7 +97,7 @@ def price(raw, label, as_of):
     value = checks.decimal(raw.get("value"), f"{label}.value")
     found = {"measure": checks.required_text(raw.get("measure"), f"{label}.measure"), "value": str(value), "unit": raw.get("unit") or "",
              **{key: str(bound) for key, bound in bounds}, "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
-             "source": web_source(raw.get("source"), f"{label}.source"), "label": price_label(value, bounds)}
+             "source": web_source(raw.get("source"), f"{label}.source"), "label": price_label(value, bounds), **taken}
     if raw.get("normal") is not None:
         found["normal"] = str(checks.decimal(raw["normal"], f"{label}.normal"))
     return found
@@ -145,7 +162,7 @@ def review(raw, as_of):
             "reasons": [checks.required_text(reason, f"review.reasons[{index}]") for index, reason in enumerate(raw["reasons"])]}
 
 
-def read(model):
+def read(model, valuation=None):
     if not isinstance(model, dict):
         raise InputError("Input must be a JSON object")
     as_of = day(model.get("as_of"), "as_of")
@@ -166,7 +183,7 @@ def read(model):
                        "home_currency": raw.get("home_currency") or "", "example": raw.get("example") or ""}
                       for index, raw in enumerate(scenarios)],
         "assets": [{"id": raw["id"], "label": checks.required_text(raw.get("label"), f"assets[{index}].label"), "note": raw.get("note") or "",
-                    "price": price(raw.get("price"), f"assets[{index}].price", as_of)} for index, raw in enumerate(assets)],
+                    "price": price(raw.get("price"), f"assets[{index}].price", as_of, valuation)} for index, raw in enumerate(assets)],
         "horizons": horizons,
         "events": [event(raw, index, as_of) for index, raw in enumerate(events)],
         "facts": [fact(raw, index, as_of) for index, raw in enumerate(objects(model.get("facts") or [], "facts", 0))],

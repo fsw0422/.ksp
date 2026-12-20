@@ -100,14 +100,15 @@ def gauge(ident, label, shown, normal, how, as_of, cadence, source, today, **mor
             "stale": age > MAX_AGE[cadence], "updated": cadence, "source": source, **more}
 
 
-def priced(ident, label, deviation, **rest):
-    return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), **rest)
+def priced(ident, label, deviation, value, **rest):
+    """A price model. value is the plain number behind `shown`, which an outlook's yardstick can take as its own."""
+    return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), value=value, **rest)
 
 
 def cape(shiller, today):
     rows = [row for row in shiller["rows"] if row["cape"] is not None]
     deviation, mean = from_mean([row["cape"] for row in rows])
-    return priced("cape", "Price against 10 years of profits (CAPE)", deviation, shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
+    return priced("cape", "Price against 10 years of profits (CAPE)", deviation, f"{rows[-1]['cape']:.1f}", shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
                   how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
@@ -115,7 +116,7 @@ def cape(shiller, today):
 def mean_reversion(shiller, today):
     rows, latest_prices = shiller["rows"], shiller["rows"][-1]["cpi"]
     deviation, trend = from_trend([math.log(row["price"] * latest_prices / row["cpi"]) for row in rows])
-    return priced("mean_reversion", "S&P 500 against its long-term trend", deviation, shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(trend):,.0f}",
+    return priced("mean_reversion", "S&P 500 against its long-term trend", deviation, f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(trend):,.0f}",
                   how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
@@ -128,7 +129,7 @@ def yield_gap(shiller, treasury, today):
     latest = rows[-1]
     gaps.append(known[-1]["earnings"] / latest["price"] * 100 - treasury["rows"][-1]["ten_years"])  # the newest price and yield
     deviation, mean = from_mean(gaps)
-    return priced("yield_gap", "Stocks' profit yield minus the 10-year Treasury yield", -deviation, shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
+    return priced("yield_gap", "Stocks' profit yield minus the 10-year Treasury yield", -deviation, f"{gaps[-1]:.2f}", shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
                   how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
                       "Below normal means stocks pay little extra over bonds.",
                   source=shiller["source"], today=today, **dated(latest, today),
@@ -150,7 +151,7 @@ def buffett(equities, shiller, today):
     when = {**dated(now, today), "estimate": True, **noted(f"The Fed's figures end with {quarter}; moved to {now.get('day', now['month'])} "
                                                            "with the S&P 500's change since.", now.get("note"))} if moved else \
            {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
-    return priced("buffett", "Value of all US shares against US output (Buffett indicator)", deviation, shown=f"{ratios[-1]:.0%} of GDP",
+    return priced("buffett", "Value of all US shares against US output (Buffett indicator)", deviation, f"{ratios[-1] * 100:.0f}", shown=f"{ratios[-1]:.0%} of GDP",
                   normal=f"{math.exp(trend):.0%} of GDP", how=buffett.__doc__, source=equities["source"], today=today, **when)
 
 

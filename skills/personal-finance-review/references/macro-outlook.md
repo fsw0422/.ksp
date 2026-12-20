@@ -117,6 +117,9 @@ Each kind gets one yardstick, and its value today gets a label. The label's poin
 - **The middle value** is the median of the measure's own history, as its source publishes it. When none is published, as for gold and oil, work it out: take the last 20 yearly prices, bring each to today's money with the consumer price index of the price's currency, and take the median. Say "my own calculation" in the measure, and record the steps in `decisions.md`.
 - **A kind without profits or interest,** such as bitcoin, has no yardstick and counts as fair. So does cash, whose rate follows the central bank.
 - **The lines are judgment.** They stay as they are between reviews, with `normal`. A weekly check changes only `value`, `as_of` and `source`.
+- **A yardstick can take its value from the [market valuation](market-valuation.md).** Give it `"from_valuation": "cape"` in place of `value`, `as_of` and `source`, and the script takes all three from that model of the result passed with `--valuation`. The ranking and the card "How far US stocks are from normal" then show one figure, and the page says so. Use it for large US stocks.
+  - The lines and `normal` stay the yardstick's own. They can differ from the valuation's normal: a yardstick's middle value is the median of the whole history, and the valuation's is the average since 1950. So one figure can be "very expensive" here and "overvalued" there. Say so in the kind's `note`.
+  - Without `--valuation`, such as when a source failed that day, the script refuses the input until the yardstick has a `value`, `as_of` and `source` of its own, looked up by hand for that run. With `--valuation`, the valuation's figure wins over one given by hand.
 
 Example: gold costs 3,400 against a middle value of 1,480. That is 2.3 times it, above the "very expensive" line of 2,960, so gold loses 2 × 0.25 = 0.50 over 10 years.
 
@@ -247,7 +250,7 @@ Leave `--previous` out only for the first outlook. It takes the result of the ou
 | 3 | The result is written, and a review is due |
 | 2 | The input was refused; the reason is printed as JSON |
 
-The result holds the input as read, each yardstick's `label`, each horizon's `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), and `changes` against the outlook before: events, price labels and rank moves.
+The result holds the input as read, each yardstick's `label`, and `from_valuation`, `estimate` and `stale` where its value came from the valuation, each horizon's `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), and `changes` against the outlook before: events, price labels and rank moves.
 
 ## Save it
 
@@ -269,8 +272,8 @@ A check with no one watching follows these steps, and changes nothing the user d
 2. Copy the latest input to `outlook-input-<today>.json` and set `as_of` to today.
 3. **Facts.** Look each one up again, at the source [macro-sources.md](macro-sources.md) names, and update its value, date and source. A fact whose source is not official yet moves to the official one. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
 4. **Events.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
-5. **Yardsticks.** Update each one's `value`, `as_of` and `source`.
-   - **Valuation.** When the saved outlook has one, fetch and rate it again, as [market-valuation.md](market-valuation.md) says, and pass it with `--valuation` in step 7. If a source fails, leave `--valuation` out and report which one.
+5. **Yardsticks.** Update each one's `value`, `as_of` and `source`. One with `from_valuation` needs no lookup: it takes them from the valuation.
+   - **Valuation.** When the saved outlook has one, fetch and rate it again, as [market-valuation.md](market-valuation.md) says, and pass it with `--valuation` in step 7. If a source fails, leave `--valuation` out and report which one. Then look up the value of each yardstick with `from_valuation` by hand, and give it `value`, `as_of` and `source` for this run.
 6. Leave the odds, words, price weights, lines and the `review` as they are.
 7. Run the script with `--previous` and act on its exit code, as the diagram shows.
 8. Save the pair, and update `latest-saved.json`. Add to `decisions.md` only after a review.

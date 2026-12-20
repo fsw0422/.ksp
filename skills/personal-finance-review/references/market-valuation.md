@@ -71,6 +71,7 @@ python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --previous outloo
 - `fetch` downloads the five series and the fund's daily prices, and nothing else. It sends public addresses only, never anything of the user's. Shiller's file is an old Excel workbook, so it needs `xlrd`.
 - `rate` does the arithmetic and looks nothing up. Exit code 2 means the series were refused, with the reason as JSON.
 - `macro_outlook.py --valuation` carries the result into the outlook, and the Insight tab then shows the card "How far US stocks are from normal". Without it, the card is hidden.
+- **The ranking can use a model's figure.** Each price model has a `value`, the plain number behind what it shows, such as `37.8` for the CAPE. A yardstick of the outlook with `"from_valuation": "cape"` takes that value, its day and its source, as [macro-outlook.md](macro-outlook.md#todays-price) says. The yardstick keeps its own lines, so only the figure is shared, not the rating.
 - Keep `valuation-series.json` as the latest copy only, and each dated `valuation-<date>.json`, in `.personal-finance/outlook/`.
 
 **When a source fails,** `fetch` stops with the error and writes nothing. The fund's daily prices are the exception: without them the series say why under `daily.failed`, and the models use Shiller's monthly price. Do not rate an old series file as if it were new: rate it with today's `--as-of`, so its figures show as stale, or leave `--valuation` out and say which source failed.

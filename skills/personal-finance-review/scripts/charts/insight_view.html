@@ -205,8 +205,10 @@ window.drawInsight = function (insight) {
     /* A price names its bounds from dear to cheap, and so does a yield, whose bounds run the other way. */
     const bounds = ["very_expensive_above", "expensive_above", "cheap_below", "very_cheap_below", "very_expensive_below", "expensive_below", "cheap_above", "very_cheap_above"]
       .filter((key) => key in price).map((key) => `${key.replace(/_/g, " ")} ${value(price[key])}`).join(", ");
+    const marks = [price.estimate ? "an estimate" : "", price.stale ? "stale" : ""].filter(Boolean).join(" and ");
     return h("p", { class: "in-note" }, `Today's price: ${price.measure}: ${value(price.value)}`, price.normal ? `, normal ${value(price.normal)}` : "",
-             `. It counts as ${bounds}. As of ${dayText(price.as_of)}. `, source(price.source));
+             `. It counts as ${bounds}. As of ${dayText(price.as_of)}. `, source(price.source),
+             price.from_valuation ? ` The same figure as in "How far US stocks are from normal"${marks ? `, where it is marked as ${marks}` : ""}.` : "");
   }
 
   function detail(row) {

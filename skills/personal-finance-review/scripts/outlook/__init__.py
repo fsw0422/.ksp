@@ -8,8 +8,11 @@ from .reading import WORDS, InputError, read
 def outlook(model, previous=None, valuation=None):
     """The outlook of one day: every horizon's ranking, and what changed since the outlook before it.
 
-    valuation, a result of market_valuation.py, is carried along as it is, for the page to show."""
-    found = read(model)
+    valuation, a result of market_valuation.py, is carried along as it is, for the page to show. A yardstick with
+    `from_valuation` takes its value from it, so the ranking and the valuation show one figure."""
+    if valuation is not None and not (isinstance(valuation, dict) and isinstance(valuation.get("groups"), list) and isinstance(valuation.get("overall"), dict)):
+        raise InputError("Expected a valuation result of market_valuation.py")
+    found = read(model, valuation)
     result = {
         "as_of": found["as_of"], "investor": found["investor"], "points": WORDS, "scenarios": found["scenarios"],
         "assets": found["assets"],
@@ -18,7 +21,5 @@ def outlook(model, previous=None, valuation=None):
     }
     result["changes"] = compare(result, previous)
     if valuation is not None:
-        if not (isinstance(valuation, dict) and isinstance(valuation.get("groups"), list) and isinstance(valuation.get("overall"), dict)):
-            raise InputError("Expected a valuation result of market_valuation.py")
         result["valuation"] = valuation
     return result

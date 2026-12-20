@@ -81,6 +81,13 @@ class RateTests(unittest.TestCase):
         for gauge in self.gauges.values():
             self.assertTrue(all(gauge[key] for key in ("label", "shown", "normal", "rating", "how", "as_of", "source", "updated")), gauge)
 
+    def test_each_price_model_has_the_plain_number_behind_what_it_shows(self):
+        found = self.gauges
+        self.assertEqual(found["cape"]["value"], found["cape"]["shown"])
+        self.assertEqual(f"{int(found['mean_reversion']['value']):,}", found["mean_reversion"]["shown"])
+        self.assertEqual(f"{found['buffett']['value']}% of GDP", found["buffett"]["shown"])
+        self.assertEqual(f"{float(found['yield_gap']['value']):+.2f} points", found["yield_gap"]["shown"])
+
     def test_the_normals_start_in_1950(self):
         self.assertEqual((self.gauges["cape"]["shown"], self.gauges["cape"]["normal"], self.gauges["cape"]["deviation"]), ("10.0", "20.0", "-1.00"))
 
@@ -211,6 +218,14 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["valuation"]["overall"]["models"], 4)
         self.assertEqual(insight_data(result)["valuation"], result["valuation"])
 
+    def test_a_yardstick_of_the_ranking_takes_the_cape_that_the_valuation_shows(self):
+        model, valuation = copy.deepcopy(MODEL), rate(with_fund(), "1952-12-20")
+        model["assets"][0]["price"] = {"measure": "Price against 10 years of profits", "from_valuation": "cape", "cheap_below": "15", "expensive_above": "25"}
+        price = outlook(model, None, valuation)["assets"][0]["price"]
+        self.assertEqual(gauges(valuation)["cape"]["shown"], "10.8")  # the card's figure, which the fund's newest day moved
+        self.assertEqual((price["value"], price["as_of"], price["source"]), ("10.8", "1952-12-19", "https://example.com/shiller"))
+        self.assertEqual((price["estimate"], price["label"]), (True, "cheap"))  # below the yardstick's own line of 15
+
     def test_an_outlook_without_a_valuation_has_none(self):
         self.assertNotIn("valuation", outlook(copy.deepcopy(MODEL)))
         self.assertIsNone(insight_data(outlook(copy.deepcopy(MODEL)))["valuation"])
@@ -231,6 +246,7 @@ class ViewTests(unittest.TestCase):
         self.assertIn('id="in-valuation-card" hidden', view)
         self.assertIn("if (insight.valuation) drawValuation(insight.valuation);", view)
         self.assertIn("gauge.stale", view)
+        self.assertIn("price.from_valuation ?", view)
 
 
 if __name__ == "__main__":
