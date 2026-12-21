@@ -233,14 +233,20 @@ Beside what [macro-outlook.md](macro-outlook.md) lists, a project with scheduled
 | --- | --- |
 | `comparisons/<name>/quotes-daily.json`, `model-input-daily.json`, `comparison-daily-after-tax.json` | The newest daily prices, input and result. Each run overwrites them; the dated results of each export stay |
 | `outlook/watch-series.json` | The newest fetched figures and release days |
-| `outlook/latest-saved.json` | Also `last_weekly_search`, and the commands of this run in `check` |
+| `outlook/latest-saved.json` | Also `last_weekly_search`, the commands of this run in `check`, and `result_before`, the latest result of an earlier day |
 | `source-inventory.json` | The files that were handled |
+
+A second run on the same day replaces that day's files. It compares with `result_before`, not with the day's own earlier result, so what changed since the day before still shows.
 
 ## Set the task up
 
 One task, every weekday, such as `0 8 * * 1-5` in local time. Its prompt names this file and the Finance folder's saved state, and repeats the rules for a run with no one watching. Set the model and effort only as the user names them.
 
-Tell the user that the task runs only while the app is open and the computer is awake, and that a missed run starts at the next launch.
+Tell the user:
+
+- **When it runs:** only while the app is open and the computer is awake. A missed run starts at the next launch.
+- **To press "Run now" once** on the task's page. The app keeps the tool approvals given in a run, so later runs do not stop at a prompt.
+- **That the broker signs out by itself.** A run at a fixed hour mostly finds it signed out and values the estimate. For the exact figures, the user signs in and starts the run, or asks for an update.
 
 ## Tests
 

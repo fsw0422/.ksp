@@ -33,6 +33,8 @@ A scheduled run can bring the value to today from what the web app shows, as [sc
 - **Positions:** each holding's quantity and its value in euros. The app values at live prices.
 - **Bookings since the export:** each entry of the activity list after the ledger's last day, mapped to an event as the table above maps the export's types. Open an entry for its quantity, fee and tax when the list shows only the amount.
 
+The web app signs out by itself after a while, so a run at a fixed hour mostly finds the sign-in page; it then values the estimate.
+
 The run's own check decides whether the reading counts: the ledger with these bookings must give the app's cash and quantities. A kind of entry that the table above does not have stops the reading; the run then values the estimate and reports the entry.
 
 ## Traps
