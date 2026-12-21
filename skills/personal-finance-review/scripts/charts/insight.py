@@ -36,14 +36,15 @@ def insight_data(result):
         raise InputError("Expected an outlook result of macro_outlook.py")
     groups = {}
     for fact in result["facts"]:
-        groups.setdefault(fact["group"], []).append({**fact, "bullets": bullets(fact["value"])})
+        topics = groups.setdefault(fact["group"], {})  # facts of one name are one topic, each part with its own date and source
+        topics.setdefault(fact["label"], []).append({**fact, "bullets": bullets(fact["value"])})
     return {
         "title": "Insight", "as_of": result["as_of"], "investor": result["investor"], "points": result["points"],
         "scenarios": result["scenarios"], "assets": result["assets"],
         "horizons": [{**horizon, "ranking": [{**row, **{key: float(row[key]) for key in SCORES}} for row in horizon["ranking"]]}
                      for horizon in result["horizons"]],
         "events": [event for event in result["events"] if not event["proposed"]], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
-        "fact_groups": [{"label": label, "facts": facts} for label, facts in groups.items()],
+        "fact_groups": [{"label": group, "topics": [{"label": topic, "facts": facts} for topic, facts in topics.items()]} for group, topics in groups.items()],
         "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
         "valuation": result.get("valuation"), "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
     }

@@ -7,7 +7,7 @@ from datetime import date
 import re
 
 MONTH = {name[:3]: index for index, name in enumerate(calendar.month_name) if name}
-EUROSTAT = {"eurostat_inflation_flash": ("Flash estimate inflation euro area",), "eurostat_inflation": ("Inflation (HICP)",),
+EUROSTAT = {"eurostat_inflation": ("Flash estimate inflation euro area", "Inflation (HICP)"),
             "eurostat_unemployment": ("Unemployment",),
             "eurostat_gdp": ("Preliminary flash estimate GDP - EU and euro area", "Flash estimate GDP and employment - EU and euro area",
                              "GDP main aggregates and employment")}
@@ -31,7 +31,7 @@ def ecb_days(page):
 
 
 def eurostat_days(text):
-    """The release days of Eurostat's calendar, by release: {"eurostat_inflation_flash": [days], ...}."""
+    """The release days of Eurostat's calendar, by release: {"eurostat_inflation": [days], ...}."""
     found = {release: set() for release in EUROSTAT}
     for entry in text.split("BEGIN:VEVENT")[1:]:
         day, name = re.search(r"DTSTART[^:\r\n]*:(\d{4})(\d{2})(\d{2})", entry), re.search(r"SUMMARY:([^\r\n]*)", entry)

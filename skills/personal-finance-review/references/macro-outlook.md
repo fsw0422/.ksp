@@ -268,7 +268,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
   "facts": [
     {"group": "Inflation", "label": "Euro-area inflation", "value": "3.7% in February, after 4.0%",
      "as_of": "2030-03-02", "source": "https://example.com/inflation",
-     "release": "eurostat_inflation_flash", "release_taken": "2030-03-02"}
+     "release": "eurostat_inflation", "release_taken": "2030-03-02"}
   ],
   "notes": ["A score measures fit, not return."],
   "review": {"date": "2030-03-04", "every_months": 3, "reasons": ["First outlook."]},
@@ -283,6 +283,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
 - **An alarm** has checks like a line's and never moves the odds; see [scheduled-runs.md](scheduled-runs.md).
 - **A fact with a `release`** names the calendar its figure follows, and `release_taken`, the release day its figure is from. The watch script adds `release_latest` and `next_release`, and the result marks the fact `overdue` when a newer release is out.
 - **A fact's `value`** shows as bullet points: a semicolon or a full stop starts a new one, except inside round brackets. So put one point in each part, such as `"3.7% in February, after 4.0% in January; 2.4% without energy and food"`.
+- **One topic is one row.** Parts from the same release are one fact with a bullet each, such as inflation with and without energy and food. Parts from different sources or release days stay separate facts with exactly the same `group` and `label`: the page shows them under one heading, each with its own date and source. Start their values with the part's name, such as `"Debt: 90% of GDP in June"` and `"Deficit: 3% of GDP in 2030"`, both labeled "France's debt and deficit". Never write a label that needs the row above it, such as "Their bond sales".
 - **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
 - **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
 - **Facts are shown by `group`,** in the order given. Name the groups after the components, such as "Government debt".

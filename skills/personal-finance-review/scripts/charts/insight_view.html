@@ -103,11 +103,12 @@
                      color: var(--ink); border: 1px solid #257de0; background: rgba(37, 125, 224, 0.12); }
   .insight .in-gap[data-state="past"] { border-color: #f2a600; background: rgba(242, 166, 0, 0.20); }
   .insight .in-gap[data-state="crossed"] { border-color: #ec4647; background: rgba(236, 70, 71, 0.18); }
-  /* A fact reads top to bottom: its topic, what is known as bullet points, its date and source. */
+  /* A fact reads top to bottom: its topic, then for each source the bullet points, their date and the link. */
   .insight .in-fact { padding: 9px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.45; }
   .insight .in-fact-topic { font-weight: 600; }
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
+  .insight .in-fact .in-small + ul { margin-top: 8px; }  /* the next part of the same topic, from another source */
   /* How far US stocks are from normal: one row for each model, its bar on a scale of standard deviations. */
   .insight .in-gauge .in-row { grid-template-columns: 1fr auto; }
   .insight .in-gauge .in-track { grid-column: 1 / 3; }
@@ -469,11 +470,12 @@ window.drawInsight = function (insight) {
   if (insight.valuation) drawValuation(insight.valuation);
   drawLines();
   for (const group of insight.fact_groups) {
-    $("in-facts").append(h("h3", {}, group.label), ...group.facts.map((fact) => h("div", { class: "in-fact" },
-      h("span", { class: "in-fact-topic" }, fact.label, fact.overdue ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null), h("ul", {}, ...fact.bullets.map((point) => h("li", {}, point))),
+    $("in-facts").append(h("h3", {}, group.label), ...group.topics.map((topic) => h("div", { class: "in-fact" },
+      h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null),
+      ...topic.facts.flatMap((fact) => [h("ul", {}, ...fact.bullets.map((point) => h("li", {}, point))),
       h("span", { class: "in-small" }, `As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `,
         fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "",
-        fact.next_release ? `Next release expected on ${dayText(fact.next_release)}. ` : "", source(fact.source)))));
+        fact.next_release ? `Next release expected on ${dayText(fact.next_release)}. ` : "", source(fact.source))]))));
   }
   const points = Object.entries(insight.points).map(([word, value]) => `${capital(word)} ${value > 0 ? "+" : value < 0 ? MINUS : ""}${Math.abs(value)}`).join(", ");
   $("in-method-words").textContent = `Each kind gets one word for each scenario: ${points}. The word says how the kind's buying power in `

@@ -103,16 +103,25 @@ class InsightPageTests(unittest.TestCase):
         data = insight_data(outlook(found))
         best = data["horizons"][0]["ranking"][0]
         self.assertEqual((best["asset"], best["rank"], best["scenario_score"], best["price_points"], best["score"]), ("bonds", 1, 0.2, 0.25, 0.45))
-        self.assertEqual([(group["label"], [fact["label"] for fact in group["facts"]]) for group in data["fact_groups"]],
+        self.assertEqual([(group["label"], [topic["label"] for topic in group["topics"]]) for group in data["fact_groups"]],
                          [("Prices", ["Oil", "Gold"]), ("Euro area", ["Inflation"])])
-        self.assertEqual([fact["stale"] for fact in data["fact_groups"][0]["facts"]], [False, True])
+        self.assertEqual([topic["facts"][0]["stale"] for topic in data["fact_groups"][0]["topics"]], [False, True])
+
+    def test_facts_of_one_name_are_one_topic_and_keep_their_own_date_and_source(self):
+        found = copy.deepcopy(MODEL)
+        found["facts"] += [{**found["facts"][0], "label": "Gold", "value": "3,000 an ounce"},
+                           {**found["facts"][0], "value": "Reserves: 40 days", "as_of": "2030-02-01", "source": "https://example.org/reserves"}]
+        oil, gold = insight_data(outlook(found))["fact_groups"][0]["topics"]
+        self.assertEqual((oil["label"], [(fact["bullets"], fact["as_of"]) for fact in oil["facts"]], gold["label"]),
+                         ("Oil", [(["90 a barrel"], "2030-03-01"), (["Reserves: 40 days"], "2030-02-01")], "Gold"))
+        self.assertEqual(oil["facts"][1]["source"], "https://example.org/reserves")
 
     def test_a_facts_value_becomes_bullet_points(self):
         self.assertEqual(bullets("40 tonnes in May 2030. Buyers: Poland 14.5, China 12. $3 billion in all; the rest is an estimate"),
                          ["40 tonnes in May 2030", "Buyers: Poland 14.5, China 12", "$3 billion in all", "The rest is an estimate"])
         self.assertEqual(bullets("about 90% of GDP (St. Louis Fed; updated in May. Final)"), ["About 90% of GDP (St. Louis Fed; updated in May. Final)"])
         self.assertEqual(bullets("the St. Louis series rose 2.5%."), ["The St. Louis series rose 2.5%"])
-        self.assertEqual(insight_data(outlook(copy.deepcopy(MODEL)))["fact_groups"][0]["facts"][0]["bullets"], ["90 a barrel"])
+        self.assertEqual(insight_data(outlook(copy.deepcopy(MODEL)))["fact_groups"][0]["topics"][0]["facts"][0]["bullets"], ["90 a barrel"])
 
     def test_bars_have_the_colors_of_gains_and_losses(self):
         self.assertEqual(insight_data(self.result)["colors"], {"up": HUES["aqua"], "down": HUES["red"]})

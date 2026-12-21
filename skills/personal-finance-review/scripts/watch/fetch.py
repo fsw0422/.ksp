@@ -96,7 +96,7 @@ def ecb(today):
 
 
 def eurostat(today):
-    what = {"eurostat_inflation_flash": "Euro-area inflation, first estimate", "eurostat_inflation": "Euro-area inflation, final",
+    what = {"eurostat_inflation": "Euro-area inflation, first estimate and final",
             "eurostat_unemployment": "Euro-area unemployment", "eurostat_gdp": "Euro-area growth"}
     return {}, {release: dated("Eurostat", what[release], EUROSTAT_PAGE, days, today) for release, days in releases.eurostat_days(text(EUROSTAT)).items()}
 

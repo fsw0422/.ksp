@@ -36,6 +36,7 @@ CALENDAR = "\r\n".join(["BEGIN:VCALENDAR",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300301", "SUMMARY:Flash estimate inflation euro area", "X-CATEGORY:Data release\\,Euro indicators release", "END:VEVENT",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300402", "SUMMARY:Flash estimate inflation euro area", "X-CATEGORY:Data release", "END:VEVENT",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300305", "SUMMARY:Unemployment", "X-CATEGORY:Statistics Explained", "END:VEVENT",
+                        "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300318", "SUMMARY:Inflation (HICP)", "X-CATEGORY:Euro indicators release", "END:VEVENT",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300307", "SUMMARY:GDP main aggregates and employment", "X-CATEGORY:Euro indicators release", "END:VEVENT",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300308", "SUMMARY:Building permits", "X-CATEGORY:Data release", "END:VEVENT"])
 
@@ -96,7 +97,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(releases.ecb_days(ECB_PAGE), ["2030-03-07"])
 
     def test_eurostats_calendar_gives_each_releases_days(self):
-        self.assertEqual(releases.eurostat_days(CALENDAR), {"eurostat_inflation_flash": ["2030-03-01", "2030-04-02"], "eurostat_inflation": [],
+        self.assertEqual(releases.eurostat_days(CALENDAR), {"eurostat_inflation": ["2030-03-01", "2030-03-18", "2030-04-02"],
                                                            "eurostat_unemployment": [], "eurostat_gdp": ["2030-03-07"]})
 
     def test_the_gold_councils_releases_go_by_the_dates_on_its_pages(self):

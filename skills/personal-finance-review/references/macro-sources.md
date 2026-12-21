@@ -53,7 +53,7 @@ World stocks and oil are measured by a fund, not by the index or the barrel, bec
 | --- | --- |
 | `fomc` | The Fed's meeting calendar, `https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm` |
 | `ecb_council` | The ECB's calendar of rate meetings. It lists only the meetings ahead |
-| `eurostat_inflation_flash`, `eurostat_inflation`, `eurostat_unemployment`, `eurostat_gdp` | Eurostat's release calendar |
+| `eurostat_inflation`, `eurostat_unemployment`, `eurostat_gdp` | Eurostat's release calendar. Inflation and growth count each estimate, so a fact takes the first one and then its corrections |
 | `bls_cpi`, `bls_jobs`, `bls_productivity` | The newest period in the BLS's data; its calendar refuses a shell |
 | `wgc_gold_reserves` | The date on the World Gold Council's page of reported gold by country, `https://www.gold.org/goldhub/data/gold-reserves-by-country`. It changes once a month, early in the month |
 | `wgc_gold_demand` | The newest quarterly report listed at `https://www.gold.org/goldhub/research/gold-demand-trends`, without those on one country |
@@ -80,7 +80,7 @@ Name whose figure it is in the value, and prefer a source that shows its method.
 
 ## Gold bought by central banks
 
-Two facts, because two different things are counted. Never add them up or compare one with the other.
+Two facts, because two different things are counted, both labeled "Central banks' gold buying" so the page shows them as one topic. Never add them up or compare one with the other.
 
 | Fact | `release` | What it counts | Read it from |
 | --- | --- | --- | --- |
