@@ -214,7 +214,7 @@ def pages_for(result, taxes=None, policy=None, insight=None, long_run=None):
 
     taxes, a tax breakdown result, adds a Taxes tab to the comparison page. policy, a file of policy notes, adds a card
     above the tabs with what changed in the chosen year. insight, an outlook result, adds the Portfolio and Insight
-    tabs at the very top. long_run, a result of long_run.py build, adds the card of world stocks and gold since 2001
+    tabs at the very top. long_run, a result of long_run.py build, adds the card of stocks and gold over the long run
     above the gain lines.
     """
     if is_outlook(result):

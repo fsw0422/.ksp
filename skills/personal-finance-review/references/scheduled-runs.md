@@ -146,7 +146,7 @@ Then fetch and rate the market valuation, as [market-valuation.md](market-valuat
 
 ### 4. Stocks and gold over the long run, once a month
 
-Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. While the saved histories reach last month, fetch goes nowhere, so this costs nothing on most days. The S&P 500's file can come some days later than the others, and fetch then goes online until it has come. Exit code 3 means a source failed and kept its saved months: go on, and report it.
+Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after the others, and the euro area's price index comes around the middle of the month; until then the graph ends at the last month all its lines have, and the figures after inflation at the last price index. Exit code 3 means a source failed and kept its saved months: go on, and report it.
 
 ### 5. Draw, update, report
 
@@ -248,7 +248,7 @@ Beside what [macro-outlook.md](macro-outlook.md) lists, a project with scheduled
 | --- | --- |
 | `comparisons/<name>/quotes-daily.json`, `model-input-daily.json`, `comparison-daily-after-tax.json` | The newest daily prices, input and result. Each run overwrites them; the dated results of each export stay |
 | `outlook/watch-series.json` | The newest fetched figures and release days |
-| `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of world stocks, gold, the euro's rate and the S&P 500, and the lines and figures built from them |
+| `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of world stocks, gold, the euro's rate, the S&P 500 and consumer prices, and the lines and figures built from them |
 | `outlook/latest-saved.json` | Also `last_weekly_search`, the commands of this run in `check`, and `result_before`, the latest result of an earlier day |
 | `source-inventory.json` | The files that were handled |
 
