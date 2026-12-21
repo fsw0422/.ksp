@@ -20,7 +20,8 @@ It needs matplotlib, which uv installs for the run. The result decides the chart
 - a money-use result (money_use.py): where-pay-went and social-insurance-by-part (pies);
 - an outlook (macro_outlook.py): the page insight.html and no pictures: kinds of assets ranked across scenarios, with
   the odds, the lines the check watches and the facts. With --insight outlook.json, a comparison's page
-  gets two tabs at the very top instead, Portfolio and Insight.
+  gets two tabs at the very top instead, Portfolio and Insight. With --long-run long-run.json, a comparison's page
+  shows world stocks, gold and an 80/20 mix of them since 2001 above the gain lines.
 Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
 """
 
@@ -45,15 +46,17 @@ def main(argv=None):
                                          "above the tabs of a comparison's page")
     parser.add_argument("--insight", help="An outlook result (macro_outlook.py): adds the Portfolio and Insight tabs at the "
                                           "very top of a comparison's page")
+    parser.add_argument("--long-run", help="A result of long_run.py build: adds world stocks and gold since 2001 above the gain "
+                                           "lines of a comparison's page")
     args = parser.parse_args(argv)
     try:
         result = json.loads(Path(args.result).expanduser().read_text(encoding="utf-8"))
         extras = {}
-        for name, does in (("taxes", "adds a tab to"), ("policy", "adds notes to"), ("insight", "adds a tab to")):
+        for name, does in (("taxes", "adds a tab to"), ("policy", "adds notes to"), ("insight", "adds a tab to"), ("long_run", "adds a chart to")):
             path = getattr(args, name)
             extras[name] = json.loads(Path(path).expanduser().read_text(encoding="utf-8")) if path else None
             if path and "views" not in result:
-                raise InputError(f"--{name} {does} a comparison's page; the first file must be a comparison")
+                raise InputError(f"--{name.replace('_', '-')} {does} a comparison's page; the first file must be a comparison")
         specs, pages = charts_for(result), pages_for(result, **extras)
         folder = Path(args.output_dir).expanduser()
         folder.mkdir(parents=True, exist_ok=True)

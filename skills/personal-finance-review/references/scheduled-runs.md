@@ -12,6 +12,7 @@ Every number in the examples here is made up.
 | Every weekday | The lines that a figure decides, the valuation card, the price yardsticks | By script |
 | Every weekday | The facts whose official release came out | The release calendar says which; one lookup each |
 | Every weekday | The lines that only news decides | One short search each |
+| Every weekday, going online only until the new month is out | World stocks and gold since 2001, by month | By script, as [long-run.md](long-run.md) says |
 | Monday, or 7 days after the last one, or when an alarm fired | The search for major things that no line covers; the facts with no release date | Searches |
 | On the first day of each quarter (`review.next_due`) | A full review of the odds | Judgment, with reasons |
 | When a tax document arrived | The Taxes tab | [tax-breakdown.md](tax-breakdown.md) |
@@ -47,8 +48,11 @@ flowchart TD
     Search --> Outlook[Run the outlook]
     Outlook --> Due{Review due?}
     Due -->|Yes| Review[Review the odds, with reasons]
-    Due -->|No| Page
-    Review --> Page[Draw the page, update it, report]
+    Review --> Long
+    Due -->|No| Long{A new month out for the long run?}
+    Long -->|Yes| History[Fetch and build world stocks and gold]
+    Long -->|No| Page
+    History --> Page[Draw the page, update it, report]
 ```
 
 ### 1. New files
@@ -140,9 +144,13 @@ Then fetch and rate the market valuation, as [market-valuation.md](market-valuat
 - **A fact that repeats a line's figure,** such as a country's extra yield, takes the line's newest reading and its source.
 - **A release day can slip,** such as in a government shutdown. The calendar only says when to expect a figure; the run always reads the source itself.
 
-### 4. Draw, update, report
+### 4. World stocks and gold, once a month
 
-Draw the page from the daily comparison, the saved tax breakdown and today's outlook, with the project's saved command. Update the private artifact, and save what `latest-saved.json` names.
+Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. While the saved histories reach last month, fetch goes nowhere, so this costs nothing on most days. Exit code 3 means a source failed and kept its saved months: go on, and report it.
+
+### 5. Draw, update, report
+
+Draw the page from the daily comparison, the saved tax breakdown, today's outlook and the long-run result, with the project's saved command. Update the private artifact, and save what `latest-saved.json` names.
 
 The report leads with what changed and stays short:
 
@@ -240,6 +248,7 @@ Beside what [macro-outlook.md](macro-outlook.md) lists, a project with scheduled
 | --- | --- |
 | `comparisons/<name>/quotes-daily.json`, `model-input-daily.json`, `comparison-daily-after-tax.json` | The newest daily prices, input and result. Each run overwrites them; the dated results of each export stay |
 | `outlook/watch-series.json` | The newest fetched figures and release days |
+| `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of world stocks, gold and the euro's rate, and the lines and figures built from them |
 | `outlook/latest-saved.json` | Also `last_weekly_search`, the commands of this run in `check`, and `result_before`, the latest result of an earlier day |
 | `source-inventory.json` | The files that were handled |
 

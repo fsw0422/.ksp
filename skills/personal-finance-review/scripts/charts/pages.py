@@ -15,6 +15,7 @@ from finance_checks import InputError, required_text
 from . import style
 from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
+from .long_run import long_run_data
 from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, forecast_rows, held_accounts, other_return_text,
                     held_pie, part_amount, return_text, tax_parts, years_of)
 
@@ -163,7 +164,7 @@ def ink(hue):
     return style.DARK_LABEL if hue in style.DARK_LABEL_ON else style.LABEL_ON_FILL
 
 
-def comparison_page_data(result, taxes=None, policy=None, insight=None):
+def comparison_page_data(result, taxes=None, policy=None, insight=None, long_run=None):
     """The gain lines, the gain by kind with what is inside each kind, and what each account holds, from the same
     specs as the pictures."""
     line, bars, *_ = comparison_charts(result)
@@ -191,6 +192,7 @@ def comparison_page_data(result, taxes=None, policy=None, insight=None):
         "policy": None if policy is None else policy_data(policy),
         "taxes_html": None if taxes is None else fill({**tax_page_data(taxes), "context": TAX_TAB_NOTE}),
         "insight": None if insight is None else insight_data(insight),
+        "long_run": None if long_run is None else long_run_data(long_run),
         "held": held_data(result),
     }
     if taxes is not None:
@@ -207,12 +209,13 @@ def fill(data, template=TEMPLATE, insight=False):
     return (with_view(page) if insight else page.replace(VIEW_PLACEHOLDER, "")).replace(PLACEHOLDER, text)
 
 
-def pages_for(result, taxes=None, policy=None, insight=None):
+def pages_for(result, taxes=None, policy=None, insight=None, long_run=None):
     """The interactive pages of a result: [{name, title, html}]. A tax breakdown, a comparison with gain by kind and an outlook have one.
 
     taxes, a tax breakdown result, adds a Taxes tab to the comparison page. policy, a file of policy notes, adds a card
     above the tabs with what changed in the chosen year. insight, an outlook result, adds the Portfolio and Insight
-    tabs at the very top.
+    tabs at the very top. long_run, a result of long_run.py build, adds the card of world stocks and gold since 2001
+    above the gain lines.
     """
     if is_outlook(result):
         data = insight_data(result)
@@ -220,7 +223,7 @@ def pages_for(result, taxes=None, policy=None, insight=None):
     if "views" in result:
         if not result.get("gain_by_group") or not result.get("month_end_series"):
             return []
-        data = comparison_page_data(result, taxes, policy, insight)
+        data = comparison_page_data(result, taxes, policy, insight, long_run)
         return [{"name": "comparison", "title": data["title"], "html": fill(data, COMPARISON_TEMPLATE, insight=insight is not None)}]
     if "by_kind" not in (result.get("breakdowns") or {}):
         return []
