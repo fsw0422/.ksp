@@ -13,7 +13,7 @@ Every number in the examples here is made up.
 | Every weekday | The facts whose official release came out | The release calendar says which; one lookup each |
 | Every weekday | The lines that only news decides | One short search each |
 | Monday, or 7 days after the last one, or when an alarm fired | The search for major things that no line covers; the facts with no release date | Searches |
-| When `review.next_due` has come | A full review of the odds | Judgment, with reasons |
+| On the first day of each quarter (`review.next_due`) | A full review of the odds | Judgment, with reasons |
 | When a tax document arrived | The Taxes tab | [tax-breakdown.md](tax-breakdown.md) |
 | Once a year | The price lines and middle values | A review, as [macro-outlook.md](macro-outlook.md) says |
 
@@ -213,7 +213,7 @@ Example: "Watch \"US inflation is above 5% for three months in a row\"? It would
 
 ## The review by calendar
 
-`review.every_months`, such as 3, gives `review.next_due`. Once that day has come, the outlook exits with code 3 until a review is dated. In that review:
+`review.every_months`, such as 3, gives `review.next_due`: the first day of the next quarter after the last review, so 1 January, 1 April, 1 July or 1 October. Once that day has come, the outlook exits with code 3 until a review is dated, so a quarter's first day on a weekend, such as Saturday 1 January 2028, is reviewed by the first run after it. A review between those days, such as one for a crossed line, does not move the next one. In that review:
 
 1. Argue each scenario's odds again from the facts as they are now, in steps of 5, and give each change a reason. "No change" needs a reason too.
 2. Write the move of every line that has stayed crossed into the reviewed odds, and propose to retire it.

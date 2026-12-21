@@ -194,6 +194,13 @@ window.drawInsight = function (insight) {
   const plainAll = (text) => String(text).replaceAll("-", MINUS);
   const capital = (word) => word[0].toUpperCase() + word.slice(1);
   const dayText = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // The days a review falls on, every some months from January: "On 1 Jan, 1 Apr, 1 Jul and 1 Oct" for 3.
+  const reviewDays = (months) => {
+    if (months === 1) return "On the first day of each month (the first run after, when that is a weekend)";
+    const days = MONTHS.filter((_, index) => index % months === 0).map((month) => `1 ${month}`);
+    return `On ${days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days.at(-1)}` : days[0]} (the first run after, when that is a weekend)`;
+  };
   /* A reading is of a day, a month or a quarter: 4 Mar 2030, Mar 2030, Q1 2030. */
   const whenText = (period) => period.length === 10 ? dayText(period) : period.includes("Q") ? `${period.slice(5)} ${period.slice(0, 4)}`
     : new Date(period + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -242,7 +249,7 @@ window.drawInsight = function (insight) {
         late ? "Overdue: a run needs the app open and the computer awake" : `${schedule.weekdays_at}, every weekday`, late ? "due" : null) : null,
       schedule ? tile("Next search for new lines", `${weekday(searchDay)} ${dayText(searchDay)}`, "Sooner if an alarm goes off") : null,
       changes.review_due ? tile("Next review of the odds", "Due now", "Why is under what changed, below", "due")
-        : tile("Next review of the odds", review.next_due ? `By ${weekday(review.next_due)} ${dayText(review.next_due)}` : "When a line calls for one",
+        : tile("Next review of the odds", review.next_due ? `${weekday(review.next_due)} ${dayText(review.next_due)}` : "When a line calls for one",
                "Sooner if a line without an agreed move is crossed"),
     ].filter(Boolean));
     if (!schedule) return;
@@ -250,7 +257,7 @@ window.drawInsight = function (insight) {
       `Every weekday at ${schedule.weekdays_at}: the portfolio's value at the newest closing prices, with the holdings and cash of the last export `
         + "taken as unchanged; each watched figure, the valuation card and the alarms; and one search for each line that only news decides.",
       "Each Monday, or sooner when an alarm goes off: a search for major things that no line covers. A new line is asked about in chat, and joins the list only once you agree there.",
-      `${review.every_months ? `Every ${review.every_months} months` : "When one is due"}, or sooner when a line without an agreed move is crossed: `
+      `${review.every_months ? reviewDays(review.every_months) : "When one is due"}, or sooner when a line without an agreed move is crossed: `
         + "a full review of the odds, the words and the lines, with its reasons. A crossed line with an agreed move shifts the odds at once, with no review.",
       "The tax figures: only when a new tax document arrives, such as the yearly payroll certificate.",
       "A run only reads. It never trades or opens the broker's app, so after you buy or sell, say so and sign in for a new export.",

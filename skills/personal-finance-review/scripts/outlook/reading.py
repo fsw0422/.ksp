@@ -18,7 +18,7 @@ CHECKED = ("news", "number", "release")  # how a line is checked: by a search, b
 SIDES = {"above": lambda value, level: value > level, "at_least": lambda value, level: value >= level,
          "below": lambda value, level: value < level, "at_most": lambda value, level: value <= level}
 PERIOD = re.compile(r"\d{4}(-\d{2}(-\d{2})?|-Q[1-4])")  # a day, a month or a quarter: 2030-03-04, 2030-03, 2030-Q1
-MOST_REVIEW_MONTHS = 12
+REVIEW_MONTHS = (1, 2, 3, 4, 6, 12)  # periods that fit a year, counted from January
 
 
 def day(value, label, latest=None):
@@ -239,29 +239,27 @@ def fact(raw, index, as_of):
     return found
 
 
-def months_later(start, months):
-    """The same day some months later, or that month's last day when it is shorter."""
-    month = start.month - 1 + months
-    year, month = start.year + month // 12, month % 12 + 1
-    for last in (start.day, 30, 29, 28):
-        try:
-            return date(year, month, last)
-        except ValueError:
-            continue
+def next_period_start(after, months):
+    """The first day of the next calendar period of some months after a day, counted from January.
+
+    With 3 months, that is the next 1 January, 1 April, 1 July or 1 October: after 21 December, 1 January."""
+    month = ((after.month - 1) // months + 1) * months
+    return date(after.year + month // 12, month % 12 + 1, 1)
 
 
 def review(raw, as_of):
     """The last time the odds and words were set, and why. A change to them needs a review dated the outlook's day.
 
-    `every_months` sets how often they are argued again in full, whatever happened; the next one is then due by `next_due`."""
+    `every_months` sets how often they are argued again in full, whatever happened: on the first day of each period of that many
+    months, counted from January, such as each quarter's first day for 3. `next_due` is the first such day after the last review."""
     if not isinstance(raw, dict) or not isinstance(raw.get("reasons"), list) or not raw["reasons"]:
         raise InputError("review: give its date and at least one reason")
     found = {"date": str(day(raw.get("date"), "review.date", as_of)),
              "reasons": [checks.required_text(reason, f"review.reasons[{index}]") for index, reason in enumerate(raw["reasons"])]}
     if raw.get("every_months") is not None:
-        if type(raw["every_months"]) is not int or not 1 <= raw["every_months"] <= MOST_REVIEW_MONTHS:
-            raise InputError(f"review.every_months: use a whole number from 1 to {MOST_REVIEW_MONTHS}")
-        found.update({"every_months": raw["every_months"], "next_due": str(months_later(date.fromisoformat(found["date"]), raw["every_months"]))})
+        if type(raw["every_months"]) is not int or raw["every_months"] not in REVIEW_MONTHS:
+            raise InputError(f"review.every_months: use one of {', '.join(map(str, REVIEW_MONTHS))}, so the periods fit a year")
+        found.update({"every_months": raw["every_months"], "next_due": str(next_period_start(date.fromisoformat(found["date"]), raw["every_months"]))})
     return found
 
 

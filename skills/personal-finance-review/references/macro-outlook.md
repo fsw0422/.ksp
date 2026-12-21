@@ -175,7 +175,7 @@ A **review** is due when:
 
 - a line was crossed or came off and has no agreed move,
 - the moves could not be applied, or
-- `review.next_due` has come: the day of the last review plus `review.every_months`.
+- `review.next_due` has come: the first day of the next period of `review.every_months` months after the last review, counted from January. With 3, that is the next 1 January, 1 April, 1 July or 1 October: a review on 21 December is due again on 1 January. `every_months` is one of 1, 2, 3, 4, 6 or 12, so the periods fit a year.
 
 It also runs whenever the user asks.
 

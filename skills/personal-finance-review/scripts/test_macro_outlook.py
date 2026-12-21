@@ -411,16 +411,19 @@ class ScheduleTests(unittest.TestCase):
     def test_a_review_is_due_by_the_calendar_too(self):
         quarterly = lambda **changes: model(review={"date": "2030-03-04", "reasons": ["First run."], "every_months": 3}, **changes)
         before = outlook(quarterly())
-        self.assertEqual(before["review"]["next_due"], "2030-06-04")
-        self.assertFalse(outlook(quarterly(as_of="2030-06-03"), before)["changes"]["review_due"])
-        due = outlook(quarterly(as_of="2030-06-04"), before)["changes"]
-        self.assertEqual((due["status"], due["review_reasons"]), ("review_due", ["The odds were last reviewed on 2030-03-04, and a review was due by 2030-06-04"]))
-        done = outlook(model(as_of="2030-06-04", review={"date": "2030-06-04", "reasons": ["Argued again; the odds stay."], "every_months": 3}), before)
-        self.assertEqual((done["changes"]["review_due"], done["review"]["next_due"]), (False, "2030-09-04"))
+        self.assertEqual(before["review"]["next_due"], "2030-04-01", "the first day of the next quarter")
+        self.assertFalse(outlook(quarterly(as_of="2030-03-31"), before)["changes"]["review_due"])
+        due = outlook(quarterly(as_of="2030-04-01"), before)["changes"]
+        self.assertEqual((due["status"], due["review_reasons"]), ("review_due", ["The odds were last reviewed on 2030-03-04, and a review was due by 2030-04-01"]))
+        done = outlook(model(as_of="2030-04-01", review={"date": "2030-04-01", "reasons": ["Argued again; the odds stay."], "every_months": 3}), before)
+        self.assertEqual((done["changes"]["review_due"], done["review"]["next_due"]), (False, "2030-07-01"))
 
-    def test_the_next_review_falls_on_a_real_day(self):
-        result = outlook(model(as_of="2030-12-31", review={"date": "2030-11-30", "reasons": ["First run."], "every_months": 3}))
-        self.assertEqual(result["review"]["next_due"], "2031-02-28")
+    def test_the_next_review_falls_on_the_first_day_of_a_period_counted_from_january(self):
+        next_due = lambda reviewed, months: outlook(model(as_of="2030-12-31", review={"date": reviewed, "reasons": ["First run."], "every_months": months}))["review"]["next_due"]
+        self.assertEqual([next_due("2030-12-21", 3), next_due("2030-06-30", 6), next_due("2030-07-01", 6), next_due("2030-05-05", 12), next_due("2030-12-31", 1)],
+                         ["2031-01-01", "2030-07-01", "2031-01-01", "2031-01-01", "2031-01-01"])
+        with self.assertRaisesRegex(InputError, "every_months: use one of 1, 2, 3, 4, 6, 12"):
+            outlook(model(review={"date": "2030-03-04", "reasons": ["First run."], "every_months": 5}))
 
     def test_an_alarm_fires_on_its_figure_and_never_moves_the_odds(self):
         alarm = {"id": "stocks_week", "label": "World stocks fall 7% or more in a week",
