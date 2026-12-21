@@ -45,7 +45,7 @@ Look up these twelve components. The table's last column is what each one decide
 | 8 | Wars, energy and trade | Conflicts, shipping routes, oil and gas prices, sanctions, tariffs | Supply shocks that keep inflation up |
 | 9 | The home region | Growth, central bank, weakest governments, elections | Risks close to the user's own money |
 | 10 | Rescue room | How far rates can fall and states can borrow, against the last crisis | Whether a bust gets bailed out, and at what price |
-| 11 | Market gauges | Yields above inflation, gold, oil, the dollar, bitcoin, and the cash that a large long-term investor holds, such as Berkshire Hathaway's cash and Treasury bills against its stocks | A cross-check, and the starting prices for the ranking |
+| 11 | Market gauges | Yields above inflation, gold and how much of it central banks buy, oil, the dollar, bitcoin, and the cash that a large long-term investor holds, such as Berkshire Hathaway's cash and Treasury bills against its stocks | A cross-check, and the starting prices for the ranking |
 | 12 | Official outlooks | IMF and central bank forecasts and their risk lists | A check on your own bias |
 
 Rules for every fact:

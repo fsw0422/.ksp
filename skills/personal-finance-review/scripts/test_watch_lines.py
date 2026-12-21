@@ -39,6 +39,13 @@ CALENDAR = "\r\n".join(["BEGIN:VCALENDAR",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300307", "SUMMARY:GDP main aggregates and employment", "X-CATEGORY:Euro indicators release", "END:VEVENT",
                         "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20300308", "SUMMARY:Building permits", "X-CATEGORY:Data release", "END:VEVENT"])
 
+GOLD_PAGE = """<span class="wgc-field wgc-field-publication-date">
+
+      <time datetime="2030-03-05T12:00:00Z" class="datetime">5 March, 2030</time>"""
+GOLD_REPORTS = "".join(f"""<article class="m-publication-card"> <a href="/goldhub/research/gold-demand-trends/gold-demand-trends-{name}"> <h3> A report </h3>
+<p>Buying rose 5% in 2 May countries.</p> <time class="plain">{day}</time> </a> </article>""" for name, day in (
+    ("india-focus-q4-2029", "20 February, 2030"), ("full-year-2029", "31 January, 2030"), ("q3-2029", "1 November, 2029")))
+
 
 def prices(*closes, start=date(2030, 3, 1)):
     """One close for each weekday from a Friday on, as justETF sends them, weekends repeated."""
@@ -91,6 +98,11 @@ class ReleaseTests(unittest.TestCase):
     def test_eurostats_calendar_gives_each_releases_days(self):
         self.assertEqual(releases.eurostat_days(CALENDAR), {"eurostat_inflation_flash": ["2030-03-01", "2030-04-02"], "eurostat_inflation": [],
                                                            "eurostat_unemployment": [], "eurostat_gdp": ["2030-03-07"]})
+
+    def test_the_gold_councils_releases_go_by_the_dates_on_its_pages(self):
+        self.assertEqual(releases.gold_reserve_days(GOLD_PAGE), ["2030-03-05"])
+        self.assertEqual(releases.gold_demand_days(GOLD_REPORTS), ["2029-11-01", "2030-01-31"])  # the report on one country is left out
+        self.assertEqual((releases.gold_reserve_days("<p>Moved.</p>"), releases.gold_demand_days("<p>Moved.</p>")), ([], []))
 
     def test_the_newest_release_and_the_next_one(self):
         days = ["2030-03-01", "2030-04-02"]
@@ -183,6 +195,14 @@ class FetchTests(unittest.TestCase):
         found = fetching.fetch(["spread", "council", "vix", "tides"], date(2030, 3, 11))
         self.assertEqual((list(found["series"]), list(found["releases"]), found["fetched_on"]), (["spread"], ["council"], "2030-03-11"))
         self.assertEqual(found["failed"], {"tides": "No source is known for it", "vix": "OSError('no answer')"})
+
+    def test_a_page_without_a_date_fails_instead_of_looking_like_no_news(self):
+        self.addCleanup(lambda read: setattr(fetching, "text", read), fetching.text)
+        fetching.text = {fetching.GOLD_RESERVES: GOLD_PAGE, fetching.GOLD_DEMAND: "<p>The page moved.</p>"}.get
+        found = fetching.fetch(["wgc_gold_reserves", "wgc_gold_demand"], date(2030, 3, 11))
+        self.assertEqual((found["releases"]["wgc_gold_reserves"]["latest"], found["releases"]["wgc_gold_reserves"]["next"]), ("2030-03-05", None))
+        self.assertEqual((list(found["releases"]), list(found["failed"])), (["wgc_gold_reserves"], ["wgc_gold_demand"]))
+        self.assertIn("No date found", found["failed"]["wgc_gold_demand"])
 
     def test_every_series_and_release_has_one_source(self):
         names = [name for names in self.sources.values() for name in names]

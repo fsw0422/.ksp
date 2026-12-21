@@ -1,5 +1,6 @@
 """When official figures come out: the release days of the publishers' own calendars. Every function here takes text
-that was already fetched. The BLS refuses a script its calendar, so its releases go by the newest period of its data."""
+that was already fetched. The BLS refuses a script its calendar, so its releases go by the newest period of its data.
+The World Gold Council has no calendar, so its releases go by the dates its own pages carry."""
 
 import calendar
 from datetime import date
@@ -40,6 +41,17 @@ def eurostat_days(text):
             if name.group(1).strip().replace("\\,", ",") in names:
                 found[release].add("-".join(day.groups()))
     return {release: sorted(days) for release, days in found.items()}
+
+
+def gold_reserve_days(page):
+    """The day the World Gold Council last updated its page of central banks' reported gold, which it does each month."""
+    return re.findall(r'field-publication-date">\s*<time datetime="(\d{4}-\d{2}-\d{2})', page)
+
+
+def gold_demand_days(page):
+    """The days its quarterly reports on all gold demand came out. Its reports on one country, such as India's, do not count."""
+    found = re.findall(r'/gold-demand-trends-(?:q[1-4]|full-year)-\d{4}">.*?<time[^>]*>\s*(\d{1,2}) ([A-Z][a-z]{2})[a-z]*,? (\d{4})', page, re.S)
+    return sorted({date(int(year), MONTH[name], int(day)).isoformat() for day, name, year in found})
 
 
 def around(days, today):

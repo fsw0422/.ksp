@@ -21,6 +21,8 @@ FOMC = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 ECB = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
 EUROSTAT = "https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=0"
 EUROSTAT_PAGE = "https://ec.europa.eu/eurostat/news/release-calendar"
+GOLD_RESERVES = "https://www.gold.org/goldhub/data/gold-reserves-by-country"
+GOLD_DEMAND = "https://www.gold.org/goldhub/research/gold-demand-trends"
 PRODUCTIVITY, PRICES, JOBS = "PRS85006091", "CUUR0000SA0", "CES0000000001"
 BLS_PAGES = {"cpi": "https://www.bls.gov/news.release/cpi.nr0.htm", "jobs": "https://www.bls.gov/news.release/empsit.nr0.htm",
              "productivity": "https://www.bls.gov/news.release/prod2.nr0.htm"}
@@ -99,10 +101,27 @@ def eurostat(today):
     return {}, {release: dated("Eurostat", what[release], EUROSTAT_PAGE, days, today) for release, days in releases.eurostat_days(text(EUROSTAT)).items()}
 
 
+def page_dates(what, page, read, today):
+    """A release that goes by the dates on the publisher's page. No date at all means that the page changed, so it fails
+    instead of looking as if nothing new came out."""
+    days = read(text(page))
+    if not days:
+        raise ValueError(f"No date found on {page}")
+    return dated("World Gold Council", what, page, days, today)
+
+
+def gold_reserves(today):
+    return {}, {"wgc_gold_reserves": page_dates("Central banks' reported gold buying, by month", GOLD_RESERVES, releases.gold_reserve_days, today)}
+
+
+def gold_demand(today):
+    return {}, {"wgc_gold_demand": page_dates("Central banks' gold buying with an estimate of what is not reported, by quarter", GOLD_DEMAND, releases.gold_demand_days, today)}
+
+
 # Which source gives which series and which release.
 SOURCES = {world: ("world_stocks_from_record", "world_stocks_week"), oil: ("oil_week",), vix: ("vix",), france_spread: ("france_spread",),
            euro_inflation: ("euro_inflation",), bls: ("us_productivity", "us_inflation", "bls_cpi", "bls_jobs", "bls_productivity"), fomc: ("fomc",),
-           ecb: ("ecb_council",), eurostat: tuple(releases.EUROSTAT)}
+           ecb: ("ecb_council",), eurostat: tuple(releases.EUROSTAT), gold_reserves: ("wgc_gold_reserves",), gold_demand: ("wgc_gold_demand",)}
 KNOWN = sorted(name for names in SOURCES.values() for name in names)
 
 

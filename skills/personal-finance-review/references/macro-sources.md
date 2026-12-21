@@ -55,6 +55,8 @@ World stocks and oil are measured by a fund, not by the index or the barrel, bec
 | `ecb_council` | The ECB's calendar of rate meetings. It lists only the meetings ahead |
 | `eurostat_inflation_flash`, `eurostat_inflation`, `eurostat_unemployment`, `eurostat_gdp` | Eurostat's release calendar |
 | `bls_cpi`, `bls_jobs`, `bls_productivity` | The newest period in the BLS's data; its calendar refuses a shell |
+| `wgc_gold_reserves` | The date on the World Gold Council's page of reported gold by country, `https://www.gold.org/goldhub/data/gold-reserves-by-country`. It changes once a month, early in the month |
+| `wgc_gold_demand` | The newest quarterly report listed at `https://www.gold.org/goldhub/research/gold-demand-trends`, without those on one country |
 
 US growth has no calendar a script can read, so its fact is looked up in the weekly part.
 
@@ -67,6 +69,7 @@ Name whose figure it is in the value, and prefer a source that shows its method.
 | Shipping through a strait | No office publishes daily crossings | A named tracker, and a second one when they differ |
 | Gas price (TTF) | A market price, set on an exchange | A named price page |
 | Gold price | The LBMA sets it, but its data refuses a shell | A named price page, or a gold fund's price from justETF, as [price-sources.md](price-sources.md) says |
+| Central banks' gold buying | Each bank reports its own gold to the IMF, some only months later, and much buying is never reported | The World Gold Council, named in the value. It is the gold miners' trade body, so say so where its view, not a count, is used. See [Gold bought by central banks](#gold-bought-by-central-banks) |
 | Oil price (Brent) | The EIA publishes it, but refuses a shell | A named price page |
 | Bitcoin | No official price | An exchange, such as Coinbase |
 | Price against 10 years of profits (CAPE) | Worked out by data firms | A named data page |
@@ -74,6 +77,20 @@ Name whose figure it is in the value, and prefer a source that shows its method.
 | Spending plans of the big AI builders | Each company's filing has its own, but the totals are estimates | The estimate's author, such as a bank, named in the value |
 | What markets expect for inflation | Worked out from swaps by banks | The bank, named in the value |
 | A government's or a leader's statement | The official site often refuses a shell | A news report that quotes it, with the date of the statement |
+
+## Gold bought by central banks
+
+Two facts, because two different things are counted. Never add them up or compare one with the other.
+
+| Fact | `release` | What it counts | Read it from |
+| --- | --- | --- | --- |
+| Reported buying | `wgc_gold_reserves` | What banks reported, by country, about a month late | The month's article on central banks, linked from `https://www.gold.org/goldhub/gold-focus`. The Council's own list of central bank research can miss it |
+| Full estimate | `wgc_gold_demand` | Reported and unreported buying, by quarter | The report's page on central banks, such as `https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks` |
+
+- **In the value:** the net tonnes and their month or quarter, the biggest buyers and sellers of the year so far, and for the estimate how much of it was reported.
+- **Check the year.** News sites mix up the same quarter of two years. On 21 Dec 2026 one gave 220 tonnes for a quarter whose report says 321; the lower figure was a year old.
+- **When the page has a new date but no new month,** because the article is not out yet, leave `release_taken` as it is: the next weekday looks again. When it was only a correction, set `release_taken` and keep the month.
+- **It moves no odds by itself.** Banks may buy out of fear of inflation, war or sanctions, or to hold fewer dollars, so it points to no single scenario.
 
 ## Sites that refuse a shell
 

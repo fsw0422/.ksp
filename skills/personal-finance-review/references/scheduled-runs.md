@@ -10,7 +10,7 @@ Every number in the examples here is made up.
 | --- | --- | --- |
 | Every weekday | The portfolio's value | The last export's holdings and cash, taken as unchanged, at new closing prices by script |
 | Every weekday | The lines that a figure decides, the valuation card, the price yardsticks | By script |
-| Every weekday | The facts whose official release came out | The release calendar says which; one lookup each |
+| Every weekday | The facts whose official release came out | The publisher's calendar, or the newest date in its data or on its page, says which; one lookup each |
 | Every weekday | The lines that only news decides | One short search each |
 | Every weekday, going online only until the new month is out | Stocks and gold over the long run, by month | By script, as [long-run.md](long-run.md) says |
 | Monday, or 7 days after the last one, or when an alarm fired | The search for major things that no line covers; the facts with no release date | Searches |
