@@ -4,8 +4,8 @@
   .insight { display: grid; gap: 20px; }
   .insight > * { min-width: 0; }
   @media (max-width: 480px) { .insight { gap: 12px; } }
-  .insight h1 { font-size: 20px; margin: 0; }
-  .insight h2 { font-size: 16px; margin: 0 0 2px; }
+  .insight h1 { font-size: 22px; margin: 0; }
+  .insight h2 { font-size: 19px; margin: 0 0 4px; }
   .insight h3 { font-size: 12px; margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--ink); font-weight: 700;
                text-transform: uppercase; letter-spacing: 0.07em; }
   .insight p { margin: 0; }
@@ -80,10 +80,12 @@
   .insight .in-events { list-style: none; padding-left: 0; }
   .insight .in-events li { padding: 8px 0; margin: 0; border-top: 1px solid var(--grid); }
   .insight .in-events h3 { margin: 22px 0 2px; }
-  /* A line's figure against its level: the bar is full when the line is crossed. */
-  .insight .in-reach { display: block; height: 5px; border-radius: 3px; background: var(--grid); margin: 4px 0 2px; max-width: 340px; overflow: hidden; }
-  .insight .in-reach > span { display: block; height: 100%; border-radius: 3px; background: var(--baseline); }
-  .insight .in-reach[data-met="true"] > span { background: #ec4647; }
+  /* How far a line's newest figure is from its level: blue while short of it, amber past it but not yet often enough
+     in a row, red once the line is crossed. */
+  .insight .in-gap { display: inline-block; margin: 3px 6px 3px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+                     color: var(--ink); border: 1px solid #257de0; background: rgba(37, 125, 224, 0.12); }
+  .insight .in-gap[data-state="past"] { border-color: #f2a600; background: rgba(242, 166, 0, 0.20); }
+  .insight .in-gap[data-state="crossed"] { border-color: #ec4647; background: rgba(236, 70, 71, 0.18); }
   .insight .in-fact { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; padding: 7px 0; border-top: 1px solid var(--grid);
                       font-size: 14px; line-height: 1.4; }
   .insight .in-fact-value { font-weight: 600; text-align: right; }
@@ -345,15 +347,24 @@ window.drawInsight = function (insight) {
   const moveText = (move) => Object.entries(move).map(([scenario, points]) => `${scenarioName[scenario]} ${points > 0 ? "+" : MINUS}${Math.abs(points)}`).join(", ");
   const amount = (value, unit) => plain(value) + (unit === "%" ? "%" : unit ? " " + unit : "");
 
-  /* One figure of a line or alarm: its newest reading, the level, and a bar that is full once the level is reached. */
+  /* How far the newest figure is from the line's level, in the figure's own unit: a percent's distance is in points. */
+  function gap(check, newest) {
+    const value = Number(newest.value), level = Number(check.level), up = check.side === "above" || check.side === "at_least";
+    const past = { above: value > level, at_least: value >= level, below: value < level, at_most: value <= level }[check.side];
+    const distance = Math.round(Math.abs(value - level) * 100) / 100;
+    const size = check.unit === "%" || check.unit === "points" ? `${distance} point${distance === 1 ? "" : "s"}` : String(distance);
+    if (check.met) return h("span", { class: "in-gap", "data-state": "crossed" }, `Crossed: ${size} past the line`);
+    if (past) return h("span", { class: "in-gap", "data-state": "past" }, `${size} past the line, ${check.in_a_row} of ${check.times} in a row`);
+    return h("span", { class: "in-gap", "data-state": "short" }, `${size} ${up ? "below" : "above"} the line`);
+  }
+
+  /* One figure of a line or alarm: its newest reading, the level, and how far the reading is from it. */
   function reading(check) {
-    const newest = check.recent[check.recent.length - 1], level = Number(check.level), up = check.side === "above" || check.side === "at_least";
+    const newest = check.recent[check.recent.length - 1];
     if (!newest) return h("span", { class: "in-small" }, `${check.what}: not read yet. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}.`);
-    const share = (up && level > 0) || (!up && level < 0) ? Math.max(0, Math.min(1, Number(newest.value) / level)) : null;
     return h("span", { class: "in-small" },
       `${check.what}: ${amount(newest.value, check.unit)} ${newest.date.length === 10 ? "on" : "in"} ${whenText(newest.date)}. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}`,
-      check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row. ` : ". ", source(check.source),
-      share === null ? null : h("span", { class: "in-reach", "data-met": String(check.met), "aria-hidden": "true" }, h("span", { style: `width: ${(100 * share).toFixed(1)}%` })));
+      check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row. ` : ". ", source(check.source), h("br"), gap(check, newest));
   }
 
   function line(event) {
