@@ -1,13 +1,14 @@
-"""Fetch and read the long histories: world stocks from MSCI, gold from the World Bank and the euro's dollar rate from the
-ECB. Reading needs only the standard library, but the World Bank's file is an Excel workbook, which needs openpyxl, and the
-ECB's servers need truststore. Nothing personal goes out: each request names a public address only."""
+"""Fetch and read the long histories: world stocks from MSCI, gold from the World Bank, the euro's dollar rate from the ECB
+and the S&P 500 from Shiller. Reading needs only the standard library, but the World Bank's file is an Excel workbook, which
+needs openpyxl, Shiller's is an old one, which needs xlrd, and the ECB's servers need truststore. Nothing personal goes out:
+each request names a public address only."""
 
 import io
 import json
 import re
 
 from finance_checks import InputError
-from valuation.sources import ECB, ecb_rows, get
+from valuation.sources import ECB, SHILLER_PAGE, ecb_rows, get, number, shiller_cells
 
 MSCI = ("https://app2.msci.com/products/service/index/indexmaster/getLevelDataForGraph?currency_symbol=EUR&index_variant=NETR"
         "&start_date=19970101&end_date={end}&data_frequency=END_OF_MONTH&index_codes=892400")
@@ -16,10 +17,13 @@ WORLD_BANK_PAGE = "https://www.worldbank.org/en/research/commodity-markets"
 ECB_MONTHS = "https://data.ecb.europa.eu/data/datasets/EXR/EXR.M.USD.EUR.SP00.A"
 WORLD_BANK_FILE = re.compile(r'https://thedocs\.worldbank\.org/[^"\'\s<>]+/CMO-Historical-Data-Monthly\.xlsx')
 MONTH = re.compile(r"\d{4}M\d{2}")
+SP500_FROM = "1960-01"  # the first month the World Bank has a gold price for
+NEEDS = "uv run --with openpyxl --with truststore --with xlrd"
 SOURCES = {
     "stocks": {"what": "World stocks: MSCI ACWI with net dividends reinvested, in euros, at each month's end", "source": MSCI_PAGE},
     "gold": {"what": "Gold: the World Bank's monthly average price in dollars (its Pink Sheet)", "source": WORLD_BANK_PAGE},
     "rates": {"what": "The euro's dollar rate: the ECB's monthly average", "source": ECB_MONTHS},
+    "sp500": {"what": "S&P 500: Shiller's monthly average price and dividends, in dollars", "source": SHILLER_PAGE},
 }
 
 
@@ -57,6 +61,23 @@ def gold_rows(rows):
     return found
 
 
+def sp500_rows(cells):
+    """The S&P 500's monthly average price and a year's dividends, as [{"month", "price", "dividend"}], from the rows of
+    Shiller's Data sheet. A dividend that is not out yet is None. The last row is the month in progress when he updated the
+    file, with one day's price, so it is left out."""
+    found = []
+    for cell in cells:
+        stamp = number(cell[0]) if cell else None
+        if not stamp or stamp < 1800 or len(cell) < 3 or number(cell[1]) is None:
+            continue
+        year = int(stamp)
+        found.append({"month": f"{year}-{round((stamp - year) * 100):02d}", "price": number(cell[1]), "dividend": number(cell[2])})
+    found = [row for row in found[:-1] if row["month"] >= SP500_FROM]
+    if not found:
+        raise InputError("Shiller's file has no months of the S&P 500")
+    return found
+
+
 def sheet_rows(content):
     from openpyxl import load_workbook  # only fetching needs it
     return list(load_workbook(io.BytesIO(content), read_only=True, data_only=True)["Monthly Prices"].iter_rows(values_only=True))
@@ -81,14 +102,18 @@ def rates(today):
     raise failed
 
 
+def sp500(today):
+    return {"months": sp500_rows(shiller_cells())}
+
+
 def fetch(today):
     """Each source's months with its address, or why it failed: a failed source keeps its last saved months (see long_run.py)."""
     found = {"fetched_on": str(today)}
-    for name, read in (("stocks", stocks), ("gold", gold), ("rates", rates)):
+    for name, read in (("stocks", stocks), ("gold", gold), ("rates", rates), ("sp500", sp500)):
         try:
             found[name] = {**SOURCES[name], **read(today)}
         except ImportError as exc:
-            found[name] = {**SOURCES[name], "failed": f"{exc.name} is missing: run with uv run --with openpyxl --with truststore"}
+            found[name] = {**SOURCES[name], "failed": f"{exc.name} is missing: run with {NEEDS}"}
         except (OSError, InputError, KeyError, ValueError) as exc:
             found[name] = {**SOURCES[name], "failed": repr(exc)}
     return found

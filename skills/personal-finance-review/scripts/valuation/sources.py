@@ -67,14 +67,19 @@ def shiller_rows(cells):
     return rows
 
 
-def shiller():
+def shiller_cells():
+    """The rows of the Data sheet in Shiller's file, as he publishes them."""
     import xlrd  # only this source needs it
 
     link = re.search(r'//[^"\']+/ie_data\.xls[^"\']*', get(SHILLER_PAGE).decode("utf-8", "replace"))
     if not link:
         raise InputError("Shiller's page no longer links ie_data.xls")
     sheet = xlrd.open_workbook(file_contents=get("https:" + link.group(0))).sheet_by_name("Data")
-    return {"source": SHILLER_PAGE, "rows": shiller_rows(sheet.row_values(index) for index in range(sheet.nrows))}
+    return [sheet.row_values(index) for index in range(sheet.nrows)]
+
+
+def shiller():
+    return {"source": SHILLER_PAGE, "rows": shiller_rows(shiller_cells())}
 
 
 def table(text):

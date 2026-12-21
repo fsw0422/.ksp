@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""World stocks, gold and an 80/20 mix of them since 2001, in euros, from first-hand monthly histories.
+"""Stocks and gold over the long run, from first-hand monthly histories: world stocks, gold and an 80/20 mix of them
+since 2001 in euros, and the S&P 500 with its dividends against gold since 1970 in dollars.
 
-    uv run --with openpyxl --with truststore scripts/long_run.py fetch --output long-run-series.json --keep-current
+    uv run --with openpyxl --with truststore --with xlrd scripts/long_run.py fetch --output long-run-series.json --keep-current
     python3 scripts/long_run.py build long-run-series.json --output long-run.json
 
-fetch downloads MSCI ACWI with net dividends in euros, the World Bank's gold price and the ECB's euro rate. With
---keep-current it fetches nothing while the saved file already reaches last month, so a weekday run can call it every
-day. A source that fails keeps its saved months, marked with the reason, and the exit code is 3. build works out the
-lines and figures and never looks anything up; draw_charts.py --long-run shows them above the gain lines. It describes
-the past in general, never what one person should buy or sell. See references/long-run.md.
+fetch downloads MSCI ACWI with net dividends in euros, the World Bank's gold price, the ECB's euro rate and Shiller's
+S&P 500 prices and dividends. With --keep-current it fetches nothing while the saved file already reaches last month,
+so a weekday run can call it every day. A source that fails keeps its saved months, marked with the reason, and the
+exit code is 3. build works out each view's lines and figures and never looks anything up; draw_charts.py --long-run
+shows them above the gain lines. It describes the past in general, never what one person should buy or sell. See
+references/long-run.md.
 """
 
 import argparse
