@@ -374,12 +374,9 @@ class LineTests(unittest.TestCase):
         retired["review"] = {"date": "2030-03-12", "reasons": ["The wide spread is built into the odds."]}
         self.assertEqual(self.odds(outlook(retired, crossed)), {"boom": 45, "bust": 35, "inflation": 20})
 
-    def test_at_most_fifteen_lines_are_watched(self):
-        many = [{**copy.deepcopy(SPREAD), "id": f"line_{number}"} for number in range(16)]
-        with self.assertRaises(InputError) as raised:
-            outlook(watching(*many))
-        self.assertIn("at most 15 lines", str(raised.exception))
-        outlook(watching(*many[:15], {**many[15], "proposed": True}))
+    def test_any_number_of_lines_may_be_watched(self):
+        many = [{**copy.deepcopy(SPREAD), "id": f"line_{number}"} for number in range(20)]
+        self.assertEqual(len(outlook(watching(*many))["events"]), 20)
 
     def test_a_line_says_how_it_is_checked(self):
         self.assertEqual((self.before["events"][0]["checked"], outlook(model())["events"][0]["checked"]), ("number", "news"))

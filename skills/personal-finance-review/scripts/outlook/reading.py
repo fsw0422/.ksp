@@ -18,7 +18,7 @@ CHECKED = ("news", "number", "release")  # how a line is checked: by a search, b
 SIDES = {"above": lambda value, level: value > level, "at_least": lambda value, level: value >= level,
          "below": lambda value, level: value < level, "at_most": lambda value, level: value <= level}
 PERIOD = re.compile(r"\d{4}(-\d{2}(-\d{2})?|-Q[1-4])")  # a day, a month or a quarter: 2030-03-04, 2030-03, 2030-Q1
-MOST_LINES, MOST_REVIEW_MONTHS = 15, 12
+MOST_REVIEW_MONTHS = 12
 
 
 def day(value, label, latest=None):
@@ -279,8 +279,6 @@ def read(model, valuation=None):
     ids_of(events, "events")
     ids_of(alarms, "alarms")
     lines = [event(raw, index, as_of, scenario_ids) for index, raw in enumerate(events)]
-    if sum(not line["proposed"] and not line["retired"] for line in lines) > MOST_LINES:
-        raise InputError(f"events: at most {MOST_LINES} lines are watched at a time; retire one before adding another")
     return {
         "as_of": str(as_of),
         "investor": {"currency": checks.required_text(investor.get("currency"), "investor.currency"),

@@ -190,12 +190,11 @@ Their levels are judgment: propose them, and add them once the user agrees.
 | Propose a new line | No | Yes | Yes |
 | Make a proposed line watched | Only with the user's OK | Only with the user's OK | Only with the user's OK |
 | Retire a line whose question is settled or whose source is gone | No | Yes | Yes |
-| Retire a line because the odds now include it, its scenario is gone, or the list is full | No | No | Propose it; retire with the user's OK |
+| Retire a line because the odds now include it, or its scenario is gone | No | No | Propose it; retire with the user's OK |
 | Change an agreed move, the odds or a word | No | No | Yes |
 
 - **Being quiet is no reason to retire.** A line that never crossed still guards its scenario.
 - **A line proposed to retire** says so in its `note`, such as "Proposed to retire: the odds include it since the review of 3 March", and the report repeats it until the user answers.
-- **At most 15 watched lines.** The script refuses more.
 - **Retired lines stay** in the input, on the page's "Retired lines" list, with their day and reason.
 
 ## The review by calendar

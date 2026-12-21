@@ -155,7 +155,7 @@ Three kinds score the same from the scenarios, so today's price alone sets them 
 
 The odds must not drift from check to check. So the input lists the **lines** the check watches (`events`), and the odds change in only two ways: by the **agreed move** of a crossed line, or in a **review**.
 
-- **A line** can be checked with yes or no, has a level to cross, and names the scenarios it moves. Example: "The strait is shut: no commercial ship crosses for a week. Would move: stagflation up." Watch 8 to 15 of them, with at least one for each scenario, and both directions where they exist.
+- **A line** can be checked with yes or no, has a level to cross, and names the scenarios it moves. Example: "The strait is shut: no commercial ship crosses for a week. Would move: stagflation up." Watch at least 8, with at least one for each scenario, and both directions where they exist. There is no upper limit, but each line that only news decides costs a search on every weekday run.
 - **How a line is checked** is its `checked`:
 
   | `checked` | Decided by | Example |
@@ -191,7 +191,7 @@ It also runs whenever the user asks.
 | Watched | `approved_on`, the day the user agreed | Yes |
 | Retired | `"retired": {"on": "2030-03-04", "reason": "The election was held."}` | No. It stays as a record |
 
-The script refuses a watched line that was deleted, a new watched line without `approved_on`, and more than 15 watched lines. A crossed line whose move is in the odds is retired only in a review dated that day. [scheduled-runs.md](scheduled-runs.md) says which run may do what.
+The script refuses a watched line that was deleted, and a new watched line without `approved_on`. A crossed line whose move is in the odds is retired only in a review dated that day. [scheduled-runs.md](scheduled-runs.md) says which run may do what.
 
 What only a review may change, and what every check may change:
 
