@@ -103,12 +103,12 @@
                      color: var(--ink); border: 1px solid #257de0; background: rgba(37, 125, 224, 0.12); }
   .insight .in-gap[data-state="past"] { border-color: #f2a600; background: rgba(242, 166, 0, 0.20); }
   .insight .in-gap[data-state="crossed"] { border-color: #ec4647; background: rgba(236, 70, 71, 0.18); }
-  /* A fact reads top to bottom: its topic, then for each source the bullet points, their date and the link. */
+  /* A fact reads top to bottom: its topic, its bullet points, then when it was checked and its sources. */
   .insight .in-fact { padding: 9px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.45; }
   .insight .in-fact-topic { font-weight: 600; }
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
-  .insight .in-fact .in-small + ul { margin-top: 8px; }  /* the next part of the same topic, from another source */
+  .insight .in-foot { margin-top: 3px; }  /* always the last line of a row; a topic with several sources has one each */
   /* How far US stocks are from normal: one row for each model, its bar on a scale of standard deviations. */
   .insight .in-gauge .in-row { grid-template-columns: 1fr auto; }
   .insight .in-gauge .in-track { grid-column: 1 / 3; }
@@ -205,6 +205,13 @@ window.drawInsight = function (insight) {
   const whenText = (period) => period.length === 10 ? dayText(period) : period.includes("Q") ? `${period.slice(5)} ${period.slice(0, 4)}`
     : new Date(period + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
   const source = (url) => url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "Source") : null;
+  /* The next weekday check and the next Monday search after the day of this outlook. */
+  const shift = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+  const next = (fits) => { let day = shift(insight.as_of, 1); while (!fits(new Date(day + "T00:00:00Z").getUTCDay())) day = shift(day, 1); return day; };
+  const checkDay = next((number) => number >= 1 && number <= 5), searchDay = next((number) => number === 1);
+  const nextCheck = (day) => insight.schedule ? `Next check on ${dayText(day)}. ` : "";
+  /* The last line of a row: when it was checked and how, when the next check comes, and its sources. */
+  const foot = (words, urls) => h("span", { class: "in-small in-foot" }, words, urls.some(Boolean) ? [...new Set(urls)].filter(Boolean).flatMap((url, index) => index ? [" · ", source(url)] : [source(url)]) : "No source to link.");
   const [coin, coins] = { EUR: ["euro", "euros"], USD: ["dollar", "dollars"], GBP: ["pound", "pounds"], CHF: ["franc", "francs"] }[insight.investor.currency]
     || [insight.investor.currency, insight.investor.currency];
   const scenarioName = Object.fromEntries(insight.scenarios.map((scenario) => [scenario.id, scenario.label]));
@@ -235,10 +242,7 @@ window.drawInsight = function (insight) {
      is past today says so, since a run needs the app open and the computer awake. */
   function drawWhen() {
     const schedule = insight.schedule, review = insight.review;
-    const shift = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
     const weekday = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
-    const next = (fits) => { let day = shift(insight.as_of, 1); while (!fits(new Date(day + "T00:00:00Z").getUTCDay())) day = shift(day, 1); return day; };
-    const checkDay = next((number) => number >= 1 && number <= 5), searchDay = next((number) => number === 1);
     const now = new Date(), today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
     const tile = (label, day, note, state) => h("div", { "data-state": state }, h("div", { class: "in-when-label" }, label),
       h("div", { class: "in-when-day" }, day), h("div", { class: "in-when-note" }, note));
@@ -414,7 +418,7 @@ window.drawInsight = function (insight) {
   }
 
   const SIDES = { above: "above", at_least: "at or above", below: "below", at_most: "at or below" };
-  const HOW = { number: "a figure, every weekday", release: "a figure, on its release day", news: "a search" };
+  const HOW = { number: "a figure", release: "a figure", news: "a search" };
   const moveText = (move) => Object.entries(move).map(([scenario, points]) => `${scenarioName[scenario]} ${points > 0 ? "+" : MINUS}${Math.abs(points)}`).join(", ");
   const amount = (value, unit) => plain(value) + (unit === "%" ? "%" : unit ? " " + unit : "");
 
@@ -435,7 +439,7 @@ window.drawInsight = function (insight) {
     if (!newest) return h("span", { class: "in-small" }, `${check.what}: not read yet. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}.`);
     return h("span", { class: "in-small" },
       `${check.what}: ${amount(newest.value, check.unit)} ${newest.date.length === 10 ? "on" : "in"} ${whenText(newest.date)}. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}`,
-      check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row. ` : ". ", source(check.source), h("br"), gap(check, newest));
+      check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row.` : ".", h("br"), gap(check, newest));
   }
 
   function line(event) {
@@ -445,15 +449,17 @@ window.drawInsight = function (insight) {
     return h("li", {}, h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
       event.unread ? h("span", { class: "in-tag", "data-level": "raised" }, "not read at this check") : null,
       (event.checks || []).map(reading),
-      h("span", { class: "in-small" }, `${state}. Would move: ${event.moves}. Checked by ${HOW[event.checked] || HOW.news}, last on ${dayText(event.checked_on)}. `, source(event.source)),
-      event.note ? h("span", { class: "in-small" }, event.note) : null);
+      h("span", { class: "in-small" }, `${state}. Would move: ${event.moves}.`),
+      event.note ? h("span", { class: "in-small" }, event.note) : null,
+      foot(`Checked by ${HOW[event.checked] || HOW.news} on ${dayText(event.checked_on)}. ${nextCheck(checkDay)}`, [event.source, ...(event.checks || []).map((check) => check.source)]));
   }
 
   function drawLines() {
     const retired = insight.events.filter((event) => event.retired);
     $("in-events").replaceChildren(...insight.events.filter((event) => !event.retired).map(line));
     $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
-      h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading))));
+      h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading),
+      foot(`${alarm.unread ? "Not read at this check" : `Checked by a figure on ${dayText(insight.as_of)}`}. ${nextCheck(checkDay)}`, alarm.checks.map((check) => check.source)))));
     $("in-alarms").hidden = !insight.alarms.length;
     $("in-retired-title").textContent = `Retired lines (${retired.length})`;
     $("in-retired").replaceChildren(...retired.map((event) => h("li", {}, h("strong", {}, event.label),
@@ -472,10 +478,11 @@ window.drawInsight = function (insight) {
   for (const group of insight.fact_groups) {
     $("in-facts").append(h("h3", {}, group.label), ...group.topics.map((topic) => h("div", { class: "in-fact" },
       h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null),
-      ...topic.facts.flatMap((fact) => [h("ul", {}, ...fact.bullets.map((point) => h("li", {}, point))),
-      h("span", { class: "in-small" }, `As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `,
-        fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "",
-        fact.next_release ? `Next release expected on ${dayText(fact.next_release)}. ` : "", source(fact.source))]))));
+      h("ul", {}, ...topic.facts.flatMap((fact) => fact.bullets.map((point) => h("li", {}, point)))),
+      ...topic.facts.map((fact) => foot((topic.facts.length > 1 ? `${fact.bullets[0].split(":")[0]}, as of` : "As of") + ` ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `
+        + (fact.checked_on ? `Checked on ${dayText(fact.checked_on)}. ` : "") + nextCheck(fact.release ? checkDay : searchDay)
+        + (fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "")
+        + (fact.next_release ? `New figure expected on ${dayText(fact.next_release)}. ` : ""), [fact.source])))));
   }
   const points = Object.entries(insight.points).map(([word, value]) => `${capital(word)} ${value > 0 ? "+" : value < 0 ? MINUS : ""}${Math.abs(value)}`).join(", ");
   $("in-method-words").textContent = `Each kind gets one word for each scenario: ${points}. The word says how the kind's buying power in `

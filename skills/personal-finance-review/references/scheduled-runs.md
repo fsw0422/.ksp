@@ -163,7 +163,7 @@ The report leads with what changed and stays short:
 
 Runs on a Monday, or when the last one was 7 or more days ago, or when an alarm fired.
 
-1. **Facts with no release date,** such as a boom's spending or ship crossings: look each one up again.
+1. **Facts with no release date,** such as a boom's spending or ship crossings: look each one up again, and set its `checked_on` to today, also when its figure is the same. One that could not be looked up keeps its day.
 2. **Search for major things that no line covers.** A thing counts only when it passes all three tests:
 
    | Test | Example that passes | Example that fails |

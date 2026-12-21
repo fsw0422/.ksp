@@ -65,6 +65,7 @@ def apply(model, fetched, last_search=None):
     for fact in model.get("facts") or []:
         if fact.get("release") in releases:
             release_days(fact, releases[fact["release"]], as_of)
+            fact["checked_on"] = as_of
     due = [{"label": fact["label"], "release": fact["release"], "out_since": fact["release_latest"], "has": fact.get("release_taken")}
            for fact in model.get("facts") or [] if fact.get("release") and fact.get("release_latest") and fact.get("release_taken") != fact["release_latest"]]
     today = date.fromisoformat(as_of)

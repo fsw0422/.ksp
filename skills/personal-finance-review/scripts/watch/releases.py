@@ -54,6 +54,12 @@ def gold_demand_days(page):
     return sorted({date(int(year), MONTH[name], int(day)).isoformat() for day, name, year in found})
 
 
+def filing_days(company, forms):
+    """The days a company filed one of these forms, from the SEC's list of its filings. Amendments are forms of their own."""
+    filed = company["filings"]["recent"]
+    return sorted({day for form, day in zip(filed["form"], filed["filingDate"]) if form in forms})
+
+
 def around(days, today):
     """The newest release day up to today and the first one after it; either can be missing."""
     today = today.isoformat()

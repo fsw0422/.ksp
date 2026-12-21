@@ -231,6 +231,8 @@ def fact(raw, index, as_of):
     found = {"group": checks.required_text(raw.get("group"), f"{label}.group"), "label": checks.required_text(raw.get("label"), f"{label}.label"),
              "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
              "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True}
+    if raw.get("checked_on"):
+        found["checked_on"] = str(day(raw["checked_on"], f"{label}.checked_on", as_of))
     if raw.get("release"):
         latest = raw.get("release_latest") or None
         found.update({"release": checks.required_text(raw["release"], f"{label}.release"), "release_taken": raw.get("release_taken") or None,

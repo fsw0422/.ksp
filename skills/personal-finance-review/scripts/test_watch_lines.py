@@ -105,6 +105,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(releases.gold_demand_days(GOLD_REPORTS), ["2029-11-01", "2030-01-31"])  # the report on one country is left out
         self.assertEqual((releases.gold_reserve_days("<p>Moved.</p>"), releases.gold_demand_days("<p>Moved.</p>")), ([], []))
 
+    def test_a_companys_filings_go_by_the_day_and_the_form(self):
+        company = {"filings": {"recent": {"form": ["13F-HR", "10-Q", "13F-HR/A", "13F-HR"], "filingDate": ["2030-02-14", "2030-02-04", "2030-01-10", "2029-11-14"]}}}
+        self.assertEqual((releases.filing_days(company, ("13F-HR",)), releases.filing_days(company, ("10-Q", "10-K"))), (["2029-11-14", "2030-02-14"], ["2030-02-04"]))
+
     def test_the_newest_release_and_the_next_one(self):
         days = ["2030-03-01", "2030-04-02"]
         self.assertEqual((releases.around(days, date(2030, 3, 1)), releases.around(days, date(2030, 2, 1)), releases.around(days, date(2030, 5, 1))),
@@ -168,6 +172,12 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(report["facts_to_look_up"], [{"label": "Rate", "release": "council", "out_since": "2030-03-07", "has": "2030-01-30"},
                                                       {"label": "Jobs", "release": "jobs", "out_since": "2030-02", "has": "2030-01"}])
         self.assertEqual([fact.get("overdue") for fact in outlook(model)["facts"]], [False, True, True, None])
+        self.assertEqual([fact.get("checked_on") for fact in model["facts"]], ["2030-03-11"] * 3 + [None])  # the last one waits for the weekly look-up
+
+    def test_a_fact_whose_calendar_was_not_read_keeps_its_check_day(self):
+        found = watching()
+        found["facts"][0]["checked_on"] = "2030-03-08"
+        self.assertEqual(apply(found, fetched(releases={}))[0]["facts"][0]["checked_on"], "2030-03-08")
 
     def test_the_weekly_search_is_due_on_mondays_and_after_a_week(self):
         due = lambda as_of, last: apply({**watching(), "as_of": as_of}, fetched(), last)[1]["weekly_search"]

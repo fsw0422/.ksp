@@ -23,6 +23,7 @@ EUROSTAT = "https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&categor
 EUROSTAT_PAGE = "https://ec.europa.eu/eurostat/news/release-calendar"
 GOLD_RESERVES = "https://www.gold.org/goldhub/data/gold-reserves-by-country"
 GOLD_DEMAND = "https://www.gold.org/goldhub/research/gold-demand-trends"
+BERKSHIRE = "https://data.sec.gov/submissions/CIK0001067983.json"
 PRODUCTIVITY, PRICES, JOBS = "PRS85006091", "CUUR0000SA0", "CES0000000001"
 BLS_PAGES = {"cpi": "https://www.bls.gov/news.release/cpi.nr0.htm", "jobs": "https://www.bls.gov/news.release/empsit.nr0.htm",
              "productivity": "https://www.bls.gov/news.release/prod2.nr0.htm"}
@@ -118,10 +119,18 @@ def gold_demand(today):
     return {}, {"wgc_gold_demand": page_dates("Central banks' gold buying with an estimate of what is not reported, by quarter", GOLD_DEMAND, releases.gold_demand_days, today)}
 
 
+def berkshire(today):
+    company = json.loads(text(BERKSHIRE))
+    filed = lambda what, *forms: dated("SEC", what, BERKSHIRE, releases.filing_days(company, forms), today)
+    return {}, {"brk_report": filed("Berkshire Hathaway's quarterly or yearly report", "10-Q", "10-K"),
+                "brk_holdings": filed("Berkshire Hathaway's US-listed stocks, by quarter", "13F-HR")}
+
+
 # Which source gives which series and which release.
 SOURCES = {world: ("world_stocks_from_record", "world_stocks_week"), oil: ("oil_week",), vix: ("vix",), france_spread: ("france_spread",),
            euro_inflation: ("euro_inflation",), bls: ("us_productivity", "us_inflation", "bls_cpi", "bls_jobs", "bls_productivity"), fomc: ("fomc",),
-           ecb: ("ecb_council",), eurostat: tuple(releases.EUROSTAT), gold_reserves: ("wgc_gold_reserves",), gold_demand: ("wgc_gold_demand",)}
+           ecb: ("ecb_council",), eurostat: tuple(releases.EUROSTAT), gold_reserves: ("wgc_gold_reserves",), gold_demand: ("wgc_gold_demand",),
+           berkshire: ("brk_report", "brk_holdings")}
 KNOWN = sorted(name for names in SOURCES.values() for name in names)
 
 
