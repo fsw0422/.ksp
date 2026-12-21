@@ -45,7 +45,7 @@ Look up these twelve components. The table's last column is what each one decide
 | 8 | Wars, energy and trade | Conflicts, shipping routes, oil and gas prices, sanctions, tariffs | Supply shocks that keep inflation up |
 | 9 | The home region | Growth, central bank, weakest governments, elections | Risks close to the user's own money |
 | 10 | Rescue room | How far rates can fall and states can borrow, against the last crisis | Whether a bust gets bailed out, and at what price |
-| 11 | Market gauges | Yields above inflation, gold and how much of it central banks buy, oil, the dollar, bitcoin, and the cash that a large long-term investor holds, such as Berkshire Hathaway's cash and Treasury bills against its stocks, and its largest holdings in % | A cross-check, and the starting prices for the ranking |
+| 11 | Market gauges | Yields above inflation, gold and how much of it central banks buy, oil, the dollar, bitcoin, and the cash that a large long-term investor holds, such as Berkshire Hathaway's stocks against its cash and Treasury bills, in % | A cross-check, and the starting prices for the ranking |
 | 12 | Official outlooks | IMF and central bank forecasts and their risk lists | A check on your own bias |
 
 Rules for every fact:
@@ -53,7 +53,7 @@ Rules for every fact:
 - **Looked up on the day.** Every figure has its date and an `https` source, and none comes from memory. Take it from the office that publishes it, as [macro-sources.md](macro-sources.md) lists, such as the BLS for US inflation; a news story or a data site only where that list names none. When a figure is someone's estimate, name them in the value, such as "about 36% borrowed (bank estimate)".
 - **Dated honestly.** `as_of` is the day the figure is of, or was published. When a page prints no date, use the day it was read and say so in the value.
 - **Disagreement is shown.** Example: "about 122 to 126% of GDP, by source".
-- **A company's own figures come from its filing.** Example: Berkshire Hathaway's cash from its latest quarterly report, through the SEC's data service (`data.sec.gov`), with news coverage only for a line the data service lacks, and said so.
+- **A company's own figures come from its filing.** Example: Berkshire Hathaway's cash and Treasury bills from the balance sheet of its latest quarterly report.
 - **Missing facts are added.** Example: the user did not list stock prices, but they matter most over ten years.
 - **Nothing personal goes out.** A search or a fetched address holds public terms only, never the user's name, holdings or amounts.
 

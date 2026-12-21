@@ -55,7 +55,7 @@ World stocks and oil are measured by a fund, not by the index or the barrel, bec
 | `ecb_council` | The ECB's calendar of rate meetings. It lists only the meetings ahead |
 | `eurostat_inflation`, `eurostat_unemployment`, `eurostat_gdp` | Eurostat's release calendar. Inflation and growth count each estimate, so a fact takes the first one and then its corrections |
 | `bls_cpi`, `bls_jobs`, `bls_productivity` | The newest period in the BLS's data; its calendar refuses a shell |
-| `brk_report`, `brk_holdings` | The SEC's list of Berkshire Hathaway's filings, `https://data.sec.gov/submissions/CIK0001067983.json`: its reports (10-Q, 10-K) and its holdings (13F-HR, about 45 days after each quarter) |
+| `brk_report` | The SEC's list of Berkshire Hathaway's filings, `https://data.sec.gov/submissions/CIK0001067983.json`: its reports (10-Q, 10-K) |
 | `wgc_gold_reserves` | The date on the World Gold Council's page of reported gold by country, `https://www.gold.org/goldhub/data/gold-reserves-by-country`. It changes once a month, early in the month |
 | `wgc_gold_demand` | The newest quarterly report listed at `https://www.gold.org/goldhub/research/gold-demand-trends`, without those on one country |
 
@@ -71,7 +71,7 @@ Name whose figure it is in the value, and prefer a source that shows its method.
 | Gas price (TTF) | A market price, set on an exchange | A named price page |
 | Gold price | The LBMA sets it, but its data refuses a shell | A named price page, or a gold fund's price from justETF, as [price-sources.md](price-sources.md) says |
 | Central banks' gold buying | Each bank reports its own gold to the IMF, some only months later, and much buying is never reported | The World Gold Council, named in the value. It is the gold miners' trade body, so say so where its view, not a count, is used. See [Gold bought by central banks](#gold-bought-by-central-banks) |
-| A large investor's holdings in % | The filing (13F-HR) is on `www.sec.gov`, which refuses a shell | `https://13f.info`, checked against `https://www.dataroma.com`. Add up a company's share classes, such as Alphabet's two. Say that the filing covers US-listed stocks only |
+| Berkshire Hathaway's stocks against its cash and Treasury bills | Its own reports, such as `https://www.berkshirehathaway.com/qtrly/3rdqtr26.pdf`, on the balance sheet. The first-quarter report also gives the year-end before | Stocks: "Investments in equity securities", which leaves out the stakes it counts separately (Kraft Heinz, Occidental). Cash: both lines of cash and the Treasury bills, less the bills not yet paid for. Give each side's share of the two together |
 | Oil price (Brent) | The EIA publishes it, but refuses a shell | A named price page |
 | Bitcoin | No official price | An exchange, such as Coinbase |
 | Price against 10 years of profits (CAPE) | Worked out by data firms | A named data page |

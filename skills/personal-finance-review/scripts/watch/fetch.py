@@ -121,16 +121,15 @@ def gold_demand(today):
 
 def berkshire(today):
     company = json.loads(text(BERKSHIRE))
-    filed = lambda what, *forms: dated("SEC", what, BERKSHIRE, releases.filing_days(company, forms), today)
-    return {}, {"brk_report": filed("Berkshire Hathaway's quarterly or yearly report", "10-Q", "10-K"),
-                "brk_holdings": filed("Berkshire Hathaway's US-listed stocks, by quarter", "13F-HR")}
+    days = releases.filing_days(company, ("10-Q", "10-K"))
+    return {}, {"brk_report": dated("SEC", "Berkshire Hathaway's quarterly or yearly report", BERKSHIRE, days, today)}
 
 
 # Which source gives which series and which release.
 SOURCES = {world: ("world_stocks_from_record", "world_stocks_week"), oil: ("oil_week",), vix: ("vix",), france_spread: ("france_spread",),
            euro_inflation: ("euro_inflation",), bls: ("us_productivity", "us_inflation", "bls_cpi", "bls_jobs", "bls_productivity"), fomc: ("fomc",),
            ecb: ("ecb_council",), eurostat: tuple(releases.EUROSTAT), gold_reserves: ("wgc_gold_reserves",), gold_demand: ("wgc_gold_demand",),
-           berkshire: ("brk_report", "brk_holdings")}
+           berkshire: ("brk_report",)}
 KNOWN = sorted(name for names in SOURCES.values() for name in names)
 
 
