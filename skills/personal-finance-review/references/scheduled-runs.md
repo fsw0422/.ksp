@@ -148,7 +148,7 @@ The report leads with what changed and stays short:
 
 - **Portfolio:** the value and the day, and what it stands on, such as "holdings and cash of the export of 14 Dec, taken as unchanged, at prices of 18 Dec".
 - **Insight:** each line that crossed or came off, with its agreed move; each fact that changed; a fired alarm; a review, with its reasons.
-- **Waiting for the user:** proposed lines, lines proposed to retire, a new export, a tax document that needs a decision.
+- **Questions for the user,** last: a yes-or-no question for each proposed line, with what it would watch and which way it would move the odds, and each line proposed to retire. Then a new export or a tax document that needs a decision.
 - **What failed,** by part and source.
 
 ## The Monday part
@@ -165,7 +165,7 @@ Runs on a Monday, or when the last one was 7 or more days ago, or when an alarm 
    | Yes or no, or a number, can check it | "The ceasefire is signed" | "Tensions rise" |
 
 3. **What to do with one that passes:**
-   - **It might happen:** add it as a line with `"proposed": true`. It counts for nothing until the user agrees; then set `approved_on` and drop `proposed`.
+   - **It might happen:** add it as a line with `"proposed": true`, and ask about it in the report. It counts for nothing and stays off the page until the user answers, as [The user's answer](#the-users-answer) says.
    - **It already happened:** add it as a proposed line that is crossed, with its source, and review the odds in the same run, with it as the reason.
 4. **Retire by rule** a line whose question is settled for good, such as an election that was held, or whose source is gone with no other: give it `retired` with the day and the reason. A crossed line whose move is in the odds is retired only in a review, which first writes that move into the reviewed odds, so they do not jump back.
 5. Save the day as `last_weekly_search` in the outlook's `latest-saved.json`.
@@ -188,7 +188,7 @@ Their levels are judgment: propose them, and add them once the user agrees.
 | Mark a line crossed or no longer crossed | Yes | Yes | Yes |
 | Apply or take back its agreed move | By rule, in the script | By rule | By rule |
 | Propose a new line | No | Yes | Yes |
-| Make a proposed line watched | Only with the user's OK | Only with the user's OK | Only with the user's OK |
+| Make a proposed line watched, or drop it | Only on the user's answer in chat | Only on the user's answer in chat | Only on the user's answer in chat |
 | Retire a line whose question is settled or whose source is gone | No | Yes | Yes |
 | Retire a line because the odds now include it, or its scenario is gone | No | No | Propose it; retire with the user's OK |
 | Change an agreed move, the odds or a word | No | No | Yes |
@@ -196,6 +196,20 @@ Their levels are judgment: propose them, and add them once the user agrees.
 - **Being quiet is no reason to retire.** A line that never crossed still guards its scenario.
 - **A line proposed to retire** says so in its `note`, such as "Proposed to retire: the odds include it since the review of 3 March", and the report repeats it until the user answers.
 - **Retired lines stay** in the input, on the page's "Retired lines" list, with their day and reason.
+
+## The user's answer
+
+A proposed line is never shown on the page. The report asks about it, and the session that asked acts on the user's answer there:
+
+| The user says | Do |
+| --- | --- |
+| Yes | Set `approved_on` to the day of the answer and drop `proposed`. It counts from then on. |
+| No | Delete the line from the input, and write in `outlook/decisions.md` that the user declined it, and on which day. Propose it again only when something new changes the case, and say what. |
+| Nothing yet | Leave it proposed, and ask again in the next run's report. |
+
+Then run `macro_outlook.py` again with the same `--previous`, draw the page and update the artifact, so the watched list shows the answer. An answer only adds or drops a line: a move for it is set only in a review.
+
+Example: "Watch \"US inflation is above 5% for three months in a row\"? It would lean toward Stagflation decade." If the user says yes on 22 Dec 2026, the line gets `"approved_on": "2026-12-22"`.
 
 ## The review by calendar
 

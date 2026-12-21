@@ -187,7 +187,7 @@ It also runs whenever the user asks.
 
 | A line is | In the input | Counts |
 | --- | --- | --- |
-| Proposed | `"proposed": true` | No. It waits for the user's OK |
+| Proposed | `"proposed": true` | No. It stays off the page, and the run asks the user about it in chat |
 | Watched | `approved_on`, the day the user agreed | Yes |
 | Retired | `"retired": {"on": "2030-03-04", "reason": "The election was held."}` | No. It stays as a record |
 
@@ -364,7 +364,7 @@ Keep it short, and lead with what changed:
 - **The status in words.** Example: "Nothing changed since 4 March", or "Big change: a line was crossed, and gold moved from rank 2 to rank 5 over 10 years".
 - **Each line that was crossed or came off,** its agreed move and the odds after it. For one without an agreed move, how the review moved the odds, and why.
 - **Each price label that flipped and each rank that moved,** by horizon.
-- **What waits for the user:** proposed lines, and lines proposed to retire.
+- **Questions for the user:** a yes-or-no question for each proposed line, and each line proposed to retire. [scheduled-runs.md](scheduled-runs.md#the-users-answer) says what each answer does.
 - **Facts that were not found again,** and lines whose figure could not be read.
 - **The limits,** in one line: the odds are judgment, and a score measures fit, not return.
 

@@ -160,7 +160,6 @@
     <p class="in-sub">Each line is checked on a schedule: a figure every weekday or on its release day, and news by a search. A crossed line moves the odds by the move agreed for it beforehand, and the move comes off when the line is no longer crossed. A line without an agreed move makes a review due.</p>
     <ul class="in-list in-events" id="in-events"></ul>
     <div class="in-events" id="in-alarms" hidden><h3>Alarms that bring the weekly search forward</h3><ul class="in-list in-events" id="in-alarm-list"></ul></div>
-    <details class="in-review" id="in-proposed-box" hidden><summary id="in-proposed-title"></summary><ul class="in-list" id="in-proposed"></ul></details>
     <details class="in-review" id="in-retired-box" hidden><summary id="in-retired-title"></summary><ul class="in-list" id="in-retired"></ul></details>
   </section>
   <section class="card" aria-label="Facts">
@@ -250,7 +249,7 @@ window.drawInsight = function (insight) {
     for (const line of [
       `Every weekday at ${schedule.weekdays_at}: the portfolio's value at the newest closing prices, with the holdings and cash of the last export `
         + "taken as unchanged; each watched figure, the valuation card and the alarms; and one search for each line that only news decides.",
-      "Each Monday, or sooner when an alarm goes off: a search for major things that no line covers. A new line joins the list only after your OK.",
+      "Each Monday, or sooner when an alarm goes off: a search for major things that no line covers. A new line is asked about in chat, and joins the list only once you agree there.",
       `${review.every_months ? `Every ${review.every_months} months` : "When one is due"}, or sooner when a line without an agreed move is crossed: `
         + "a full review of the odds, the words and the lines, with its reasons. A crossed line with an agreed move shifts the odds at once, with no review.",
       "The tax figures: only when a new tax document arrives, such as the yearly payroll certificate.",
@@ -444,16 +443,11 @@ window.drawInsight = function (insight) {
   }
 
   function drawLines() {
-    const proposed = insight.events.filter((event) => event.proposed), retired = insight.events.filter((event) => event.retired);
-    $("in-events").replaceChildren(...insight.events.filter((event) => !event.proposed && !event.retired).map(line));
+    const retired = insight.events.filter((event) => event.retired);
+    $("in-events").replaceChildren(...insight.events.filter((event) => !event.retired).map(line));
     $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
       h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading))));
     $("in-alarms").hidden = !insight.alarms.length;
-    $("in-proposed-title").textContent = `Proposed lines, waiting for your OK (${proposed.length})`;
-    $("in-proposed").replaceChildren(...proposed.map((event) => h("li", {}, h("strong", {}, event.label),
-      h("span", { class: "in-small" }, `Would move: ${event.moves}. ${event.move ? `Proposed move: ${moveText(event.move)}. ` : ""}It counts only once you agree.`),
-      event.note ? h("span", { class: "in-small" }, event.note) : null)));
-    $("in-proposed-box").hidden = !proposed.length;
     $("in-retired-title").textContent = `Retired lines (${retired.length})`;
     $("in-retired").replaceChildren(...retired.map((event) => h("li", {}, h("strong", {}, event.label),
       h("span", { class: "in-small" }, `Retired on ${dayText(event.retired.on)}: ${event.retired.reason}`))));

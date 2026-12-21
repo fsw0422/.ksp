@@ -60,15 +60,16 @@ class InsightPageTests(unittest.TestCase):
                                       {**SPREAD, "id": "old_line", "retired": {"on": "2030-03-01", "reason": "Merged."}}), "150", "210")
         found["alarms"] = [{"id": "swings", "label": "Swings above 35", "checks": [{"series": "swings", "above": "35"}]}]
         data = insight_data(outlook(found))
-        self.assertEqual([(event["id"], event["happened"], event["proposed"], bool(event["retired"])) for event in data["events"]],
-                         [("spread_wide", True, False, False), ("court_rules", False, True, False), ("old_line", False, False, True)])
+        self.assertEqual([(event["id"], event["happened"], bool(event["retired"])) for event in data["events"]],
+                         [("spread_wide", True, False), ("old_line", False, True)], "a proposed line is asked about in chat, not shown")
         self.assertEqual((data["moves"]["applied"][0]["text"], data["horizons"][0]["odds"]["bust"], data["horizons"][0]["base_odds"]["bust"]), ("Boom -5, Bust +5", 35, 30))
         self.assertEqual((data["alarms"][0]["fired"], data["alarms"][0]["unread"], data["events"][0]["since"]), (False, True, "2030-03-04"))
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
-        for text in ("<h2>What the check watches</h2>", "Proposed lines, waiting for your OK", "Retired lines (", "Alarms that bring the weekly search forward",
+        for text in ("<h2>What the check watches</h2>", "Retired lines (", "Alarms that bring the weekly search forward",
                      "% as reviewed", "newer figure out", "Next release expected on", "Next review of the odds", "How the updates work"):
             self.assertIn(text, view)
-        self.assertNotIn("What would trigger a review", view)
+        for text in ("What would trigger a review", "Proposed lines"):
+            self.assertNotIn(text, view)
 
     def test_the_head_gets_the_schedule_and_the_reviews_changes_in_words(self):
         from test_macro_outlook import a_week_later
