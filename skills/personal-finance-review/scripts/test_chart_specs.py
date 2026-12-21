@@ -316,6 +316,14 @@ class HeldPieTests(unittest.TestCase):
         for result in (saved_before, not_known, held(("Cash", "0")), held(("ETFs", "100"), ("Cash", "-150"))):
             self.assertEqual(held_pies(result), [])
 
+    def test_a_pie_past_the_last_export_says_what_it_stands_on(self):
+        estimate = {**held(("ETFs", "100")), "valuation_basis": {"kind": "estimate", "ledger_through": "2024-03-01", "prices_as_of": "2024-03-05"}}
+        pie, = held_pies(estimate)
+        self.assertEqual(pie["notes"], ["Holdings and cash of the last export, which ends on 1 Mar 2024, taken as unchanged, at closing prices "
+                                        "of 5 Mar 2024. Cash moves with transfers and interest, which come with the next export."])
+        pie, = held_pies({**held(("ETFs", "100")), "valuation_basis": {"kind": "observed", "read_on": "2024-03-05"}})
+        self.assertEqual(pie["notes"], ["As the broker's app showed it on 5 Mar 2024."])
+
     def test_the_file_is_named_after_the_account(self):
         pie, = held_pies(held(("Cash", "10"), account="Old_Broker/2", label="Old broker"))
         self.assertEqual((pie["name"], pie["title"]), ("held-old-broker-2", "What Old broker holds on 5 Mar 2024"))

@@ -84,7 +84,7 @@ class EstimateTests(unittest.TestCase):
         result = compare(self.new, Path("."))
         self.assertEqual((result["period"]["valuation_date"], result["views"]["before_tax"]["actual_value"], result["valuation_basis"]["kind"]),
                          ("2024-03-04", "2080.00", "estimate"))
-        self.assertIn("is an estimate: the holdings of the last broker export, which ends on 2 Jan 2024, at newer closing prices", basis_notes(result)[0])
+        self.assertIn("takes the holdings and cash of the last broker export, which ends on 2 Jan 2024, as unchanged, at newer closing prices", basis_notes(result)[0])
         self.assertEqual(basis_notes(compare(saved(), Path("."))), [])
 
     def test_your_line_is_lighter_after_the_export_and_whole_without_one(self):

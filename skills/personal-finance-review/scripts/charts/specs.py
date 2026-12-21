@@ -220,8 +220,8 @@ def basis_notes(result):
     """How the newest value was made, when it is not from a full broker export of that day."""
     basis, day = result.get("valuation_basis") or {}, day_text
     if basis.get("kind") == "estimate":
-        return [f"The newest value, of {day(basis['prices_as_of'])}, is an estimate: the holdings of the last broker export, which ends on {day(basis['ledger_through'])}, "
-                "at newer closing prices. Trades, deposits and interest since that export are not in it yet."]
+        return [f"The newest value, of {day(basis['prices_as_of'])}, takes the holdings and cash of the last broker export, which ends on "
+                f"{day(basis['ledger_through'])}, as unchanged, at newer closing prices. Transfers, interest and any trade since then come with the next export."]
     if basis.get("kind") == "observed":
         count = basis.get("provisional") or 0
         tail = (f" {count} booking{'s' if count != 1 else ''} after the last export, which ends on {day(basis['ledger_through'])}, "
@@ -292,13 +292,24 @@ def held_accounts(result):
     return [account for account in result["actual"].get("held_by_account") or [] if float(account["value"]) > 0]
 
 
+def held_basis_notes(result):
+    """What a pie of a value brought past the last export stands on, since its title names the newer day."""
+    basis, day = result.get("valuation_basis") or {}, day_text
+    if basis.get("kind") == "estimate":
+        return [f"Holdings and cash of the last export, which ends on {day(basis['ledger_through'])}, taken as unchanged, "
+                f"at closing prices of {day(basis['prices_as_of'])}. Cash moves with transfers and interest, which come with the next export."]
+    if basis.get("kind") == "observed":
+        return [f"As the broker's app showed it on {day(basis['read_on'])}."]
+    return []
+
+
 def held_pie(result, account):
     """One account at the valuation date: a slice for each kind of investment, cash included. Cash below zero cannot
     be a slice, so a note names it."""
     currency = result["currency"]
     kinds = [{"label": kind["kind"], "amount": float(kind["value"])} for kind in account["kinds"]]
     notes = [f"{kind['label']} of {currency} \u2212{-kind['amount']:,.2f} is below zero, so the pie leaves it out."
-             for kind in kinds if kind["amount"] < 0]
+             for kind in kinds if kind["amount"] < 0] + held_basis_notes(result)
     return pie("held-" + re.sub(r"[^a-z0-9]+", "-", account["account"].lower()).strip("-"),
                f"What {account['label']} holds on {day_text(result['period']['valuation_date'])}",
                f"{currency}, by kind of investment, cash included",

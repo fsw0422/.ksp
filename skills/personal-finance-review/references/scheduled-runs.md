@@ -8,7 +8,7 @@ Every number in the examples here is made up.
 
 | When | What | How |
 | --- | --- | --- |
-| Every weekday | The portfolio's value | New closing prices by script; the broker's app when it is signed in |
+| Every weekday | The portfolio's value | The last export's holdings and cash, taken as unchanged, at new closing prices by script |
 | Every weekday | The lines that a figure decides, the valuation card, the price yardsticks | By script |
 | Every weekday | The facts whose official release came out | The release calendar says which; one lookup each |
 | Every weekday | The lines that only news decides | One short search each |
@@ -22,7 +22,7 @@ Every number in the examples here is made up.
 ## Rules for a run with no one watching
 
 - **Read only.** The run never trades, moves money, sends a message or changes a setting. At a broker it only reads what the screen shows.
-- **It never signs in.** When the broker's page asks for a sign-in, the run values the estimate and asks the user, in its report, to sign in in the app's browser. It never asks for a password or a code.
+- **It never opens the broker's app.** The holdings and cash of the last export are taken as unchanged. After a trade, the user says so and signs in for a new export, in a session; a run never signs in or asks for a password or a code.
 - **Each part stands alone.** A part that fails keeps its last saved result on the page, and the other parts go on. The report says which part failed and why.
 - **Nothing personal goes out.** A fetch or a search names public things only, such as a fund's ISIN or "euro area inflation", never a name, a holding's size or an amount.
 - **Only a private page.** Update the artifact only while it is visible to its owner alone, with its live version as the base. If it is shared with anyone else, do not update it; say so and ask.
@@ -38,14 +38,8 @@ flowchart TD
     Files -->|None| Prices
     Tax --> Prices[Fetch closing prices]
     Tell --> Prices
-    Prices --> Signed{Broker's app signed in?}
-    Signed -->|Yes| App[Read cash, positions and new bookings]
-    Signed -->|No| Estimate[Value the last export's holdings at new prices]
-    App --> Match{Matches the app?}
-    Match -->|Yes| Exact[Value as the app shows it]
-    Match -->|No| Estimate
-    Exact --> Lines[Read the lines' figures and the release days]
-    Estimate --> Lines
+    Prices --> Estimate[Value the last export's holdings at new prices]
+    Estimate --> Lines[Read the lines' figures and the release days]
     Lines --> Look[Look up released facts, search the news lines]
     Look --> Week{Monday, or an alarm fired?}
     Week -->|Yes| Search[Search for major things no line covers]
@@ -87,12 +81,14 @@ The result says how its newest value was made, in `valuation_basis`, and the pag
 
 | `kind` | Meaning | The page says |
 | --- | --- | --- |
-| `estimate` | The holdings of the last export at newer prices. Trades, deposits and interest since then are missing | "The newest value, of 18 Dec 2030, is an estimate: the holdings of the last broker export, which ends on 14 Dec 2030, at newer closing prices." |
-| `observed` | As the broker's app showed it, with the bookings since the export added as provisional | "The newest value is as the broker's app showed it on 19 Dec 2030. 2 bookings after the last export, which ends on 14 Dec 2030, are provisional until the next export." |
+| `estimate` | The holdings and cash of the last export, taken as unchanged, at newer prices. Transfers, interest and trades since then are missing | "The newest value, of 18 Dec 2030, takes the holdings and cash of the last broker export, which ends on 14 Dec 2030, as unchanged, at newer closing prices." |
+| `observed` | As the broker's app showed it, with the bookings since the export added as provisional. Only in a session | "The newest value is as the broker's app showed it on 19 Dec 2030. 2 bookings after the last export, which ends on 14 Dec 2030, are provisional until the next export." |
 
-Your gain line is lighter after the last export's day, since the next export can still change that part.
+Your gain line is lighter after the last export's day, since the next export can still change that part. Each account's pie says the same under it, since its title names the newer day.
 
-**When the broker's app is signed in.** Open the broker's web app in a new tab of the app's browser and read, without clicking anything that changes something:
+**Why unchanged:** an investor who trades rarely changes holdings a few times a year, and says when. Reading the broker's app every morning would need a sign-in each time, since the app signs out by itself. Cash still moves with transfers and interest, which the note says.
+
+**Reading the broker's app, only in a session.** A scheduled run never does this. When the user has signed in and asks for today's exact figures without a new export, open the broker's web app in a new tab of the app's browser and read, without clicking anything that changes something:
 
 - the cash balance,
 - each position's quantity and value,
@@ -114,12 +110,10 @@ python3 scripts/portfolio_model.py revalue model-input.json quotes-daily.json --
 }
 ```
 
-- **It checks itself.** The ledger with the provisional bookings must give the app's cash and each position's quantity. If it does not, a booking was missed or misread: nothing is written, the reason is printed, and the run values the estimate instead.
+- **It checks itself.** The ledger with the provisional bookings must give the app's cash and each position's quantity. If it does not, a booking was missed or misread: nothing is written, the reason is printed, and the value stays the estimate.
 - **Give every holding a position,** with quantity 0 for one that was sold. A holding that is new since the export stops it: its kind and tax class come with the next export.
 - **Provisional bookings are read again each day** and never kept, so the next export replaces them all.
 - **With more than one broker that holds something,** read them all, or value the estimate.
-
-When the page asks for a sign-in, or the run has no browser, value the estimate and say in the report: "Sign in to the broker in the app's browser, and tomorrow's run reads the exact figures."
 
 ### 3. Insight
 
@@ -152,7 +146,7 @@ Draw the page from the daily comparison, the saved tax breakdown and today's out
 
 The report leads with what changed and stays short:
 
-- **Portfolio:** the value, the day and the kind, such as "estimate, holdings of 14 Dec at prices of 18 Dec". When not signed in, the request to sign in.
+- **Portfolio:** the value and the day, and what it stands on, such as "holdings and cash of the export of 14 Dec, taken as unchanged, at prices of 18 Dec".
 - **Insight:** each line that crossed or came off, with its agreed move; each fact that changed; a fired alarm; a review, with its reasons.
 - **Waiting for the user:** proposed lines, lines proposed to retire, a new export, a tax document that needs a decision.
 - **What failed,** by part and source.
@@ -246,7 +240,7 @@ Tell the user:
 
 - **When it runs:** only while the app is open and the computer is awake. A missed run starts at the next launch.
 - **To press "Run now" once** on the task's page. The app keeps the tool approvals given in a run, so later runs do not stop at a prompt.
-- **That the broker signs out by itself.** A run at a fixed hour mostly finds it signed out and values the estimate. For the exact figures, the user signs in and starts the run, or asks for an update.
+- **That the run takes the last export's holdings and cash as unchanged.** After a trade, the user asks for a new export and signs in for it.
 
 ## Tests
 
