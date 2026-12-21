@@ -46,6 +46,16 @@ def with_fund(newest_day="1952-12-19", days=20):
     return found
 
 
+def with_currency():
+    """The series with a euro worth 1.00, 1.20 and 1.10 dollars in 1950, 1951 and 1952, 1.00 on its newest day, and a
+    purchasing-power parity of 1.25 dollars (0.80 euros per dollar) in each of those years."""
+    found = series()
+    found["currency"] = {"source": "https://example.com/rates", "ppp_source": "https://example.com/ppp",
+                         "months": [{"month": month, "rate": {"1950": 1.0, "1951": 1.2, "1952": 1.1}[month[:4]]} for month in MONTHS],
+                         "latest": {"day": "1952-12-19", "rate": 1.0}, "ppp": [{"year": year, "euros_per_dollar": 0.8} for year in ("1950", "1951", "1952")]}
+    return found
+
+
 def gauges(result):
     return {gauge["id"]: gauge for group in result["groups"] for gauge in group["gauges"]}
 
@@ -110,6 +120,29 @@ class RateTests(unittest.TestCase):
         late["shiller"]["rows"] = late["shiller"]["rows"][:-3]  # the monthly prices end with the Fed's quarter
         gauge = gauges(rate(late, "1952-12-20"))["buffett"]
         self.assertEqual((gauge["shown"], gauge["as_of"], gauge["updated"], gauge.get("estimate")), ("100% of GDP", "1952-09-30", "quarterly", None))
+
+    def test_the_dollar_is_dear_when_a_euro_buys_less_than_at_parity(self):
+        result = rate(with_currency(), "1952-12-20")
+        group = result["groups"][-1]
+        self.assertEqual((group["id"], [gauge["id"] for gauge in group["gauges"]]), ("currency", ["dollar"]))
+        dollar = group["gauges"][0]
+        # 1.25 against 1.00, 1.20, 1.10 and today's 1.00: +25%, +4.2%, +13.6% and +25%, so the normal is +17%.
+        self.assertEqual((dollar["shown"], dollar["normal"], dollar["as_of"], dollar["stale"]), ("+25%", "+17%", "1952-12-19", False))
+        self.assertGreater(float(dollar["deviation"]), 0)
+        self.assertEqual(dollar["also"]["url"], "https://example.com/ppp")
+        self.assertIn("at purchasing-power parity it would buy 1.250", dollar["note"])
+        self.assertEqual(result["overall"], rate(series(), "1952-12-20")["overall"])  # it is no price model of US stocks
+
+    def test_an_old_parity_figure_is_marked_stale(self):
+        self.assertTrue(gauges(rate(with_currency(), "1955-12-20"))["dollar"]["stale"])
+
+    def test_a_missing_or_failed_currency_leaves_the_gauge_out_and_says_why(self):
+        self.assertNotIn("dollar", self.gauges)
+        failed = with_currency()
+        failed["currency"] = {"source": "https://example.com/rates", "failed": "TimeoutError()"}
+        result = rate(failed, "1952-12-20")
+        self.assertNotIn("dollar", gauges(result))
+        self.assertEqual(result["left_out"][0], {"label": "The dollar against its purchasing-power value", "why": "Left out this time: not fetched: TimeoutError()"})
 
     def test_the_average_covers_the_price_models_only(self):
         prices = [float(self.gauges[name]["deviation"]) for name in ("cape", "mean_reversion", "buffett", "yield_gap")]
@@ -192,6 +225,14 @@ class ReaderTests(unittest.TestCase):
     def test_fund_rows_skip_the_weekend(self):
         answer = {"series": [{"date": "2030-12-13", "value": {"raw": 7.5}}, {"date": "2030-12-14", "value": {"raw": 7.5}}, {"date": "2030-12-16", "value": {"raw": 7.75}}]}
         self.assertEqual(sources.fund_rows(answer), [{"day": "2030-12-13", "close": 7.5}, {"day": "2030-12-16", "close": 7.75}])
+
+    def test_ecb_rows_are_sorted_and_skip_a_day_without_a_rate(self):
+        text = "KEY,FREQ,TIME_PERIOD,OBS_VALUE\nEXR.D,D,2030-12-18,1.0704\nEXR.D,D,2030-12-16,1.0711\nEXR.D,D,2030-12-17,\n"
+        self.assertEqual(sources.ecb_rows(text), [("2030-12-16", 1.0711), ("2030-12-18", 1.0704)])
+
+    def test_ppp_rows_are_oldest_first_and_skip_empty_years(self):
+        answer = [{"page": 1}, [{"date": "2030", "value": None}, {"date": "2029", "value": 0.71}, {"date": "2028", "value": 0.70}]]
+        self.assertEqual(sources.ppp_rows(answer), [{"year": "2028", "euros_per_dollar": 0.70}, {"year": "2029", "euros_per_dollar": 0.71}])
 
     def test_vix_keeps_each_month_end_and_the_newest_close(self):
         text = "DATE,OPEN,HIGH,LOW,CLOSE\n11/27/2030,1,1,1,15.5\n11/29/2030,1,1,1,16.5\n12/17/2030,1,1,1,20.4\n12/18/2030,1,1,1,17.4\n"

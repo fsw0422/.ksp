@@ -1,4 +1,5 @@
-"""How far the US stock market is from its own normal, worked out from first-hand series. Needs only the standard library.
+"""How far the US stock market is from its own normal, worked out from first-hand series, and how dear the dollar is for
+a euro investor who holds it. Needs only the standard library.
 
 Each model compares today's value with its history, in standard deviations, and says how old its newest figure is.
 It describes prices in general. It never says what to buy or sell.
@@ -14,6 +15,8 @@ START = "1950-01"  # the history each normal is taken from
 BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
 FULL_MONTH = 15  # trading days of a month a fund needs, for its ratio to the index to count
 MAX_AGE = {"daily": 7, "monthly": 45, "quarterly": 190}  # days, after which a model's newest figure counts as stale
+PPP_LAG = 2  # years that the newest purchasing-power figure may lag today's, before it counts as stale
+DOLLAR = "The dollar against its purchasing-power value"
 LEFT_OUT = [
     {"label": "Junk bond spreads", "why": "The index belongs to ICE and is published through FRED, which refuses a shell."},
     {"label": "Price against sales", "why": "S&P's sales figures are not published as a free series."},
@@ -191,6 +194,42 @@ def vix(fear, today):
                  deviation=f"{deviation:.2f}", rating=mood, level={"fearful": "raised", "complacent": "raised"}.get(mood, "normal"))
 
 
+def dollar(currency, today):
+    """How much more a dollar costs than the rate at which a basket costs the same in both places (purchasing-power
+    parity), against its own average since 1999. Above normal means the dollar is dear: US assets cost a euro investor
+    more, and lose in euros if the dollar falls back. Gaps can last a decade or more, so it is a poor timer."""
+    years = {}
+    for row in currency["months"]:
+        years.setdefault(row["month"][:4], []).append(row["rate"])
+    parity = {row["year"]: 1 / row["euros_per_dollar"] for row in currency["ppp"]}  # dollars per euro
+    full = [year for year in sorted(parity) if len(years.get(year, [])) == 12]
+    newest, latest = max(parity), currency["latest"]
+    gaps = [100 * (parity[year] / fmean(years[year]) - 1) for year in full] + [100 * (parity[newest] / latest["rate"] - 1)]
+    deviation, mean = from_mean(gaps)
+    found = priced("dollar", DOLLAR, deviation, f"{gaps[-1]:.1f}", shown=f"{gaps[-1]:+.0f}%", normal=f"{mean:+.0f}%", how=dollar.__doc__,
+                   as_of=date.fromisoformat(latest["day"]), cadence="daily", source=currency["source"], today=today,
+                   also={"label": "Purchasing-power parity: World Bank", "url": currency["ppp_source"]},
+                   note=f"One euro bought {latest['rate']:.4f} dollars on {latest['day']}; at purchasing-power parity it would buy {parity[newest]:.3f}, "
+                        f"by the World Bank's figure for Germany of {newest}, its newest, since it gives none for the euro area. "
+                        f"The normal is the average of {full[0]} to {full[-1]}, each year at its average rate.")
+    if int(newest) < today.year - PPP_LAG:
+        found["stale"] = True
+    return found
+
+
+def currency_group(series, today):
+    """The dollar's gauge, or why the card leaves it out. It never holds up the US models."""
+    currency = series.get("currency")
+    if not currency:
+        return [], []
+    try:
+        if currency.get("failed"):
+            raise InputError(f"not fetched: {currency['failed']}")
+        return [{"id": "currency", "label": "The dollar, for a euro investor", "gauges": [dollar(currency, today)]}], []
+    except (InputError, KeyError, IndexError, TypeError, ValueError, ZeroDivisionError) as exc:
+        return [], [{"label": DOLLAR, "why": f"Left out this time: {exc}"}]
+
+
 def trimmed(series):
     """The Shiller rows the normals are taken from."""
     return {**series, "rows": [row for row in series["rows"] if row["month"] >= START]}
@@ -212,13 +251,14 @@ def rate(series, as_of):
             raise
         raise InputError(f"The series do not have what the models need: {exc!r}") from exc
     average = fmean(float(model["deviation"]) for model in prices)
+    currency, missing = currency_group(series, today)
     return {
         "as_of": as_of, "fetched_on": series.get("fetched_on"), "market": "US stocks",
         "overall": {"deviation": f"{average:.2f}", "rating": rating(average), "models": len(prices), "stale": sum(model["stale"] for model in prices)},
         "bands": [{"above": floor, "label": label} for floor, label in BANDS] + [{"above": None, "label": "strongly undervalued"}],
         "groups": [{"id": "prices", "label": "Prices against their own history", "gauges": prices},
                    {"id": "recession", "label": "Recession signals", "gauges": economy},
-                   {"id": "mood", "label": "Mood", "gauges": mood}],
-        "left_out": LEFT_OUT,
+                   {"id": "mood", "label": "Mood", "gauges": mood}] + currency,
+        "left_out": missing + LEFT_OUT,
         "not_advice": "Describes prices in general. Expensive markets can stay expensive for years, so this is no signal to buy or sell.",
     }

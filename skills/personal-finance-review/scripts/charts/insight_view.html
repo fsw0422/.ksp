@@ -316,7 +316,8 @@ window.drawInsight = function (insight) {
     $("in-valuation-card").hidden = false;
     $("in-valuation-sub").textContent = `Each model compares today's value with its own history, in standard deviations: within 1 either way counts as normal, `
       + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. A model marked \"estimate\" uses a figure brought up to date, as its details say. `
-      + "It covers US stocks only, the largest part of a world stock fund.";
+      + "The price models cover US stocks only, the largest part of a world stock fund."
+      + (valuation.groups.some((group) => group.id === "currency") ? " The last gauge is the dollar's own price, which a euro investor pays on top." : "");
     $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal, ${valuation.overall.rating}.`;
     const row = (gauge, prices) => {
       const value = gauge.deviation === undefined ? null : Number(gauge.deviation);
@@ -333,7 +334,8 @@ window.drawInsight = function (insight) {
           h("p", { class: "in-note" }, `Now ${plain(gauge.shown)}, normal ${plain(gauge.normal)}`, value === null ? "." : `: ${deviations(gauge.deviation)} from normal.`),
           gauge.note ? h("p", { class: "in-note" }, gauge.note) : null,
           h("p", { class: "in-note" }, `Newest figure of ${dayText(gauge.as_of)}, ${gauge.age_days} days old; the source updates it ${gauge.updated}`,
-            gauge.stale ? ", so it is overdue. " : ". ", source(gauge.source))));
+            gauge.stale ? ", so it is overdue. " : ". ", source(gauge.source),
+            gauge.also ? [" · ", h("a", { href: gauge.also.url, target: "_blank", rel: "noopener noreferrer" }, gauge.also.label)] : null)));
     };
     $("in-valuation").replaceChildren(...valuation.groups.flatMap((group) => [h("h3", {}, group.label), ...group.gauges.map((gauge) => row(gauge, group.id === "prices")),
       group.id === "prices" ? h("div", { class: "in-axis in-gauge-axis", "aria-hidden": "true" },

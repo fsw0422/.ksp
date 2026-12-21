@@ -1,11 +1,13 @@
 """Fetch and read the first-hand series the valuation models need. Reading needs only the standard library, but Shiller's
-file is an old Excel workbook, which needs xlrd. Nothing personal goes out: each request names a public address only."""
+file is an old Excel workbook, which needs xlrd, and the ECB's servers need truststore. Nothing personal goes out: each
+request names a public address only."""
 
 import csv
 from datetime import date
 import io
 import json
 import re
+import ssl
 from urllib.request import Request, urlopen
 import zipfile
 
@@ -20,14 +22,28 @@ VIX = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
 FUND = {"name": "an S&P 500 fund (iShares Core S&P 500, in dollars, at justETF)", "page": "https://www.justetf.com/en/etf-profile.html?isin=IE00B5BMR087",
         "prices": "https://www.justetf.com/api/etfs/IE00B5BMR087/performance-chart?locale=en&currency=USD&valuesType=MARKET_VALUE"
                   "&reduceData=false&includeDividends=false&dateFrom={start}&dateTo={end}"}
+ECB = "https://data-api.ecb.europa.eu/service/data/EXR/{frequency}.USD.EUR.SP00.A?{query}&format=csvdata"
+ECB_PAGE = "https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A"
+PPP = "https://api.worldbank.org/v2/country/DEU/indicator/PA.NUS.PPP?format=json&per_page=100"  # the World Bank has no euro-area figure
+PPP_PAGE = "https://data.worldbank.org/indicator/PA.NUS.PPP?locations=DE"
 EQUITIES = ("LM103164105.Q", "FL793164105.Q")  # shares issued by US nonfinancial and financial companies, at market value
 OUTPUT = "FU086902005.Q"  # gross domestic product of the quarter
 MONTHS = {f"M{number:02d}" for number in range(1, 13)}  # the BLS also sends M13, the year's average
 
 
+def trust():
+    """The operating system's certificate checks, when truststore is there. Python's own store lacks a certificate that
+    the ECB's servers rely on, so without it only the dollar's gauge goes missing, with the reason."""
+    try:
+        import truststore
+    except ImportError:
+        return None
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def get(url, body=None):
     request = Request(url, data=body, headers={"User-Agent": AGENT, "Accept": "application/json, */*", **({"Content-Type": "application/json"} if body else {})})
-    with urlopen(request, timeout=90) as response:
+    with urlopen(request, timeout=90, context=trust()) as response:
         return response.read()
 
 
@@ -143,7 +159,31 @@ def daily(today):
         return {"source": FUND["page"], "fund": FUND["name"], "rows": [], "failed": repr(exc)}
 
 
+def ecb_rows(text):
+    """The ECB's dollars per euro, as (period, rate), oldest first. A day without a rate, such as a holiday, is left out."""
+    return sorted((row["TIME_PERIOD"], number(row.get("OBS_VALUE"))) for row in table(text) if number(row.get("OBS_VALUE")) is not None)
+
+
+def ppp_rows(answer):
+    """The World Bank's euros per dollar at purchasing-power parity, by year, oldest first."""
+    return [{"year": item["date"], "euros_per_dollar": item["value"]} for item in sorted(answer[1], key=lambda item: item["date"]) if item["value"] is not None]
+
+
+def currency():
+    """The euro's dollar rate by month since 1999 and on its newest day, and purchasing-power parity by year, or why they
+    are missing: the card then leaves out the dollar's gauge and says why."""
+    read = lambda frequency, query: ecb_rows(get(ECB.format(frequency=frequency, query=query)).decode("utf-8", "replace"))
+    for attempt in (1, 2):  # the ECB's server sometimes times out once, then answers
+        try:
+            months, day = read("M", "startPeriod=1999-01"), read("D", "lastNObservations=5")[-1]
+            return {"source": ECB_PAGE, "ppp_source": PPP_PAGE, "months": [{"month": month, "rate": rate} for month, rate in months],
+                    "latest": {"day": day[0], "rate": day[1]}, "ppp": ppp_rows(json.loads(get(PPP)))}
+        except (OSError, KeyError, IndexError, TypeError, ValueError) as exc:
+            failed = exc
+    return {"source": ECB_PAGE, "failed": repr(failed)}
+
+
 def fetch(today=None):
     today = today or date.today()
     return {"fetched_on": today.isoformat(), "shiller": shiller(), "equities": equities(), "treasury": treasury(today),
-            "unemployment": unemployment(today), "vix": vix(), "daily": daily(today)}
+            "unemployment": unemployment(today), "vix": vix(), "daily": daily(today), "currency": currency()}

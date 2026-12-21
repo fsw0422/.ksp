@@ -2,10 +2,11 @@
 
 Say how far the US stock market is from its own normal, with `scripts/market_valuation.py`, and show it in the Insight tab beside the [macro outlook](macro-outlook.md). Use it for requests such as "is the market expensive", "how overvalued are US stocks", or "add the valuation models to the page".
 
-- **What it is:** seven models, each comparing today's value with its own history. They follow the public models of sites such as currentmarketvaluation.com, but are worked out here from first-hand figures.
+- **What it is:** seven models of US stocks and one of the dollar, each comparing today's value with its own history. They follow the public models of sites such as currentmarketvaluation.com, but are worked out here from first-hand figures.
 - **Why not copy such a site:** its free ratings can be months old. On 19 Dec 2026 that site's free figures were of 30 June, and weekly updates were for paying members. Worked out here, the price models were one day old, and the oldest figure 19 days.
 - **Not advice:** it describes prices in general. An expensive market can stay expensive for years, so it is no signal to buy or sell, and the page says so.
 - **US only:** these series exist for the US market. US stocks are the largest part of a world stock fund, so the result matters for one, but it says nothing about other markets.
+- **The dollar, for a euro investor:** a euro investor in US stocks pays for the stocks and for the dollars. The price models measure the first in dollars, where the currency cancels out of each ratio. The dollar's gauge measures the second.
 
 ## The models
 
@@ -20,6 +21,7 @@ Each price model measures the distance from normal in standard deviations, with 
 | Recession signals | Yield curve | 10-year minus 3-month Treasury yield | Above 0 | US Treasury |
 | Recession signals | Sahm rule | Rise of unemployment's three-month average from its low of the year before | Below 0.50 points | BLS |
 | Mood | VIX | Swings that option prices expect | Its average since 1990 | CBOE |
+| The dollar, for a euro investor | The dollar against its purchasing-power value | How much more a dollar costs than at purchasing-power parity, in % | Its average since 1999, each year at its average rate | ECB, World Bank |
 
 The words follow the distance:
 
@@ -35,6 +37,10 @@ The words follow the distance:
 - **The profit yield counts the other way:** a gap below normal means stocks pay little extra over bonds, so it counts as expensive.
 - **The yield curve** is "high recession risk" while inverted, "raised" when it was inverted on any trading day of the last year, and "normal" otherwise. Recessions have often started after the curve turned back.
 - **The Sahm rule** is "high" from 0.50 points, "raised" from 0.30, and "normal" below.
+- **The dollar's gauge** uses the price models' words, for the dollar: "overvalued" means a euro buys fewer dollars than its normal gap to parity. It stays out of the average, which is of US stocks. Example: one euro bought 1.0704 dollars on 18 Dec 2026, against a parity of 1.408, so the dollar was +32% over parity, against a normal of about +9%.
+  - **Parity is Germany's.** The World Bank gives none for the euro area, so the gauge uses the largest euro-area economy's. France's gives a higher parity, so a larger gap.
+  - **Parity comes once a year,** so today's gap uses the newest year's. A parity figure more than two years older than today is marked `stale`.
+  - **A poor timer.** The euro has been below parity every year since 2015, so a gap can last a decade or more. Part of it may last for good, such as from faster US productivity.
 - **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. It has no bar color, since neither end is good.
 
 These are this skill's own calculations. They can differ from a site's figures for the same model, because the series and the trend differ. Example: the Buffett indicator here counts all US companies' shares from the Fed's accounts, listed or not, where others use a stock index.
@@ -45,7 +51,7 @@ Every model says the day of its newest figure, its age in days, and how often it
 
 | Source updates it | Stale after | Used by |
 | --- | --- | --- |
-| Daily | 7 days | Yield curve, VIX, and the four price models with a daily price |
+| Daily | 7 days | Yield curve, VIX, the dollar's exchange rate, and the four price models with a daily price |
 | Monthly | 45 days | The Sahm rule, and the price models without a daily price |
 | Quarterly | 190 days | Buffett indicator, when it cannot be moved forward |
 
@@ -62,19 +68,19 @@ Every model says the day of its newest figure, its age in days, and how often it
 ## Run it
 
 ```sh
-uv run --with xlrd scripts/market_valuation.py fetch --output valuation-series.json
+uv run --with xlrd --with truststore scripts/market_valuation.py fetch --output valuation-series.json
 python3 scripts/market_valuation.py rate valuation-series.json --as-of 2030-03-11 --output valuation-2030-03-11.json
 python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --previous outlook-2030-03-04.json \
     --valuation valuation-2030-03-11.json --output outlook-2030-03-11.json
 ```
 
-- `fetch` downloads the five series and the fund's daily prices, and nothing else. It sends public addresses only, never anything of the user's. Shiller's file is an old Excel workbook, so it needs `xlrd`.
+- `fetch` downloads the five series, the fund's daily prices, and the euro's dollar rate with purchasing-power parity, and nothing else. It sends public addresses only, never anything of the user's. Shiller's file is an old Excel workbook, so it needs `xlrd`. The ECB's servers need `truststore`, which lets Python use the operating system's certificate checks: Python's own store lacks a certificate they rely on. Without it, only the dollar's gauge is left out, with the reason.
 - `rate` does the arithmetic and looks nothing up. Exit code 2 means the series were refused, with the reason as JSON.
 - `macro_outlook.py --valuation` carries the result into the outlook, and the Insight tab then shows the card "How far US stocks are from normal". Without it, the card is hidden.
 - **The ranking can use a model's figure.** Each price model has a `value`, the plain number behind what it shows, such as `37.8` for the CAPE. A yardstick of the outlook with `"from_valuation": "cape"` takes that value, its day and its source, as [macro-outlook.md](macro-outlook.md#todays-price) says. The yardstick keeps its own lines, so only the figure is shared, not the rating.
 - Keep `valuation-series.json` as the latest copy only, and each dated `valuation-<date>.json`, in `.personal-finance/outlook/`.
 
-**When a source fails,** `fetch` stops with the error and writes nothing. The fund's daily prices are the exception: without them the series say why under `daily.failed`, and the models use Shiller's monthly price. Do not rate an old series file as if it were new: rate it with today's `--as-of`, so its figures show as stale, or leave `--valuation` out and say which source failed.
+**When a source fails,** `fetch` stops with the error and writes nothing. The fund's daily prices and the currency are the exceptions. Without the fund's prices the series say why under `daily.failed`, and the models use Shiller's monthly price. Without the currency they say why under `currency.failed`, and the card leaves the dollar's gauge out, with the reason at the top of its list of models left out. Do not rate an old series file as if it were new: rate it with today's `--as-of`, so its figures show as stale, or leave `--valuation` out and say which source failed.
 
 ## Models left out
 

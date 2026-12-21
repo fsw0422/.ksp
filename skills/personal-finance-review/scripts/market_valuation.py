@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Say how far the US stock market is from its own normal, from first-hand series, and how fresh each figure is.
 
-    uv run --with xlrd scripts/market_valuation.py fetch --output valuation-series.json
+    uv run --with xlrd --with truststore scripts/market_valuation.py fetch --output valuation-series.json
     python3 scripts/market_valuation.py rate valuation-series.json --as-of 2030-03-02 --output valuation.json
 
 fetch downloads the series: Shiller's monthly S&P 500 data, the Fed's Z.1 accounts, Treasury yields, the BLS
-unemployment rate and the CBOE's VIX. rate works out each model from them and never looks anything up. The result goes
+unemployment rate, the CBOE's VIX, and the ECB's euro rate with the World Bank's purchasing-power parity. rate works out each model from them and never looks anything up. The result goes
 into an outlook with macro_outlook.py --valuation. It describes prices in general, never what one person should buy or
 sell. See references/market-valuation.md.
 """
