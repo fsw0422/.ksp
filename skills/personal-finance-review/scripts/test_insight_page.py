@@ -121,6 +121,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual(view.count("foot("), 3)  # a line, an alarm and a fact
         self.assertLess(view.index("event.note ?"), view.index("foot(`Checked by"))  # the note comes above the last line
         self.assertEqual(view.count("source(url)"), 2)  # no other place shows a source for these rows
+        self.assertIn('h("ul", {}, ...topic.facts.map(part))', view)  # several sources: each is one bullet with its own check under it
         found = copy.deepcopy(MODEL)
         found["facts"][0]["checked_on"] = "2030-03-02"
         self.assertEqual(insight_data(outlook(found))["fact_groups"][0]["topics"][0]["facts"][0]["checked_on"], "2030-03-02")
@@ -186,7 +187,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn("@media (max-width: 480px)", view)
         self.assertIn(".insight .in-scroll { overflow-x: auto;", view)  # the wide table scrolls inside its card, not the page
         self.assertIn(".insight > * { min-width: 0; }", view)
-        self.assertIn('h("ul", {}, ...topic.facts.flatMap((fact) => fact.bullets.map(', view)  # a fact's points stand under its topic, not squeezed beside it
+        self.assertIn('h("ul", {}, ...items(topic.facts[0].bullets))', view)  # a fact's points stand under its topic, not squeezed beside it
 
     def test_the_view_says_what_the_five_words_mean_and_names_the_currency_in_words(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
