@@ -19,6 +19,7 @@ SIDES = {"above": lambda value, level: value > level, "at_least": lambda value, 
          "below": lambda value, level: value < level, "at_most": lambda value, level: value <= level}
 PERIOD = re.compile(r"\d{4}(-\d{2}(-\d{2})?|-Q[1-4])")  # a day, a month or a quarter: 2030-03-04, 2030-03, 2030-Q1
 REVIEW_MONTHS = (1, 2, 3, 4, 6, 12)  # periods that fit a year, counted from January
+AREAS = ("world", "us", "eu")  # where a fact belongs: everywhere, or an area of the page's map (charts/world_map.json)
 
 
 def day(value, label, latest=None):
@@ -226,11 +227,14 @@ def alarm(raw, index):
 
 
 def fact(raw, index, as_of):
-    """A fact with its date and source. One with a `release` also says which release its figure is from, so a newer one shows."""
+    """A fact with its area, date and source. One with a `release` also says which release its figure is from, so a newer one shows."""
     label = f"facts[{index}]"
     found = {"group": checks.required_text(raw.get("group"), f"{label}.group"), "label": checks.required_text(raw.get("label"), f"{label}.label"),
              "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
-             "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True}
+             "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True,
+             "area": raw.get("area") or AREAS[0]}
+    if found["area"] not in AREAS:
+        raise InputError(f"{label}.area: use one of {', '.join(AREAS)}")
     if raw.get("checked_on"):
         found["checked_on"] = str(day(raw["checked_on"], f"{label}.checked_on", as_of))
     if raw.get("release"):

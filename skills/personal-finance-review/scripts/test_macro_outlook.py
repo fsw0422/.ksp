@@ -125,7 +125,7 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(result["points"], {"best": 2, "good": 1, "mixed": 0, "bad": -1, "worst": -2})
         self.assertEqual(result["investor"], {"currency": "EUR", "home": "euro area"})
         self.assertEqual(result["facts"][0], {"group": "Prices", "label": "Oil", "value": "90 a barrel", "as_of": "2030-03-01",
-                                              "source": SOURCE, "stale": False})
+                                              "source": SOURCE, "stale": False, "area": "world"})
         self.assertEqual(result["changes"], {"status": "first", "alarms": []})
 
 
@@ -160,6 +160,7 @@ class InputTests(unittest.TestCase):
 
     def test_facts_events_and_the_review_are_checked(self):
         self.rejected(lambda found: found["facts"][0].update(source="a newspaper"), "facts[0].source: use an https address")
+        self.rejected(lambda found: found["facts"][0].update(area="mars"), "facts[0].area")
         self.rejected(lambda found: found["facts"][0].update(as_of="last week"), "use a date such as")
         self.rejected(lambda found: found["events"][0].update(happened=True), "events[0].source")
         self.rejected(lambda found: found["events"].append(dict(found["events"][0])), "id used more than once: strait_closes")

@@ -287,7 +287,8 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
 - **A fact's `checked_on`** is the day it was last looked up, also when nothing new was found. The watch script sets it for a fact with a `release`; for the others, set it at each look-up, and never without one. The page shows it with the next check and the source, at the bottom of the row, or under each source's bullet in a topic with several. There, the first point of each `value` is the bullet, and the others nest under it, so start it with what the part is, such as "Debt: …".
 - **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
 - **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
-- **Facts are shown by `group`,** in the order given. Name the groups after the components, such as "Government debt".
+- **A fact's `area`** is `"us"`, `"eu"` or `"world"` (when left out). The page shows a world map: a click on the US or the EU shows that area's facts, and the `"world"` ones stay on top whatever is chosen. An area is where the thing is, not whom it affects: US inflation, the big AI builders and Berkshire Hathaway are `"us"`; a member state's debt, the ECB and the European gas price are `"eu"`; a war, gold, bitcoin, one euro in dollars and the IMF's forecast are `"world"`. So is a country that is in neither area. Facts of one topic have the same area.
+- **Facts are shown by `group`** inside their area, in the order given. Name the groups after the components, such as "Government debt". A group needs no area in its name, such as "The euro area", since the map says it.
 
 ## Run it
 

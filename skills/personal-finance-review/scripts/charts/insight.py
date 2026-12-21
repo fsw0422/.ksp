@@ -4,6 +4,7 @@ The view is one piece of HTML, insight_view.html. It is put into the comparison 
 insight_page.html to stand alone, so both show the same thing.
 """
 
+import json
 from pathlib import Path
 import re
 
@@ -13,6 +14,9 @@ from . import style
 
 VIEW = Path(__file__).with_name("insight_view.html")
 VIEW_PLACEHOLDER = "__INSIGHT_VIEW__"
+WORLD_MAP = Path(__file__).with_name("world_map.json")  # made by build_world_map.py
+AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
+HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
 SCORES = ("scenario_score", "price_points", "score")
 # A new point starts after a semicolon, or after a full stop that ends a word or a figure and comes before a capital or a
 # figure, so "St. Louis" stays whole. Nothing in round brackets is split.
@@ -30,21 +34,28 @@ def bullets(value):
     return [point[:1].upper() + point[1:] for point in (point.strip().rstrip(".") for point in points) if point]
 
 
+def by_area(facts, currency):
+    """The facts by area and group: worldwide first, then the investor's own area, then the others. An area with no fact is left out."""
+    areas = {"world": {}, HOME_AREAS.get(currency, "eu"): {}, **{area: {} for area in AREA_LABELS}}
+    for fact in facts:
+        topics = areas[fact.get("area") or "world"].setdefault(fact["group"], {})
+        topics.setdefault(fact["label"], []).append({**fact, "bullets": bullets(fact["value"])})  # facts of one name are one topic, each part with its own date and source
+    return [{"id": area, "label": AREA_LABELS[area], "groups": [{"label": group, "topics": [{"label": topic, "facts": parts} for topic, parts in topics.items()]}
+                                                                for group, topics in groups.items()]} for area, groups in areas.items() if groups]
+
+
 def insight_data(result):
-    """What the view shows: the result as it is, with scores as numbers, the facts by group, and the bars' two colors."""
+    """What the view shows: the result as it is, with scores as numbers, the facts by area and group, and the bars' two colors."""
     if not is_outlook(result):
         raise InputError("Expected an outlook result of macro_outlook.py")
-    groups = {}
-    for fact in result["facts"]:
-        topics = groups.setdefault(fact["group"], {})  # facts of one name are one topic, each part with its own date and source
-        topics.setdefault(fact["label"], []).append({**fact, "bullets": bullets(fact["value"])})
+    areas = by_area(result["facts"], result["investor"]["currency"])
     return {
         "title": "Insight", "as_of": result["as_of"], "investor": result["investor"], "points": result["points"],
         "scenarios": result["scenarios"], "assets": result["assets"],
         "horizons": [{**horizon, "ranking": [{**row, **{key: float(row[key]) for key in SCORES}} for row in horizon["ranking"]]}
                      for horizon in result["horizons"]],
         "events": [event for event in result["events"] if not event["proposed"]], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
-        "fact_groups": [{"label": group, "topics": [{"label": topic, "facts": facts} for topic, facts in topics.items()]} for group, topics in groups.items()],
+        "fact_areas": areas, "map": json.loads(WORLD_MAP.read_text(encoding="utf-8")) if any(area["id"] != "world" for area in areas) else None,
         "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
         "valuation": result.get("valuation"), "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
     }
