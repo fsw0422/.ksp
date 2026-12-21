@@ -88,7 +88,7 @@ The result says how its newest value was made, in `valuation_basis`, and the pag
 | `estimate` | The holdings and cash of the last export, taken as unchanged, at newer prices. Transfers, interest and trades since then are missing | "The newest value, of 18 Dec 2030, takes the holdings and cash of the last broker export, which ends on 14 Dec 2030, as unchanged, at newer closing prices." |
 | `observed` | As the broker's app showed it, with the bookings since the export added as provisional. Only in a session | "The newest value is as the broker's app showed it on 19 Dec 2030. 2 bookings after the last export, which ends on 14 Dec 2030, are provisional until the next export." |
 
-Your gain line is lighter after the last export's day, since the next export can still change that part. Each account's pie says the same under it, since its title names the newer day.
+Your gain line is dotted after the last export's day, since the next export can still change that part. Each account's pie says the same under it, since its title names the newer day.
 
 **Why unchanged:** an investor who trades rarely changes holdings a few times a year, and says when. Reading the broker's app every morning would need a sign-in each time, since the app signs out by itself. Cash still moves with transfers and interest, which the note says.
 

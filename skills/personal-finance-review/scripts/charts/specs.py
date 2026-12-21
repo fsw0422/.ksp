@@ -202,18 +202,19 @@ def forecast_years(forecast):
     return str(first) if first == last else f"{first} to {last}"
 
 
-def forecast_note(currency, forecast, amount=None):
-    """What a lighter part means. amount is the tax taken inside the accounts in the open years; default: all of it."""
+def forecast_note(currency, forecast, amount=None, shown="lighter"):
+    """What a forecast part means: the lighter part of a bar, or the dotted part of your line. amount is the tax taken
+    inside the accounts in the open years; default: all of it."""
     amount = float(forecast["tax_so_far"]) if amount is None else amount
-    text = f"Forecast, shown lighter: tax for {forecast_years(forecast)} has no assessment yet"
+    text = f"Forecast, shown {shown}: tax for {forecast_years(forecast)} has no assessment yet"
     if not amount:
         return text + "."
     return f"{text}, so the {currency} {abs(amount):,.2f} that banks and brokers {'took' if amount < 0 else 'returned'} can still change."
 
 
-def forecast_notes(result):
+def forecast_notes(result, shown="lighter"):
     forecast = result.get("forecast")
-    return [forecast_note(result["currency"], forecast)] if forecast else []
+    return [forecast_note(result["currency"], forecast, shown=shown)] if forecast else []
 
 
 def basis_notes(result):
@@ -231,7 +232,7 @@ def basis_notes(result):
 
 
 def after_export(result):
-    """The day after the last broker export, when the value was brought to a newer day: your line is lighter from there,
+    """The day after the last broker export, when the value was brought to a newer day: your line is dotted from there,
     since the next export can still change it. None when the result is of the export itself."""
     through = (result.get("valuation_basis") or {}).get("ledger_through")
     return str(date.fromisoformat(through) + timedelta(days=1)) if through else None
@@ -242,16 +243,16 @@ def gain_line(result, series, rows, benchmark, gains):
     year without an assessment."""
     found, forecast = result.get("gain_by_group") or {}, result.get("forecast")
     you = {"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")}
-    light_from = forecast["from"] if forecast else after_export(result)
-    if light_from:
-        you["forecast_from"] = light_from
+    dotted_from = forecast["from"] if forecast else after_export(result)
+    if dotted_from:
+        you["forecast_from"] = dotted_from
     return {
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
         "series": [you, {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")},
                    *other_lines(result, rows, found)],
-        "notes": basis_notes(result) + series_notes(series) + forecast_notes(result) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
+        "notes": basis_notes(result) + series_notes(series) + forecast_notes(result, "dotted") + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
     }
 
 

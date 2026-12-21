@@ -21,6 +21,7 @@ from .numbers import compact, tick_label  # noqa: E402
 
 plt.rcParams["font.family"] = "DejaVu Sans"  # ships with matplotlib, so it is the same on every computer
 LEFT, RIGHT, KEY_WIDTH, COLUMN = 0.62, 0.3, 2.75, 0.78  # inches; a key is the list of parts beside a plot
+KEY_CHARS = 44  # a name in a line chart's legend wraps after this many characters, so two columns fit the width
 
 
 def frame(spec, key_rows=0):
@@ -80,6 +81,9 @@ def key(fig, x, top, entries, width=KEY_WIDTH, columns=()):
     return y
 
 
+DOTTED = (0, (0.1, 2.2))  # round dots, in units of the line's width
+
+
 def draw_line(spec, fig, bottom, top):
     ax = axes(fig, LEFT, bottom + 0.28, style.WIDTH_IN - LEFT - RIGHT, top - bottom - 0.28)
     days = [date.fromisoformat(day) for day in spec["x"]]
@@ -90,11 +94,12 @@ def draw_line(spec, fig, bottom, top):
         values = [math.nan if value is None else value for value in item["values"]]
         first = forecast_start(item, spec["x"])
         look = {"linewidth": style.LINE, "solid_capstyle": "round", "solid_joinstyle": "round"}
-        ax.plot(days[:first], values[:first], color=color, label=", ".join(filter(None, [item["label"], item.get("return")])), **look)
-        if first < len(days):  # the forecast starts at the last final point, so the line has no break
-            ax.plot(days[max(first - 1, 0):], values[max(first - 1, 0):], color=style.light(item["hue"]), label="Forecast", **look)
+        ax.plot(days[:first], values[:first], color=color, label=line_label(item), **look)
+        if first < len(days):  # the forecast is dotted, and starts at the last final point, so the line has no break
+            ax.plot(days[max(first - 1, 0):], values[max(first - 1, 0):], color=color, label="Forecast", linewidth=style.LINE,
+                    linestyle=DOTTED, dash_capstyle="round", dash_joinstyle="round")
         last = max(index for index, value in enumerate(item["values"]) if value is not None)
-        ax.plot([days[last]], [values[last]], "o", color=style.light(item["hue"]) if last >= first else color,
+        ax.plot([days[last]], [values[last]], "o", color=color,
                 markersize=style.MARKER + style.GAP, markeredgecolor=style.SURFACE, markeredgewidth=style.GAP, zorder=3)
         ends.append((days[last], values[last]))
     quiet(ax, max(abs(value) for value in known))
@@ -103,10 +108,27 @@ def draw_line(spec, fig, bottom, top):
     locator = mdates.AutoDateLocator(minticks=4, maxticks=9)
     ax.xaxis.set_major_locator(locator)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
-    count = len(spec["series"]) + any(forecast_start(item, spec["x"]) < len(days) for item in spec["series"])
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=count if count <= 3 else 2, frameon=False, fontsize=8.5,
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=min(2, len(legend_labels(spec))), frameon=False, fontsize=8.5,
               labelcolor=style.SECONDARY, handlelength=1.6, borderaxespad=0, columnspacing=1.8)
     label_ends(ax, ends)
+
+
+def line_label(item):
+    """A line's name and return in the legend, wrapped so that two columns fit the width."""
+    return textwrap.fill(", ".join(filter(None, [item["label"], item.get("return")])), KEY_CHARS)
+
+
+def legend_labels(spec):
+    """The legend's entries in order: each line, and "Forecast" after a line that has one."""
+    return [entry for item in spec["series"]
+            for entry in [line_label(item), *(["Forecast"] if forecast_start(item, spec["x"]) < len(spec["x"]) else [])]]
+
+
+def line_key_rows(spec):
+    """The text lines of the legend's taller column, which matplotlib fills top down, so the plot starts below it."""
+    labels = legend_labels(spec)
+    first = math.ceil(len(labels) / 2) if len(labels) > 1 else 1
+    return max(sum(label.count("\n") + 1 for label in column) for column in (labels[:first], labels[first:] or [""]))
 
 
 def forecast_start(item, days):
@@ -220,13 +242,13 @@ def draw_bars(spec, fig, bottom, top):
         label.set_fontweight("bold" if row in spec["totals"] else "normal")
 
 
-DRAWERS = {"bars": (draw_bars, 0), "line": (draw_line, 1), "stacked_bar": (draw_stacked, 0), "pie": (draw_pie, 0)}
+DRAWERS = {"bars": (draw_bars, 0), "line": (draw_line, line_key_rows), "stacked_bar": (draw_stacked, 0), "pie": (draw_pie, 0)}
 
 
 def draw(spec, path):
     """Write one chart to path; the file ending chooses PNG or SVG."""
     drawer, key_rows = DRAWERS[spec["kind"]]
-    fig, bottom, top = frame(spec, key_rows)
+    fig, bottom, top = frame(spec, key_rows(spec) if callable(key_rows) else key_rows)
     drawer(spec, fig, bottom, top)
     fig.savefig(path, dpi=style.DPI, facecolor=style.SURFACE)
     plt.close(fig)

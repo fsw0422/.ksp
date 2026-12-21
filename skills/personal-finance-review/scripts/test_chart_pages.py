@@ -8,7 +8,7 @@ from pathlib import Path
 from charts.pages import PLACEHOLDER, comparison_page_data, fill, pages_for, tax_page_data
 from charts.style import HUES
 from charts.style import light
-from test_chart_specs import BROKER_NOTE, FORECAST_NOTE, held, in_progress, tax_result, with_forecast, year_row
+from test_chart_specs import BROKER_NOTE, FORECAST_NOTE, LINE_FORECAST_NOTE, held, in_progress, tax_result, with_forecast, year_row
 
 ROWS = (year_row(2023, income_tax_on_salary=1000, pension=300, health=200, care=50, unemployment=40),
         year_row(2024, income_tax_on_salary=1200, tax_on_investment_income=80, pension=310, health=210, care=55, unemployment=45))
@@ -226,11 +226,12 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertIn('document.getElementById("held").hidden = !data.held.length || (index !== 0 && index !== data.kinds.periods.length - 1);', chosen)
         self.assertLess(page.index("\ndrawHeld();"), page.index("\nselectChoice(0);"))
 
-    def test_a_forecast_gets_the_lighter_color_in_the_line_the_taxes_bar_and_its_items(self):
+    def test_a_forecast_is_dotted_in_your_line_and_lighter_in_the_taxes_bar_and_its_items(self):
         data = comparison_page_data(with_forecast(self.result()))
         you, benchmark = data["line"]["series"]
-        self.assertEqual((you["forecast_from"], you["light"]), ("2024-02-01", light("blue")))
-        self.assertNotIn("light", benchmark)
+        self.assertEqual(you["forecast_from"], "2024-02-01")
+        self.assertNotIn("forecast_from", benchmark)
+        self.assertNotIn("light", you, "a lighter color now means a line that is not the chosen one")
         etfs, taxes = data["kinds"]["periods"][0]["parts"]
         self.assertNotIn("forecast", etfs)
         self.assertEqual((taxes["forecast"], taxes["light"]), (-50.0, light("red")))
@@ -241,21 +242,38 @@ class ComparisonPageTests(unittest.TestCase):
         result["gain_by_group"]["years"] = [{**result["gain_by_group"], "label": "2023", "start": None, "end": "2024-01-31",
                                              "parts": [{"group": "ETFs", "amount": "900.00", "items": []}]}]
         data = comparison_page_data(result)
-        self.assertEqual(data["line"]["forecast_note"], FORECAST_NOTE)
+        self.assertEqual(data["line"]["forecast_note"], LINE_FORECAST_NOTE)
         self.assertEqual([period["forecast_note"] for period in data["kinds"]["periods"]], [FORECAST_NOTE, None])
-        self.assertNotIn(FORECAST_NOTE, data["line"]["notes"] + data["kinds"]["notes"])
+        for note in (FORECAST_NOTE, LINE_FORECAST_NOTE):
+            self.assertNotIn(note, data["line"]["notes"] + data["kinds"]["notes"])
         page = pages_for(result)[0]["html"]
         self.assertIn('showNote("line-forecast", forecast ? full.forecast_note : null);', page)
         self.assertIn('showNote("kinds-forecast", kinds.forecast_note);', page)
-        self.assertIn('draw(Math.max(first - 1, 0), days.length, item.light);', page)
+        self.assertIn('draw(Math.max(first - 1, 0), days.length, true);', page)
+        self.assertIn('...(dotted ? { "stroke-dasharray": "0.1 5" } : {})', page)
+        self.assertIn('mark.className = "key dotted";', page)
         self.assertIn('fill: item.forecast ? item.light : item.color', page)
+
+    def test_a_line_can_be_chosen_in_both_line_charts_and_the_others_turn_light(self):
+        page = pages_for(self.result())[0]["html"]
+        lines = page[page.index("function drawLines("):page.index("let clearLong")]
+        long_run = page[page.index("function drawLongRun("):page.index("function fillLongTable(")]
+        for which, script in (("lines", lines), ("long", long_run)):
+            self.assertIn(f'chosen.{which} = chosen.{which} === at ? null : at; showChosen("{which}", groups, dots, keys, guide);', script, "a second click shows all again")
+            self.assertIn("legendKey(legend, ", script)
+            self.assertIn("chooseByMouse(hit, ", script)
+            self.assertIn(f'showChosen("{which}", groups, dots, keys, guide);\n}}', script, "a redraw keeps the chosen line")
+        self.assertIn("svg .faded { opacity: 0.22; }", page)
+        self.assertEqual(page.count('<p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>'), 2)
+        self.assertIn("if (at !== null) front.before(groups[at]);", page, "the chosen line is drawn over the others")
+        self.assertIn("longView = at; chosen.long = null; showLongView();", page, "another view has other lines")
 
     def test_the_dialog_explains_a_forecast_only_when_there_is_one(self):
         def titles(result):
             return [section["title"] for section in comparison_page_data(result)["explainer"]["sections"]]
 
-        self.assertEqual(titles(with_forecast(self.result()))[3:5], ["Taxes", "Forecast, the lighter parts"])
-        self.assertNotIn("Forecast, the lighter parts", titles(self.result()))
+        self.assertEqual(titles(with_forecast(self.result()))[3:5], ["Taxes", "Forecast, the dotted and lighter parts"])
+        self.assertNotIn("Forecast, the dotted and lighter parts", titles(self.result()))
         self.assertIsNone(comparison_page_data(self.result())["line"]["forecast_note"])
 
     def test_each_period_names_both_returns(self):

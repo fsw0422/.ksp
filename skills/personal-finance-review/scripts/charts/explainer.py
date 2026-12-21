@@ -22,10 +22,10 @@ def tax_section(basis, currency):
 
 
 def forecast_section(currency):
-    return {"title": "Forecast, the lighter parts",
+    return {"title": "Forecast, the dotted and lighter parts",
             "text": "Tax for a year is final only with its tax assessment. Until then, the tax that banks and brokers took in "
                     "that year can still change, such as when the assessment gives some of it back. So from the first day of "
-                    "such a year your line is lighter, and so is that tax in the Taxes bar. The amounts are the recorded "
+                    "such a year your line is dotted, and that tax is lighter in the Taxes bar. The amounts are the recorded "
                     "ones: nothing is estimated. The benchmark is a plan worked out by the rules, so it has no forecast.",
             "example": f"A bank takes {money(500, currency)} of tax in a year that has no assessment yet. The Taxes bar shows "
                        f"those {money(500, currency)} lighter. If the assessment later gives {money(100, currency)} back, "
@@ -35,7 +35,7 @@ def forecast_section(currency):
 def explainer(basis, currency, benchmark, forecast=False):
     """The sections of the "How gains are counted" dialog: a title, a rule in plain words, and an example each.
 
-    forecast adds the section on the lighter parts, for a result that has years without an assessment.
+    forecast adds the section on the dotted and lighter parts, for a result that has years without an assessment.
     """
     c = currency
     return {

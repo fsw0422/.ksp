@@ -171,14 +171,14 @@ def comparison_page_data(result, taxes=None, policy=None, insight=None, long_run
     found, forecast = result["gain_by_group"], result.get("forecast")
     # The dialog explains the percent, and the page shows the forecast note only with a period that has a forecast,
     # so the page leaves out both notes the pictures need.
-    dropped = [RETURN_NOTE, *forecast_notes(result)]
+    dropped = [RETURN_NOTE, *forecast_notes(result), *forecast_notes(result, "dotted")]
     data = {
         "title": line["title"], "currency": result["currency"],
         "line": {"title": "Gain over time", "subtitle": line["subtitle"], "notes": [note for note in line["notes"] if note not in dropped], "dates": line["x"],
                  "series": [{"label": item["label"], "color": style.HUES[item["hue"]], "values": item["values"],
-                             **({"forecast_from": item["forecast_from"], "light": style.light(item["hue"])} if item.get("forecast_from") else {})}
+                             **({"forecast_from": item["forecast_from"]} if item.get("forecast_from") else {})}
                             for item in line["series"]],
-                 "forecast_note": forecast_notes(result)[0] if forecast else None},
+                 "forecast_note": forecast_notes(result, "dotted")[0] if forecast else None},
         "kinds": {
             "title": "Gain by kind of investment", "subtitle": bars["subtitle"] + ". Click a kind for what is inside it.",
             "period_subtitle": f"How much each kind added to or took from your gain in {{period}}, {result['currency']}, "

@@ -20,9 +20,18 @@
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 19px; margin: 0 0 4px; }
   .subtitle { color: var(--secondary); font-size: 14px; margin: 0 0 12px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); margin-bottom: 6px; }
-  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px;
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: var(--secondary); margin: 0 0 6px -8px; }
+  .legend .key { padding: 3px 8px; }
+  .legend .key::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px;
                          vertical-align: 3px; background: var(--hue); }
+  .legend .key.dotted::before { height: 0; border-radius: 0; background: none; border-top: 3px dotted var(--hue); }
+  /* A line is chosen by its name here or by a click on it: it keeps its color, and the others turn light. */
+  .legend button.key { margin: 0; border: 0; background: none; border-radius: 6px; color: var(--secondary); }
+  .legend button.key:hover { background: var(--page); }
+  .legend button.key[aria-pressed="true"] { background: var(--page); color: var(--ink); font-weight: 600; }
+  .legend .faded { opacity: 0.5; }
+  svg .faded { opacity: 0.22; }
+  .hint { color: var(--secondary); font-size: 12px; margin: 0 0 6px; }
   .layout { display: flex; gap: 24px; align-items: flex-start; }
   .bars { flex: 3 1 520px; min-width: 0; }
   .split { flex: 2 1 340px; min-width: 0; }
@@ -160,6 +169,7 @@
     <h2 id="long-title"></h2>
     <p class="subtitle" id="long-subtitle"></p>
     <div class="legend" id="long-legend"></div>
+    <p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>
     <svg id="long-lines" role="img"></svg>
     <div class="scroll"><table class="long-table" id="long-table"></table></div>
     <h3 class="long-sub">Return a year, ten years at a time</h3>
@@ -179,6 +189,7 @@
     <div class="head"><h1 id="title"></h1><button type="button" class="help" data-help>How gains are counted</button></div>
     <p class="subtitle" id="line-subtitle"></p>
     <div class="legend" id="legend"></div>
+    <p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>
     <svg id="lines" role="img"></svg>
     <p class="note" id="line-forecast" hidden></p>
     <div id="line-notes"></div>
@@ -285,6 +296,40 @@ function redrawOnResize(svg, redraw) {
   let last = widthOf(svg);
   new ResizeObserver(() => { const now = widthOf(svg); if (now && now !== last) { last = now; redraw(); } }).observe(svg);
 }
+/* Lines that can be chosen, in the gain lines and in the long run: the chosen one keeps its color and is drawn over the
+   others, which turn light. A click on its name in the legend, or with a mouse on the line, chooses it, and a second
+   click shows all lines in full again. chosen holds each chart's chosen line by its place, so a redraw keeps it. */
+const chosen = { lines: null, long: null };
+function showChosen(which, groups, dots, keys, front) {
+  const at = chosen[which] !== null && chosen[which] < groups.length ? chosen[which] : null;
+  const faded = (place) => at !== null && place !== at;
+  groups.forEach((group, place) => { group.classList.toggle("faded", faded(place)); dots[place].classList.toggle("faded", faded(place)); });
+  keys.forEach(([key, place]) => {
+    key.classList.toggle("faded", faded(place));
+    if (key.tagName === "BUTTON") key.setAttribute("aria-pressed", String(place === at));
+  });
+  if (at !== null) front.before(groups[at]);
+}
+/* A line's name in the legend, as a button that chooses it. */
+function legendKey(legend, text, color, choose) {
+  const key = document.createElement("button");
+  key.type = "button"; key.className = "key"; key.textContent = text;
+  key.style.setProperty("--hue", color);
+  key.addEventListener("click", choose);
+  return legend.appendChild(key);
+}
+/* The line under a mouse, within 8 pixels: its place among the heights, each line's height at that point, or -1. */
+function lineUnder(event, svg, H, heights) {
+  const box = svg.getBoundingClientRect(), at = (event.clientY - box.top) * H / box.height;
+  return heights.reduce((found, height, place) =>
+    height !== null && Math.abs(height - at) <= 8 && (found < 0 || Math.abs(height - at) < Math.abs(heights[found] - at)) ? place : found, -1);
+}
+/* A mouse over a line shows a hand, and its click chooses that line. */
+function chooseByMouse(hit, under, choose) {
+  hit.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") hit.style.cursor = under(event) < 0 ? "" : "pointer"; });
+  hit.addEventListener("pointerdown", (event) => { if (event.pointerType === "mouse" && event.button === 0 && under(event) >= 0) choose(under(event)); });
+}
+
 /* A tap on the gain lines shows that month end until the next tap elsewhere; a mouse shows it while pointing. */
 let clearLines = () => {};
 document.addEventListener("pointerdown", (event) => { if (event.pointerType !== "mouse" && !event.target.closest("#lines")) clearLines(); });
@@ -322,39 +367,41 @@ function drawLines(period) {
   const every = Math.max(1, Math.ceil(labels.length * (monthly ? 44 : 38) / (W - LEFT - RIGHT)));
   labels.filter((_, at) => at % every === 0).forEach(([time, name]) =>
     el("text", { x: x(time), y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = name);
-  const legend = document.getElementById("legend");
+  const legend = document.getElementById("legend"), groups = [], keys = [];
+  const choose = (at) => { chosen.lines = chosen.lines === at ? null : at; showChosen("lines", groups, dots, keys, guide); };
   let forecast = false;
   line.series.forEach((item, at) => {
     /* Beside each name, its return in the chosen period, such as "+6.7% per year". */
-    const span = document.createElement("span"), gained = (period.returns || [])[at];
-    span.style.setProperty("--hue", item.color);
-    span.textContent = gained ? `${item.label}, ${gained}` : item.label;
-    legend.appendChild(span);
-    /* A forecast starts at the last final point, so the line has no break where its color turns lighter. */
+    const gained = (period.returns || [])[at], group = el("g", {}, svg);
+    keys.push([legendKey(legend, gained ? `${item.label}, ${gained}` : item.label, item.color, () => choose(at)), at]);
+    groups.push(group);
+    /* A forecast is dotted, and starts at the last final point, so the line has no break. */
     const found = item.forecast_from ? line.dates.findIndex((day) => day >= item.forecast_from) : -1;
     const first = found < 0 ? days.length : found;
-    const draw = (from, to, color) => {
+    const draw = (from, to, dotted) => {
       let path = "", open = false;
       item.values.slice(from, to).forEach((value, at) => {
         if (value === null) { open = false; return; }
         path += `${open ? "L" : "M"}${x(days[from + at]).toFixed(1)},${y(value).toFixed(1)} `;
         open = true;
       });
-      el("path", { d: path, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      el("path", { d: path, fill: "none", stroke: item.color, "stroke-width": dotted ? 2.4 : 2, "stroke-linejoin": "round", "stroke-linecap": "round",
+                   ...(dotted ? { "stroke-dasharray": "0.1 5" } : {}) }, group);
     };
-    draw(0, first, item.color);
+    draw(0, first, false);
     if (first < days.length) {
-      draw(Math.max(first - 1, 0), days.length, item.light);
+      draw(Math.max(first - 1, 0), days.length, true);
       forecast = true;
       const mark = document.createElement("span");
-      mark.style.setProperty("--hue", item.light);
+      mark.className = "key dotted";
+      mark.style.setProperty("--hue", item.color);
       mark.textContent = "Forecast";
-      legend.appendChild(mark);
+      keys.push([legend.appendChild(mark), at]);
     }
     const last = item.values.map((value, index) => [value, index]).filter(([value]) => value !== null).pop();
     if (last) {
-      el("circle", { cx: x(days[last[1]]), cy: y(last[0]), r: 4, fill: last[1] >= first ? item.light : item.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
-      el("text", { x: x(days[last[1]]) + 8, y: y(last[0]) + 4, class: "value" }, svg).textContent = compact(last[0]);
+      el("circle", { cx: x(days[last[1]]), cy: y(last[0]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, group);
+      el("text", { x: x(days[last[1]]) + 8, y: y(last[0]) + 4, class: "value" }, group).textContent = compact(last[0]);
     }
   });
   svg.setAttribute("aria-label", line.series.map((item) => `${item.label}: ${compact(item.values[item.values.length - 1] ?? 0)} at the end`).join("; "));
@@ -362,10 +409,14 @@ function drawLines(period) {
   const guide = el("line", { y1: TOP, y2: H - BOTTOM, stroke: "var(--baseline)", "stroke-width": 1, visibility: "hidden" }, svg);
   const dots = line.series.map((item) => el("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg));
   const hit = el("rect", { x: LEFT, y: TOP, width: W - LEFT - RIGHT, height: H - TOP - BOTTOM, fill: "transparent", style: "touch-action: pan-y" }, svg);
-  const point = (event) => {
+  const nearest = (event) => {
     const box = svg.getBoundingClientRect(), at = (event.clientX - box.left) * W / box.width;
     let index = 0;
     days.forEach((time, i) => { if (Math.abs(x(time) - at) < Math.abs(x(days[index]) - at)) index = i; });
+    return index;
+  };
+  const point = (event) => {
+    const index = nearest(event);
     guide.setAttribute("x1", x(days[index])); guide.setAttribute("x2", x(days[index])); guide.setAttribute("visibility", "visible");
     const values = line.series.map((item) => item.values[index]);
     dots.forEach((dot, i) => {
@@ -380,6 +431,8 @@ function drawLines(period) {
   hit.addEventListener("pointerdown", point);
   hit.addEventListener("pointermove", point);
   hit.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") clearLines(); });
+  chooseByMouse(hit, (event) => lineUnder(event, svg, H, line.series.map((item) => { const value = item.values[nearest(event)]; return value === null ? null : y(value); })), choose);
+  showChosen("lines", groups, dots, keys, guide);
 }
 
 /* Stocks and gold over the long run, one view at a time: its lines on a log scale, so the same rise in percent looks the
@@ -411,29 +464,32 @@ function drawLongRun() {
     el("text", { x: x(at), y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = month.slice(0, 4));
   const legend = document.getElementById("long-legend");
   legend.replaceChildren();
-  const ends = [];
-  run.series.forEach((item) => {
-    const span = document.createElement("span");
-    span.style.setProperty("--hue", item.color);
-    span.textContent = item.legend;
-    legend.appendChild(span);
+  const ends = [], groups = [], keys = [];
+  const choose = (at) => { chosen.long = chosen.long === at ? null : at; showChosen("long", groups, dots, keys, guide); };
+  run.series.forEach((item, place) => {
+    const group = el("g", {}, svg);
+    keys.push([legendKey(legend, item.legend, item.color, () => choose(place)), place]);
+    groups.push(group);
     el("path", { d: item.values.map((value, at) => `${at ? "L" : "M"}${x(at).toFixed(1)},${y(value).toFixed(1)}`).join(" "),
-                 fill: "none", stroke: item.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
-    el("circle", { cx: x(last), cy: y(item.values[last]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
-    ends.push({ at: y(item.values[last]), text: run.symbol + whole.format(item.values[last]) });
+                 fill: "none", stroke: item.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, group);
+    el("circle", { cx: x(last), cy: y(item.values[last]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, group);
+    ends.push({ at: y(item.values[last]), text: run.symbol + whole.format(item.values[last]), group });
   });
   /* The values at the right end, moved apart where two lines end close together. */
   ends.sort((one, other) => one.at - other.at).forEach((end, index) => {
     if (index) end.at = Math.max(end.at, ends[index - 1].at + 14);
-    el("text", { x: x(last) + 8, y: end.at + 4, class: "value" }, svg).textContent = end.text;
+    el("text", { x: x(last) + 8, y: end.at + 4, class: "value" }, end.group).textContent = end.text;
   });
   svg.setAttribute("aria-label", run.series.map((item) => `${item.label}: ${run.symbol}${whole.format(item.values[last])} at the end`).join("; "));
   const guide = el("line", { y1: TOP, y2: H - BOTTOM, stroke: "var(--baseline)", "stroke-width": 1, visibility: "hidden" }, svg);
   const dots = run.series.map((item) => el("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg));
   const hit = el("rect", { x: LEFT, y: TOP, width: W - LEFT - RIGHT, height: H - TOP - BOTTOM, fill: "transparent", style: "touch-action: pan-y" }, svg);
-  const point = (event) => {
+  const nearest = (event) => {
     const box = svg.getBoundingClientRect(), at = ((event.clientX - box.left) * W / box.width - LEFT) / (W - LEFT - RIGHT) * last;
-    const index = Math.max(0, Math.min(last, Math.round(at)));
+    return Math.max(0, Math.min(last, Math.round(at)));
+  };
+  const point = (event) => {
+    const index = nearest(event);
     guide.setAttribute("x1", x(index)); guide.setAttribute("x2", x(index)); guide.setAttribute("visibility", "visible");
     dots.forEach((dot, i) => { dot.setAttribute("cx", x(index)); dot.setAttribute("cy", y(run.series[i].values[index])); dot.setAttribute("visibility", "visible"); });
     showTip(event, `<strong>${escape(monthName(run.months[index]))}</strong><br>`
@@ -443,6 +499,8 @@ function drawLongRun() {
   hit.addEventListener("pointerdown", point);
   hit.addEventListener("pointermove", point);
   hit.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") clearLong(); });
+  chooseByMouse(hit, (event) => lineUnder(event, svg, H, run.series.map((item) => y(item.values[nearest(event)]))), choose);
+  showChosen("long", groups, dots, keys, guide);
 }
 
 function fillLongTable(id, head, rows) {
@@ -469,7 +527,7 @@ function showLongRun() {
   views.forEach((view, at) => {
     const button = document.createElement("button");
     button.type = "button"; button.textContent = view.tab;
-    button.addEventListener("click", () => { longView = at; showLongView(); });
+    button.addEventListener("click", () => { longView = at; chosen.long = null; showLongView(); });
     box.appendChild(button);
   });
   showLongView();

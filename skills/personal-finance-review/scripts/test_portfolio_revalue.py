@@ -87,7 +87,7 @@ class EstimateTests(unittest.TestCase):
         self.assertIn("takes the holdings and cash of the last broker export, which ends on 2 Jan 2024, as unchanged, at newer closing prices", basis_notes(result)[0])
         self.assertEqual(basis_notes(compare(saved(), Path("."))), [])
 
-    def test_your_line_is_lighter_after_the_export_and_whole_without_one(self):
+    def test_your_line_is_dotted_after_the_export_and_whole_without_one(self):
         self.assertEqual(comparison_charts(compare(self.new, Path(".")))[0]["series"][0]["forecast_from"], "2024-01-03")
         self.assertNotIn("forecast_from", comparison_charts(compare(saved(), Path(".")))[0]["series"][0])
 

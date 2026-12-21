@@ -215,6 +215,7 @@ class ComparisonChartTests(unittest.TestCase):
 
 FORECAST = {"assessed_through": 2023, "from": "2024-01-01", "years": [2024], "tax_so_far": "-50.00"}
 FORECAST_NOTE = "Forecast, shown lighter: tax for 2024 has no assessment yet, so the EUR 50.00 that banks and brokers took can still change."
+LINE_FORECAST_NOTE = FORECAST_NOTE.replace("shown lighter", "shown dotted")  # your line's forecast part is dotted, a bar's is lighter
 
 
 def with_forecast(result, forecast=-50, taxes=-200, start="2024-02-01"):
@@ -235,7 +236,7 @@ class ForecastChartTests(unittest.TestCase):
     def test_your_line_is_a_forecast_from_its_first_day_and_the_benchmark_has_none(self):
         line = charts_for(with_forecast(self.result()))[0]
         self.assertEqual([item.get("forecast_from") for item in line["series"]], ["2024-02-01", None])
-        self.assertEqual(line["notes"], [FORECAST_NOTE, RETURN_NOTE])
+        self.assertEqual(line["notes"], [LINE_FORECAST_NOTE, RETURN_NOTE])
 
     def test_the_taxes_bar_names_its_forecast_end_and_no_other_bar_does(self):
         bars = charts_for(with_forecast(self.result()))[1]
@@ -255,8 +256,9 @@ class ForecastChartTests(unittest.TestCase):
                          "Forecast, shown lighter: tax for 2024 to 2025 has no assessment yet, so the EUR 1,234.50 that banks and brokers took can still change.")
         self.assertIn("EUR 12.00 that banks and brokers returned", forecast_note("EUR", FORECAST, 12))
         self.assertEqual(forecast_note("EUR", FORECAST, 0), "Forecast, shown lighter: tax for 2024 has no assessment yet.")
+        self.assertEqual(forecast_note("EUR", FORECAST, 0, shown="dotted"), "Forecast, shown dotted: tax for 2024 has no assessment yet.")
 
-    def test_a_comparison_without_a_forecast_has_no_lighter_part_and_no_note(self):
+    def test_a_comparison_without_a_forecast_has_no_forecast_part_and_no_note(self):
         line, bars, *_ = charts_for(self.result())
         self.assertTrue(all("forecast_from" not in item for item in line["series"]))
         self.assertTrue(all("forecast" not in row for row in bars["bars"]))

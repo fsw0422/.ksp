@@ -21,10 +21,10 @@ SPECS = [
     {"name": "group-bars", "kind": "bars", "title": "Gain by kind", "subtitle": "EUR", "notes": ["Benchmark: Fund."],
      "bars": [{"label": "ETFs", "value": 900.0, "hue": "aqua"}, {"label": "Bonds", "value": -150.0, "hue": "red"}],
      "totals": [{"label": "You in total", "value": 750.0, "hue": "blue"}, {"label": "Benchmark in total", "value": 900.0, "hue": "orange"}]},
-    # A forecast: the end of your line, or all of it, and the end of a bar are drawn lighter.
+    # A forecast: the end of your line, or all of it, is dotted, and the end of a bar is drawn lighter.
     {"name": "line-forecast", "kind": "line", "title": "Gain over time", "subtitle": "EUR", "x": ["2024-01-31", "2024-02-29", "2024-03-31"],
      "series": [{"label": "You", "hue": "blue", "values": [80.0, 120.0, None], "forecast_from": "2024-02-01"}, {"label": "Fund", "hue": "orange", "values": [10.0, 90.0, 300.0]}],
-     "notes": ["Forecast, shown lighter."]},
+     "notes": ["Forecast, shown dotted."]},
     {"name": "line-all-forecast", "kind": "line", "title": "Gain over time", "subtitle": "EUR", "x": ["2024-01-31", "2024-02-29"],
      "series": [{"label": "You", "hue": "blue", "values": [80.0, 120.0], "forecast_from": "2024-01-01"}, {"label": "Fund", "hue": "orange", "values": [10.0, 90.0]}],
      "notes": []},
@@ -49,6 +49,19 @@ class DrawTests(unittest.TestCase):
                 header = path.read_bytes()[:24]
                 self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n", spec["name"])
                 self.assertEqual(struct.unpack(">II", header[16:24]), (1600, 900), spec["name"])
+
+    def test_the_line_legend_wraps_long_names_into_two_columns_and_leaves_room_for_them(self):
+        from charts.draw import legend_labels, line_key_rows
+
+        days = ["2024-01-31", "2024-02-29"]
+        long = "80% MSCI ACWI, 20% gold, monthly, EUR 12,000 cash reserve"
+        spec = {"x": days, "series": [{"label": "You", "values": [1.0, 2.0], "forecast_from": "2024-02-01", "return": "+7.2% per year"},
+                                      {"label": "Fund", "values": [1.0, 2.0]}, {"label": long, "values": [1.0, 2.0], "return": "+12.4% per year"}]}
+        labels = legend_labels(spec)
+        self.assertEqual(labels[:3], ["You, +7.2% per year", "Forecast", "Fund"])
+        self.assertEqual(labels[3], "80% MSCI ACWI, 20% gold, monthly, EUR 12,000\ncash reserve, +12.4% per year")
+        self.assertEqual(line_key_rows(spec), 3, "You and Forecast in the first column, Fund and the two lines of the mix in the second")
+        self.assertEqual(line_key_rows({"x": days, "series": [{"label": "You", "values": [1.0, 2.0]}]}), 1)
 
     def test_a_forecast_starts_at_the_first_month_end_from_its_day(self):
         from charts.draw import forecast_start
