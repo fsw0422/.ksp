@@ -282,6 +282,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
 - **A check** names its `series`, exactly one of `above`, `at_least`, `below` and `at_most`, and `times`, the readings in a row that must be beyond the level (1 when left out). The watch script fills `recent`, `what`, `unit` and `source`; a reading's date is a day, a month or a quarter, such as `2030-03-04`, `2030-03` or `2030-Q1`, oldest first. [macro-sources.md](macro-sources.md) lists the series a script can read.
 - **An alarm** has checks like a line's and never moves the odds; see [scheduled-runs.md](scheduled-runs.md).
 - **A fact with a `release`** names the calendar its figure follows, and `release_taken`, the release day its figure is from. The watch script adds `release_latest` and `next_release`, and the result marks the fact `overdue` when a newer release is out.
+- **A fact's `value`** shows as bullet points: a semicolon or a full stop starts a new one, except inside round brackets. So put one point in each part, such as `"3.7% in February, after 4.0% in January; 2.4% without energy and food"`.
 - **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
 - **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
 - **Facts are shown by `group`,** in the order given. Name the groups after the components, such as "Government debt".

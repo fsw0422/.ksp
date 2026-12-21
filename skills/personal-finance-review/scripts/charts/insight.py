@@ -5,6 +5,7 @@ insight_page.html to stand alone, so both show the same thing.
 """
 
 from pathlib import Path
+import re
 
 from finance_checks import InputError
 
@@ -13,11 +14,20 @@ from . import style
 VIEW = Path(__file__).with_name("insight_view.html")
 VIEW_PLACEHOLDER = "__INSIGHT_VIEW__"
 SCORES = ("scenario_score", "price_points", "score")
+# A new point starts after a semicolon, or after a full stop that ends a word or a figure and comes before a capital or a
+# figure, so "St. Louis" stays whole. Nothing in round brackets is split.
+NEW_POINT = re.compile(r"(\([^()]*\))|;\s+|(?:(?<=[a-z]{3})|(?<=[\d%)]))\.\s+(?=[A-Z\d$€])")
 
 
 def is_outlook(result):
     horizons = result.get("horizons") if isinstance(result, dict) else None
     return isinstance(horizons, list) and bool(horizons) and all(isinstance(horizon, dict) and "ranking" in horizon for horizon in horizons)
+
+
+def bullets(value):
+    """A fact's value as short points, each starting with a capital."""
+    points = NEW_POINT.sub(lambda found: found.group(1) or "\n", value).split("\n")
+    return [point[:1].upper() + point[1:] for point in (point.strip().rstrip(".") for point in points) if point]
 
 
 def insight_data(result):
@@ -26,7 +36,7 @@ def insight_data(result):
         raise InputError("Expected an outlook result of macro_outlook.py")
     groups = {}
     for fact in result["facts"]:
-        groups.setdefault(fact["group"], []).append(fact)
+        groups.setdefault(fact["group"], []).append({**fact, "bullets": bullets(fact["value"])})
     return {
         "title": "Insight", "as_of": result["as_of"], "investor": result["investor"], "points": result["points"],
         "scenarios": result["scenarios"], "assets": result["assets"],

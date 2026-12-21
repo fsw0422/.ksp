@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 import draw_charts
-from charts.insight import VIEW_PLACEHOLDER, insight_data
+from charts.insight import bullets, VIEW_PLACEHOLDER, insight_data
 from charts.pages import PLACEHOLDER, comparison_page_data, pages_for
 from charts.specs import charts_for
 from charts.style import HUES
@@ -107,6 +107,13 @@ class InsightPageTests(unittest.TestCase):
                          [("Prices", ["Oil", "Gold"]), ("Euro area", ["Inflation"])])
         self.assertEqual([fact["stale"] for fact in data["fact_groups"][0]["facts"]], [False, True])
 
+    def test_a_facts_value_becomes_bullet_points(self):
+        self.assertEqual(bullets("40 tonnes in May 2030. Buyers: Poland 14.5, China 12. $3 billion in all; the rest is an estimate"),
+                         ["40 tonnes in May 2030", "Buyers: Poland 14.5, China 12", "$3 billion in all", "The rest is an estimate"])
+        self.assertEqual(bullets("about 90% of GDP (St. Louis Fed; updated in May. Final)"), ["About 90% of GDP (St. Louis Fed; updated in May. Final)"])
+        self.assertEqual(bullets("the St. Louis series rose 2.5%."), ["The St. Louis series rose 2.5%"])
+        self.assertEqual(insight_data(outlook(copy.deepcopy(MODEL)))["fact_groups"][0]["facts"][0]["bullets"], ["90 a barrel"])
+
     def test_bars_have_the_colors_of_gains_and_losses(self):
         self.assertEqual(insight_data(self.result)["colors"], {"up": HUES["aqua"], "down": HUES["red"]})
 
@@ -161,7 +168,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn("@media (max-width: 480px)", view)
         self.assertIn(".insight .in-scroll { overflow-x: auto;", view)  # the wide table scrolls inside its card, not the page
         self.assertIn(".insight > * { min-width: 0; }", view)
-        self.assertIn(".insight .in-fact { display: block; }", view)  # a fact's value stands under its name, not squeezed beside it
+        self.assertIn('h("ul", {}, ...fact.bullets.map(', view)  # a fact's points stand under its topic, not squeezed beside it
 
     def test_the_view_says_what_the_five_words_mean_and_names_the_currency_in_words(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
