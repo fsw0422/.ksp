@@ -34,6 +34,8 @@ Each address below is the page to cite. Where a shell can read the figure more s
 
 ## What a script reads each day
 
+The graphs of more than ten years beside the facts have their own fetch and sources: see [fact-graphs.md](fact-graphs.md).
+
 `scripts/watch_lines.py` reads these without a search, for the lines, the alarms and the release days of [scheduled-runs.md](scheduled-runs.md). A line's check names a series; a fact's `release` names a calendar.
 
 | Series | What it is | From |

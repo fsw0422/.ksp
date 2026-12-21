@@ -1,0 +1,158 @@
+"""Tests for the graphs beside the outlook's facts, on made-up figures; nothing is fetched."""
+
+import copy
+from datetime import date
+from pathlib import Path
+import re
+import unittest
+from unittest import mock
+
+from charts.insight import insight_data
+from finance_checks import InputError
+from history import read, sources
+from outlook import outlook
+from outlook.graphs import own_graph, pie
+from test_macro_outlook import MODEL
+
+GRAPH = {"title": "Oil", "kind": "line", "sources": ["https://example.org/oil"], "series": [{"label": "Oil", "points": [["2029", 80], ["2030", 90]]}]}
+OWN = {"title": "Stocks' share", "points": [["2028-12-31", 60.5], ["2029-12-31", 45]], "suffix": "%", "sources": ["https://example.org/report"]}
+
+
+class ReadTests(unittest.TestCase):
+    def test_eurostat_series_are_told_apart_by_one_dimension(self):
+        answer = {"id": ["freq", "coicop18", "geo", "time"], "size": [1, 2, 1, 3], "value": {"0": 2.5, "2": 3.1, "3": 1.5, "4": 1.6, "5": 1.7},
+                  "dimension": {"coicop18": {"category": {"index": {"ALL": 0, "CORE": 1}}}, "time": {"category": {"index": {"2030-01": 0, "2030-02": 1, "2030-03": 2}}}}}
+        self.assertEqual(read.eurostat(answer, "coicop18"), {"ALL": [["2030-01", 2.5], ["2030-03", 3.1]], "CORE": [["2030-01", 1.5], ["2030-02", 1.6], ["2030-03", 1.7]]})
+        with self.assertRaisesRegex(ValueError, "more than one series"):
+            read.eurostat(answer)
+
+    def test_a_yield_above_germanys_is_in_points_on_the_months_both_have(self):
+        found = read.ecb("REF_AREA,TIME_PERIOD,OBS_VALUE\nFR,2030-02,3.5\nFR,2030-01,3.25\nDE,2030-01,2.5\n", "REF_AREA")
+        self.assertEqual(read.above(found["FR"], found["DE"]), [["2030-01", 75.0]])
+
+    def test_a_daily_series_keeps_each_months_last_day_and_the_newest(self):
+        self.assertEqual(read.month_ends([["2028-12-31", 1], ["2029-01-02", 2], ["2029-01-31", 3], ["2029-02-05", 4]], 2029), [["2029-01-31", 3], ["2029-02-05", 4]])
+
+    def test_the_feds_tables(self):
+        text = '"Series Description","US 10-year, yield"\n"Unit:","Percent"\n"Time Period","Y10"\n2030-01-02,4.1\n2030-01-03,ND\n'
+        self.assertEqual(read.fed_csv(text, "Y10"), [["2030-01-02", 4.1]])
+        page = '<th id="r1">19-DEC-29 </th>\n<td headers="r1">  120.5  </td></tr><tr><th>25-DEC-29 </th>\n<td> ND </td>'
+        self.assertEqual(read.dollar_index(page), [["2029-12-19", 120.5]])
+
+    def test_the_feds_range_opens_with_the_rate_the_first_year_began_at(self):
+        row = "<tr><td class='a'>{}</td><td>25</td><td>0</td><td>{}</td></tr>"
+        page = f"<h4>2030</h4><table>{row.format('June 12', '4.00-4.25')}{row.format('March 1', '3.75-4.00')}</table><h4>2028</h4><table>{row.format('December 16', '0-0.25')}</table>"
+        self.assertEqual(read.fed_range(page, 2029), [["2029-01-01", 0.25], ["2030-03-01", 4.0], ["2030-06-12", 4.25]])
+
+    def test_treasury_days_and_fiscal_years(self):
+        self.assertEqual(read.treasury('Date,"5 YR","10 YR"\n03/04/2030,1.1,2.5\n03/01/2030,1.0,2.4\n'), [["2030-03-01", 2.4], ["2030-03-04", 2.5]])
+        row = lambda day, own, parent, what, deficit="null": {"record_date": day, "classification_id": own, "parent_id": parent, "classification_desc": what, "current_month_dfct_sur_amt": deficit}
+        statement = [row("2030-09-30", "1", "0", "FY 2029"), row("2030-09-30", "2", "1", "Year-to-Date", "-1500000000000"), row("2030-09-30", "3", "0", "FY 2030"), row("2030-09-30", "4", "3", "Year-to-Date", "-2000000000000")]
+        self.assertEqual(read.fiscal_deficits(statement), [["2030", 2.0]])  # not the year before, which the statement repeats
+
+    def test_debt_is_the_quarters_last_day_against_that_quarters_output(self):
+        output = read.bea('A191RC,2029Q4,"30,000,000"\nA191RC,2030Q1,"32,000,000"\nA191RL,2030Q1,"2.5"\n', "A191RC", 2030)
+        debts = [{"record_date": day, "tot_pub_debt_out_amt": amount} for day, amount in (("2030-02-28", "1"), ("2030-03-28", "39000000000000"), ("2030-03-29", "40000000000000"))]
+        self.assertEqual(read.debt_to_output(debts, output), [["2030-Q1", 125.0]])
+
+    def test_a_month_that_was_not_published_gives_no_change(self):
+        self.assertEqual(read.changes({"2029-12": 100.0, "2030-01": 90.0, "2030-03": 95.0, "2030-04": 96.0}), [["2030-01", -10.0], ["2030-04", 1.0]])
+
+    def test_companies_are_added_only_for_years_that_all_reported(self):
+        filed = lambda *years: {"units": {"USD": [{"form": "10-K", "start": f"{year - 1}-07-01", "end": f"{year}-06-30", "val": 2e9} for year in years]
+                                          + [{"form": "10-Q", "start": "2030-04-01", "end": "2030-06-30", "val": 9e9}]}}
+        self.assertEqual(read.summed([read.yearly_filings(filed(2028, 2029, 2030)), read.yearly_filings(filed(2028, 2029))], 2029), [["2029", 4.0]])
+
+    def test_a_dollar_price_is_turned_into_euros_with_the_months_rate(self):
+        rows = [("title",), (None, "Natural gas, US", "Natural gas, Europe"), (None, "($/mmbtu)", "($/mmbtu)"), ("2030M01", 3, 10), ("2030M02", 3, "…"), ("2030M03", 3, 20)]
+        prices = read.world_bank(rows, "Natural gas, Europe", 2030)
+        self.assertEqual(prices, [["2030-01", 10.0], ["2030-03", 20.0]])
+        self.assertEqual(read.in_euros(prices, [["2030-01", 1.25]], 2, 1), [["2030-01", 16.0]])
+
+    def test_an_exchanges_running_week_counts_to_today(self):
+        answer = {"result": {"last": 1, "PAIR": [[1893456000, "1", "1", "1", "100.4"], [1894060800, "1", "1", "1", "110.6"]]}}  # the weeks of 1 and 8 January 2030
+        self.assertEqual(read.weekly_closes(answer, date(2030, 1, 10)), [["2030-01-07", 100], ["2030-01-10", 111]])
+
+
+class FetchTests(unittest.TestCase):
+    def run_fetch(self, saved, today=date(2030, 3, 10)):
+        made = lambda names: lambda start, today: {name: dict(GRAPH) for name in names}
+        def broken(start, today):
+            raise OSError("down")
+        fine, big = made(("fine",)), made(("big",))
+        with mock.patch.object(sources, "SOURCES", {fine: ("fine",), broken: ("lost", "never")}  | {big: ("big",)}), mock.patch.object(sources, "BIG_FILES", (big,)):
+            return sources.fetch(saved, today)
+
+    def test_a_source_that_fails_keeps_its_saved_graph_and_says_why(self):
+        found = self.run_fetch({"lost": {**GRAPH, "fetched_on": "2030-03-01"}})
+        self.assertEqual({name: graph["fetched_on"] for name, graph in found["graphs"].items()}, {"fine": "2030-03-10", "lost": "2030-03-01", "big": "2030-03-10"})
+        self.assertEqual(set(found["failed"]), {"lost", "never"})
+
+    def test_a_big_file_is_left_alone_for_some_days(self):
+        days = lambda saved: self.run_fetch({"big": {**GRAPH, "fetched_on": saved}})["graphs"]["big"]["fetched_on"]
+        self.assertEqual((days("2030-03-06"), days("2030-03-05")), ("2030-03-06", "2030-03-10"))
+
+    def test_a_graph_without_figures_is_a_failed_read(self):
+        with self.assertRaisesRegex(ValueError, "No figures found for Oil"):
+            sources.graph("Oil", [], [("Oil", [])])
+
+    def test_the_reference_lists_every_graph(self):
+        text = (Path(__file__).parents[1] / "references/fact-graphs.md").read_text(encoding="utf-8")
+        self.assertEqual({name for name in sources.KNOWN if f"`{name}`" not in text}, set())
+
+
+class OutlookGraphTests(unittest.TestCase):
+    def model(self, **fact):
+        found = copy.deepcopy(MODEL)
+        found["facts"][0].update(fact)
+        found["own_graphs"] = {"share": copy.deepcopy(OWN)}
+        return found
+
+    def test_the_result_carries_only_the_graphs_its_facts_name_and_says_which_are_missing(self):
+        result = outlook(self.model(graphs=["oil", "share", "gone"]), history={"graphs": {"oil": GRAPH, "other": GRAPH}})
+        self.assertEqual((list(result["graphs"]), result["graphs_missing"]), (["oil", "share"], ["gone"]))
+        self.assertEqual(result["graphs"]["share"]["series"], [{"label": "Stocks' share", "points": OWN["points"]}])
+        data = insight_data(result)
+        self.assertEqual((data["graphs"], data["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["graphs"]), (result["graphs"], ["oil", "share", "gone"]))
+        self.assertEqual(outlook(self.model(graphs=["oil"]))["graphs_missing"], ["oil"])  # without a history the outlook still runs
+
+    def test_a_pie_gets_each_parts_share(self):
+        parts = [{"label": "Stocks", "value": 30}, {"label": "Cash", "value": 90}]
+        fact = outlook(self.model(pie={"title": "In June 2030", "parts": parts}))["facts"][0]
+        self.assertEqual([(part["label"], part["share"]) for part in fact["pie"]["parts"]], [("Stocks", 25.0), ("Cash", 75.0)])
+        for wrong in (parts[:1], [parts[0], {"label": "Debt", "value": -5}]):
+            with self.assertRaisesRegex(InputError, "two or more parts"):
+                pie({"title": "x", "parts": wrong}, "pie")
+
+    def test_a_graph_of_ones_own_needs_sorted_points_and_an_https_source(self):
+        for change, reason in (({"points": [["2030", 1], ["2029", 2]]}, "oldest first"), ({"points": [["2030", 1]]}, "at least two"), ({"points": [["2029", 1], ["2030", "2"]]}, "a period and a number"),
+                               ({"points": [["soon", 1], ["2030", 2]]}, "a year, a quarter"), ({"sources": ["http://example.org"]}, "https"), ({"kind": "pie"}, "line, step, bar")):
+            with self.assertRaisesRegex(InputError, reason):
+                own_graph("share", {**OWN, **change})
+        with self.assertRaisesRegex(InputError, "a file of fact_history.py"):
+            outlook(self.model(graphs=["oil"]), history=GRAPH)
+
+
+class ViewTests(unittest.TestCase):
+    charts = Path(__file__).parent / "charts"
+
+    def test_the_worldwide_panel_opens_and_closes_and_starts_open(self):
+        view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn('h("details", { class: "in-world", open: "" }, h("summary", {}', view)
+
+    def test_the_check_days_stand_once_under_a_cards_title(self):
+        view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
+        for card, name in (("What the check watches", "in-lines-checked"), ("The facts behind it", "in-facts-checked")):
+            self.assertRegex(view, rf'<h2>{card}</h2>\s*<p class="in-checked" id="{name}">')
+        self.assertEqual(view.count("next check on"), 1)
+        self.assertNotIn("Checked by", view)
+
+    def test_graphs_put_text_in_as_text_and_name_their_source(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertNotIn("innerHTML", graphs)
+        self.assertIn("graph.sources.flatMap((url, index) => [index ? \" · \" : \"\", source(url)])", graphs)
+        self.assertTrue(re.search(r'addEventListener\("keydown"', graphs))
+
+
+if __name__ == "__main__":
+    unittest.main()

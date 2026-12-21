@@ -226,6 +226,12 @@ def alarm(raw, index):
             "unread": any(not part["read"] for part in parts), "fired": all(part["met"] for part in parts)}
 
 
+def names(raw, label):
+    if not isinstance(raw, list):
+        raise InputError(f"{label}: use a list of names")
+    return [checks.required_text(name, label) for name in raw]
+
+
 def fact(raw, index, as_of):
     """A fact with its area, date and source. One with a `release` also says which release its figure is from, so a newer one shows."""
     label = f"facts[{index}]"
@@ -233,6 +239,8 @@ def fact(raw, index, as_of):
              "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
              "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True,
              "area": raw.get("area") or AREAS[0]}
+    if raw.get("graphs"):
+        found["graphs"] = names(raw["graphs"], f"{label}.graphs")
     if found["area"] not in AREAS:
         raise InputError(f"{label}.area: use one of {', '.join(AREAS)}")
     if raw.get("checked_on"):

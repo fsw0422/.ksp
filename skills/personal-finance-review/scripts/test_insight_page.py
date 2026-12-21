@@ -70,7 +70,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual((data["alarms"][0]["fired"], data["alarms"][0]["unread"], data["events"][0]["since"]), (False, True, "2030-03-04"))
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
         for text in ("<h2>What the check watches</h2>", "Retired lines (", "Alarms that bring the weekly search forward",
-                     "% as reviewed", "newer figure out", "New figure expected on", "Next check on", "Next review of the odds", "How the updates work"):
+                     "% as reviewed", "newer figure out", "New figure expected on", "next check on", "Next review of the odds", "How the updates work"):
             self.assertIn(text, view)
         for text in ("What would trigger a review", "Proposed lines"):
             self.assertNotIn(text, view)
@@ -143,10 +143,10 @@ class InsightPageTests(unittest.TestCase):
                          ("Oil", [(["90 a barrel"], "2030-03-01"), (["Reserves: 40 days"], "2030-02-01")], "Gold"))
         self.assertEqual(oil["facts"][1]["source"], "https://example.org/reserves")
 
-    def test_every_row_ends_with_its_check_the_next_one_and_the_source(self):
+    def test_every_row_ends_with_its_source(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
         self.assertEqual(view.count("foot("), 3)  # a line, an alarm and a fact
-        self.assertLess(view.index("event.note ?"), view.index("foot(`Checked by"))  # the note comes above the last line
+        self.assertLess(view.index("event.note ?"), view.index("foot(checkedBefore(event"))  # the note comes above the last line
         self.assertEqual(view.count("source(url)"), 2)  # no other place shows a source for these rows
         self.assertIn('h("ul", {}, ...topic.facts.map(part))', view)  # several sources: each is one bullet with its own check under it
         found = copy.deepcopy(MODEL)

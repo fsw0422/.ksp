@@ -13,10 +13,12 @@ from finance_checks import InputError
 from . import style
 
 VIEW = Path(__file__).with_name("insight_view.html")
+GRAPHS = Path(__file__).with_name("insight_graphs.html")  # the small graphs and pies beside the facts
 VIEW_PLACEHOLDER = "__INSIGHT_VIEW__"
 WORLD_MAP = Path(__file__).with_name("world_map.json")  # made by build_world_map.py
 AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
 HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
+GRAPH_HUES = ("blue", "orange", "aqua", "yellow")  # the first series is always blue
 SCORES = ("scenario_score", "price_points", "score")
 # A new point starts after a semicolon, or after a full stop that ends a word or a figure and comes before a capital or a
 # figure, so "St. Louis" stays whole. Nothing in round brackets is split.
@@ -57,10 +59,11 @@ def insight_data(result):
         "events": [event for event in result["events"] if not event["proposed"]], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
         "fact_areas": areas, "map": json.loads(WORLD_MAP.read_text(encoding="utf-8")) if any(area["id"] != "world" for area in areas) else None,
         "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
-        "valuation": result.get("valuation"), "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
+        "valuation": result.get("valuation"), "graphs": result.get("graphs") or {}, "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
+        "graph_colors": [style.HUES[hue] for hue in GRAPH_HUES],
     }
 
 
 def with_view(template):
     """A page template with the Insight view in its place."""
-    return template.replace(VIEW_PLACEHOLDER, VIEW.read_text(encoding="utf-8"))
+    return template.replace(VIEW_PLACEHOLDER, GRAPHS.read_text(encoding="utf-8") + VIEW.read_text(encoding="utf-8"))

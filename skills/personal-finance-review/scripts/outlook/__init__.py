@@ -1,16 +1,18 @@
 """Kinds of assets ranked across scenarios of the coming years, split by responsibility. The command line is macro_outlook.py."""
 
 from .changes import compare
+from .graphs import graphs_for, pie
 from .lines import odds_with_moves
 from .ranking import rank
 from .reading import WORDS, InputError, read
 
 
-def outlook(model, previous=None, valuation=None):
+def outlook(model, previous=None, valuation=None, history=None):
     """The outlook of one day: every horizon's ranking, and what changed since the outlook before it.
 
     valuation, a result of market_valuation.py, is carried along as it is, for the page to show. A yardstick with
-    `from_valuation` takes its value from it, so the ranking and the valuation show one figure."""
+    `from_valuation` takes its value from it, so the ranking and the valuation show one figure. history, a file of fact_history.py, gives
+    the graphs that the facts name."""
     if valuation is not None and not (isinstance(valuation, dict) and isinstance(valuation.get("groups"), list) and isinstance(valuation.get("overall"), dict)):
         raise InputError("Expected a valuation result of market_valuation.py")
     found = read(model, valuation)
@@ -25,6 +27,10 @@ def outlook(model, previous=None, valuation=None):
         "events": found["events"], "alarms": found["alarms"], "moves": {"applied": applied, "refused": refused},
         "facts": found["facts"], "notes": found["notes"], "review": found["review"], "schedule": found["schedule"],
     }
+    for index, raw in enumerate(model["facts"]):
+        if raw.get("pie"):
+            result["facts"][index]["pie"] = pie(raw["pie"], f"facts[{index}].pie")
+    result["graphs"], result["graphs_missing"] = graphs_for(result["facts"], model.get("own_graphs"), history)
     result["changes"] = compare(result, previous)
     if valuation is not None:
         result["valuation"] = valuation

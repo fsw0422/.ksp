@@ -12,6 +12,7 @@
   .insight a { color: #1c63b5; }
   .insight .in-sub { color: var(--secondary); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
   .insight .in-note { color: var(--secondary); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+  .insight .in-checked { font-size: 13px; line-height: 1.45; margin: 0 0 8px; }  /* a card's check days, once under its title */
   .insight .in-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   .insight button { font: inherit; margin: 0; cursor: pointer; }
   .insight .in-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--page); border: 1px solid var(--border); }
@@ -121,9 +122,18 @@
                             border: 1px solid #257de0; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
   .insight .in-map button[aria-pressed="true"] { background: #1c63b5; border-color: #1c63b5; color: #ffffff; }
   .insight .in-world { background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 6px; margin-bottom: 22px; }
+  .insight .in-world > summary { list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin: -14px -16px -6px; padding: 14px 16px; border-radius: 10px; }
+  .insight .in-world > summary::-webkit-details-marker { display: none; }
+  .insight .in-world > summary:hover { background: rgba(11, 11, 11, 0.04); }
+  .insight .in-world > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .insight .in-world > summary::after { content: ""; grid-row: 1; grid-column: 2; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  .insight .in-world[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+  .insight .in-world > summary .in-small { grid-column: 1 / 3; }  /* what is inside, for when it is closed */
+  .insight .in-world[open] > summary .in-small { display: none; }
+  .insight .in-world > .in-area { margin-top: 10px; }
   .insight .in-area-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; scroll-margin-top: 12px; }
   .insight .in-area-title { font-size: 17px; font-weight: 700; }
-  .insight .in-area-title + h3, .insight .in-area > h3:first-child { margin-top: 6px; border-top: 0; padding-top: 6px; }
+  .insight .in-area > h3:first-child { margin-top: 6px; border-top: 0; padding-top: 6px; }
   /* How far US stocks are from normal: one row for each model, its bar on a scale of standard deviations. */
   .insight .in-gauge .in-row { grid-template-columns: 1fr auto; }
   .insight .in-gauge .in-track { grid-column: 1 / 3; }
@@ -172,6 +182,7 @@
   </section>
   <section class="card" aria-label="What the check watches">
     <h2>What the check watches</h2>
+    <p class="in-checked" id="in-lines-checked"></p>
     <p class="in-sub">Each line is checked on a schedule: a figure every weekday or on its release day, and news by a search. A crossed line moves the odds by the move agreed for it beforehand, and the move comes off when the line is no longer crossed. A line without an agreed move makes a review due.</p>
     <ul class="in-list in-events" id="in-events"></ul>
     <div class="in-events" id="in-alarms" hidden><h3>Alarms that bring the weekly search forward</h3><ul class="in-list in-events" id="in-alarm-list"></ul></div>
@@ -179,7 +190,8 @@
   </section>
   <section class="card" aria-label="Facts">
     <h2>The facts behind it</h2>
-    <p class="in-sub"><span id="in-map-words" hidden>Click an area on the map to see its facts. What concerns the whole world stays on top. </span>Each fact has its date and source. A figure with a release day is looked up when a new one is out, and the others once a week.</p>
+    <p class="in-checked" id="in-facts-checked"></p>
+    <p class="in-sub"><span id="in-map-words" hidden>Click an area on the map to see its facts. What concerns the whole world stays on top; click "Worldwide" to close or open it. </span>Move over a graph, or tap it, to read a figure of the past. Each fact has its date and source.</p>
     <div class="in-map" id="in-map" hidden></div>
     <div id="in-world"></div>
     <div class="in-area-top" id="in-area-top" hidden><div class="in-area-title" id="in-area-title" aria-live="polite"></div><div class="in-switch" id="in-area-switch" role="group" aria-label="Area"></div></div>
@@ -227,8 +239,12 @@ window.drawInsight = function (insight) {
   const shift = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
   const next = (fits) => { let day = shift(insight.as_of, 1); while (!fits(new Date(day + "T00:00:00Z").getUTCDay())) day = shift(day, 1); return day; };
   const checkDay = next((number) => number >= 1 && number <= 5), searchDay = next((number) => number === 1);
-  const nextCheck = (day) => insight.schedule ? `Next check on ${dayText(day)}. ` : "";
-  /* The last line of a row: when it was checked and how, when the next check comes, and its sources. */
+  /* The check days stand once under a card's title. A row names its own only when it was checked before the others of its kind. */
+  const weekday = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) + " " + dayText(day);
+  const newestCheck = (rows) => rows.map((row) => row.checked_on || "").reduce((one, other) => one > other ? one : other, "") || insight.as_of;
+  const checkDays = (day, next) => `checked on ${weekday(day)}` + (insight.schedule ? `, next check on ${weekday(next)}` : "");
+  const checkedBefore = (row, day) => row.checked_on && row.checked_on < day ? `Last checked on ${dayText(row.checked_on)}. ` : "";
+  /* The last line of a row: what is special about its date, and its sources. */
   const foot = (words, urls) => h("span", { class: "in-small in-foot" }, words, urls.some(Boolean) ? [...new Set(urls)].filter(Boolean).flatMap((url, index) => index ? [" · ", source(url)] : [source(url)]) : "No source to link.");
   const [coin, coins] = { EUR: ["euro", "euros"], USD: ["dollar", "dollars"], GBP: ["pound", "pounds"], CHF: ["franc", "francs"] }[insight.investor.currency]
     || [insight.investor.currency, insight.investor.currency];
@@ -260,18 +276,17 @@ window.drawInsight = function (insight) {
      is past today says so, since a run needs the app open and the computer awake. */
   function drawWhen() {
     const schedule = insight.schedule, review = insight.review;
-    const weekday = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
     const now = new Date(), today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
     const tile = (label, day, note, state) => h("div", { "data-state": state }, h("div", { class: "in-when-label" }, label),
       h("div", { class: "in-when-day" }, day), h("div", { class: "in-when-note" }, note));
     const late = schedule && today > checkDay;
     $("in-when").append(...[
-      tile("Checked", `${weekday(insight.as_of)} ${dayText(insight.as_of)}`, schedule ? "By the scheduled run" : "By hand"),
-      schedule ? tile("Next check", `${weekday(checkDay)} ${dayText(checkDay)}`,
+      tile("Checked", weekday(insight.as_of), schedule ? "By the scheduled run" : "By hand"),
+      schedule ? tile("Next check", weekday(checkDay),
         late ? "Overdue: a run needs the app open and the computer awake" : `${schedule.weekdays_at}, every weekday`, late ? "due" : null) : null,
-      schedule ? tile("Next search for new lines", `${weekday(searchDay)} ${dayText(searchDay)}`, "Sooner if an alarm goes off") : null,
+      schedule ? tile("Next search for new lines", weekday(searchDay), "Sooner if an alarm goes off") : null,
       changes.review_due ? tile("Next review of the odds", "Due now", "Why is under what changed, below", "due")
-        : tile("Next review of the odds", review.next_due ? `${weekday(review.next_due)} ${dayText(review.next_due)}` : "When a line calls for one",
+        : tile("Next review of the odds", review.next_due ? weekday(review.next_due) : "When a line calls for one",
                "Sooner if a line without an agreed move is crossed"),
     ].filter(Boolean));
     if (!schedule) return;
@@ -436,7 +451,6 @@ window.drawInsight = function (insight) {
   }
 
   const SIDES = { above: "above", at_least: "at or above", below: "below", at_most: "at or below" };
-  const HOW = { number: "a figure", release: "a figure", news: "a search" };
   const moveText = (move) => Object.entries(move).map(([scenario, points]) => `${scenarioName[scenario]} ${points > 0 ? "+" : MINUS}${Math.abs(points)}`).join(", ");
   const amount = (value, unit) => plain(value) + (unit === "%" ? "%" : unit ? " " + unit : "");
 
@@ -460,6 +474,8 @@ window.drawInsight = function (insight) {
       check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row.` : ".", h("br"), gap(check, newest));
   }
 
+  const lineDay = newestCheck(insight.events);
+
   function line(event) {
     const effect = event.move ? `the odds move by ${moveText(event.move)}` : "the odds are reviewed";
     const state = event.happened ? `Crossed${event.since ? ` since the check of ${dayText(event.since)}` : ""}; ${event.move && insight.moves.applied.some((item) => item.id === event.id) ? `its move is in the odds: ${moveText(event.move)}` : "a review is due"}`
@@ -469,15 +485,16 @@ window.drawInsight = function (insight) {
       (event.checks || []).map(reading),
       h("span", { class: "in-small" }, `${state}. Would move: ${event.moves}.`),
       event.note ? h("span", { class: "in-small" }, event.note) : null,
-      foot(`Checked by ${HOW[event.checked] || HOW.news} on ${dayText(event.checked_on)}. ${nextCheck(checkDay)}`, [event.source, ...(event.checks || []).map((check) => check.source)]));
+      foot(checkedBefore(event, lineDay), [event.source, ...(event.checks || []).map((check) => check.source)]));
   }
 
   function drawLines() {
+    $("in-lines-checked").textContent = capital(checkDays(lineDay, checkDay)) + ".";
     const retired = insight.events.filter((event) => event.retired);
     $("in-events").replaceChildren(...insight.events.filter((event) => !event.retired).map(line));
     $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
       h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading),
-      foot(`${alarm.unread ? "Not read at this check" : `Checked by a figure on ${dayText(insight.as_of)}`}. ${nextCheck(checkDay)}`, alarm.checks.map((check) => check.source)))));
+      foot(alarm.unread ? "Not read at this check. " : "", alarm.checks.map((check) => check.source)))));
     $("in-alarms").hidden = !insight.alarms.length;
     $("in-retired-title").textContent = `Retired lines (${retired.length})`;
     $("in-retired").replaceChildren(...retired.map((event) => h("li", {}, h("strong", {}, event.label),
@@ -493,25 +510,37 @@ window.drawInsight = function (insight) {
   drawHead();
   if (insight.valuation) drawValuation(insight.valuation);
   drawLines();
+  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
+  /* A figure with a release day is checked every weekday, the others at the weekly search. */
+  const facts = insight.fact_areas.flatMap((area) => area.groups.flatMap((group) => group.topics.flatMap((topic) => topic.facts)));
+  const [released, others] = [facts.filter((fact) => fact.release), facts.filter((fact) => !fact.release)], [releaseDay, otherDay] = [released, others].map(newestCheck);
+  $("in-facts-checked").textContent = [released.length ? `Figures with a release day: ${checkDays(releaseDay, checkDay)}.` : "", others.length ? `${released.length ? "The others: " + checkDays(otherDay, searchDay) : capital(checkDays(otherDay, searchDay))}.` : ""].join(" ").trim();
   const factFoot = (fact) => foot(`As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `
-    + (fact.checked_on ? `Checked on ${dayText(fact.checked_on)}. ` : "") + nextCheck(fact.release ? checkDay : searchDay)
+    + checkedBefore(fact, fact.release ? releaseDay : otherDay)
     + (fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "")
     + (fact.next_release ? `New figure expected on ${dayText(fact.next_release)}. ` : ""), [fact.source]);
   const items = (list) => list.map((point) => h("li", {}, point));
+  /* A fact's words, down to its source, with its pie and its graphs of the past years beside them when it has any. */
+  const withGraphs = (fact, ...words) => {
+    const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map(graphs.draw)];
+    return drawn.length ? [h("div", { class: "in-fact-body" }, h("div", {}, ...words), h("div", { class: "in-graphs" }, ...drawn))] : words;
+  };
   /* A topic with one source has its check at the bottom. With several, each source is one bullet with its own check under it. */
-  const part = (fact) => h("li", {}, fact.bullets[0], fact.bullets.length > 1 ? h("ul", {}, ...items(fact.bullets.slice(1))) : null, factFoot(fact));
-  const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map((topic) => h("div", { class: "in-fact" },
-      h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null),
-      ...(topic.facts.length > 1 ? [h("ul", {}, ...topic.facts.map(part))] : [h("ul", {}, ...items(topic.facts[0].bullets)), factFoot(topic.facts[0])])))]);
+  const part = (fact) => h("li", {}, ...withGraphs(fact, fact.bullets[0], fact.bullets.length > 1 ? h("ul", {}, ...items(fact.bullets.slice(1))) : null, factFoot(fact)));
+  const topicName = (topic) => h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null);
+  const topicRow = (topic) => h("div", { class: "in-fact" }, ...(topic.facts.length > 1 ? [topicName(topic), h("ul", {}, ...topic.facts.map(part))]
+    : withGraphs(topic.facts[0], topicName(topic), h("ul", {}, ...items(topic.facts[0].bullets)), factFoot(topic.facts[0]))));
+  const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 
-  /* Worldwide facts always show. The others show for one area at a time, chosen on the map or beside the area's heading. */
+  /* Worldwide facts always show, in a panel that opens and closes. The others show for one area at a time, chosen on the map or beside the area's heading. */
   function drawFacts() {
     const world = insight.fact_areas.find((area) => area.id === "world"), areas = insight.fact_areas.filter((area) => area.id !== "world");
     if (world && !areas.length) $("in-world").append(...groupsOf(world));
-    else if (world) $("in-world").append(h("div", { class: "in-world" }, h("div", { class: "in-area-title" }, world.label), ...groupsOf(world)));
+    else if (world) $("in-world").append(h("details", { class: "in-world", open: "" }, h("summary", {}, h("span", { class: "in-area-title" }, world.label),
+      h("span", { class: "in-small" }, world.groups.flatMap((group) => group.topics.map((topic) => topic.label)).join(", "))), h("div", { class: "in-area" }, ...groupsOf(world))));
     if (!areas.length) return;
-    const svg = (tag, attributes) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); return node; };
+    const svg = graphs.svg;
     const picture = svg("svg", { viewBox: `0 0 ${insight.map.width} ${insight.map.height}`, "aria-hidden": "true" }), chosen = [];  /* what shows that an area is chosen */
     picture.append(svg("path", { d: insight.map.land }));
     const button = (area, fromMap, style) => {

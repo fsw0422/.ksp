@@ -29,10 +29,12 @@ def main(argv=None):
     parser.add_argument("input", help="The outlook input, see references/macro-outlook.md")
     parser.add_argument("--previous", help="The result of the outlook before this one; leave out only for the first")
     parser.add_argument("--valuation", help="A result of market_valuation.py: shows how far US stocks are from normal, and gives a yardstick with from_valuation its value")
+    parser.add_argument("--history", help="A file of fact_history.py: gives the graphs that the facts name")
     parser.add_argument("--output", help="Write the result as JSON here instead of printing it")
     args = parser.parse_args(argv)
     try:
-        result = outlook(load(args.input), load(args.previous) if args.previous else None, load(args.valuation) if args.valuation else None)
+        result = outlook(load(args.input), load(args.previous) if args.previous else None, load(args.valuation) if args.valuation else None,
+                         load(args.history) if args.history else None)
         checks.emit(result, args.output)
         return 3 if result["changes"].get("review_due") else 0
     except (InputError, OSError, json.JSONDecodeError) as exc:

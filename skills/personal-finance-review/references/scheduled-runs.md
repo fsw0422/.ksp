@@ -137,10 +137,11 @@ python3 scripts/watch_lines.py apply outlook-input-2030-12-19.json watch-series.
 | `lines_not_read`, `alarms_not_read`, `failed` | A source failed. The line keeps its last readings and their dates. Report it |
 | `weekly_search.due` | Do [the Monday part](#the-monday-part) too |
 
-Then fetch and rate the market valuation, as [market-valuation.md](market-valuation.md) says, and run the outlook with `--previous` and `--valuation`, as [macro-outlook.md](macro-outlook.md) says. Leave the odds, words, price weights, price lines, agreed moves and the `review` as they are.
+Then fetch and rate the market valuation, as [market-valuation.md](market-valuation.md) says, fetch the graphs' figures with `fact_history.py`, as [fact-graphs.md](fact-graphs.md) says, and run the outlook with `--previous`, `--valuation` and `--history`, as [macro-outlook.md](macro-outlook.md) says. Leave the odds, words, price weights, price lines, agreed moves and the `review` as they are.
 
 - **A fired alarm** in the result's `changes.alarms` brings the Monday part forward: do it, then run the outlook again.
 - **Exit code 3** means a review is due; `changes.review_reasons` says why. Do the review as [macro-outlook.md](macro-outlook.md) says, date it today, and run again.
+- **A fact older than its graph's newest figure,** such as a yield or the euro's rate, takes that figure, with its day and source. Its words still have to be right, such as "3% above a year before".
 - **A fact that repeats a line's figure,** such as a country's extra yield, takes the line's newest reading and its source.
 - **A release day can slip,** such as in a government shutdown. The calendar only says when to expect a figure; the run always reads the source itself.
 
