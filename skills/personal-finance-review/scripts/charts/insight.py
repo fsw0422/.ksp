@@ -32,7 +32,8 @@ def insight_data(result):
         "scenarios": result["scenarios"], "assets": result["assets"],
         "horizons": [{**horizon, "ranking": [{**row, **{key: float(row[key]) for key in SCORES}} for row in horizon["ranking"]]}
                      for horizon in result["horizons"]],
-        "events": result["events"], "fact_groups": [{"label": label, "facts": facts} for label, facts in groups.items()],
+        "events": result["events"], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
+        "fact_groups": [{"label": label, "facts": facts} for label, facts in groups.items()],
         "notes": result["notes"], "review": result["review"], "changes": result["changes"],
         "valuation": result.get("valuation"), "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
     }

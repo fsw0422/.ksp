@@ -126,7 +126,7 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(result["investor"], {"currency": "EUR", "home": "euro area"})
         self.assertEqual(result["facts"][0], {"group": "Prices", "label": "Oil", "value": "90 a barrel", "as_of": "2030-03-01",
                                               "source": SOURCE, "stale": False})
-        self.assertEqual(result["changes"], {"status": "first"})
+        self.assertEqual(result["changes"], {"status": "first", "alarms": []})
 
 
 class InputTests(unittest.TestCase):
@@ -183,7 +183,9 @@ class ChangeTests(unittest.TestCase):
         happened["events"][0].update(happened=True, source=SOURCE)
         changes = outlook(happened, self.before)["changes"]
         self.assertEqual((changes["status"], changes["review_due"]), ("review_due", True))
-        self.assertEqual(changes["events"], [{"id": "strait_closes", "label": "The strait closes", "moves": "Inflation up", "happened": True}])
+        self.assertEqual(changes["events"], [{"id": "strait_closes", "label": "The strait closes", "moves": "Inflation up", "happened": True,
+                                              "agreed_move": None, "applied": False}])
+        self.assertEqual(changes["review_reasons"], ["The strait closes: crossed, and it has no agreed move"])
         happened["review"] = {"date": "2030-03-11", "reasons": ["The strait closed; the odds stay, since oil had priced it in."]}
         changes = outlook(happened, self.before)["changes"]
         self.assertEqual((changes["status"], changes["review_due"]), ("changed", False))
@@ -247,6 +249,187 @@ class ChangeTests(unittest.TestCase):
                     self.before)
         with self.assertRaises(InputError):
             outlook(a_week_later(), MODEL)
+
+
+SPREAD = {"id": "spread_wide", "label": "The spread closes above 200 points", "moves": "Bust up", "checked": "number", "checked_on": "2030-03-04",
+          "move": {"bust": 5, "boom": -5},
+          "checks": [{"series": "spread", "what": "The spread", "above": "200", "unit": "points", "source": SOURCE,
+                      "recent": [{"date": "2030-03-01", "value": "150"}]}]}
+
+
+def watching(*lines, **changes):
+    found = model(**changes)
+    found["events"] = [copy.deepcopy(line) for line in lines]
+    return found
+
+
+def with_reading(found, *values, index=0):
+    """The same input with the first line's readings replaced, oldest first, one for each day from 1 March."""
+    found = copy.deepcopy(found)
+    found["events"][index]["checks"][0]["recent"] = [{"date": f"2030-03-{day:02d}", "value": value} for day, value in enumerate(values, 1)]
+    return found
+
+
+class LineTests(unittest.TestCase):
+    def setUp(self):
+        self.before = outlook(watching(SPREAD))
+
+    def odds(self, result):
+        return result["horizons"][0]["odds"]
+
+    def test_a_figure_decides_a_line_with_checks(self):
+        line = self.before["events"][0]
+        self.assertEqual((line["happened"], line["unread"], line["checks"][0]["met"], line["checks"][0]["side"], line["checks"][0]["level"]),
+                         (False, False, False, "above", "200"))
+        self.assertTrue(outlook(with_reading(watching(SPREAD), "150", "201"))["events"][0]["happened"])
+        self.assertFalse(outlook(with_reading(watching(SPREAD), "201", "200"))["events"][0]["happened"])  # at the level is not above it
+
+    def test_a_line_can_need_several_readings_in_a_row(self):
+        thrice = copy.deepcopy(SPREAD)
+        thrice["checks"][0].update(times=3, at_least="200")
+        del thrice["checks"][0]["above"]
+        check = lambda *values: outlook(with_reading(watching(thrice), *values))["events"][0]
+        self.assertEqual((check("210", "150", "200", "205")["happened"], check("210", "150", "200", "205")["checks"][0]["in_a_row"]), (False, 2))
+        self.assertTrue(check("150", "200", "205", "230")["happened"])
+        short = check("205", "230")
+        self.assertEqual((short["happened"], short["unread"], short["checks"][0]["read"]), (False, True, False))  # too few readings to tell
+
+    def test_a_line_with_checks_can_also_be_crossed_by_hand_with_proof(self):
+        capped = watching(SPREAD)
+        capped["events"][0].update(happened=True, source=SOURCE)
+        self.assertTrue(outlook(capped)["events"][0]["happened"])
+        capped["events"][0].pop("source")
+        with self.assertRaises(InputError):
+            outlook(capped)
+
+    def test_a_crossed_line_moves_the_odds_by_its_agreed_move_with_no_review(self):
+        crossed = outlook(with_reading(watching(SPREAD, as_of="2030-03-11"), "150", "210"), self.before)
+        self.assertEqual((self.odds(crossed), crossed["horizons"][0]["base_odds"]), ({"boom": 45, "bust": 35, "inflation": 20}, {"boom": 50, "bust": 30, "inflation": 20}))
+        self.assertEqual(crossed["moves"], {"applied": [{"id": "spread_wide", "label": SPREAD["label"], "move": {"boom": -5, "bust": 5}, "text": "Boom -5, Bust +5"}], "refused": None})
+        self.assertEqual((crossed["changes"]["review_due"], crossed["changes"]["events"][0]["agreed_move"], crossed["changes"]["events"][0]["applied"]),
+                         (False, "Boom -5, Bust +5", True))
+        self.assertEqual(rows(crossed)["stocks"]["scenario_score"], "0.00")  # (45 x 2 - 35 x 2 - 20) / 100, by the odds now; 0.20 before
+
+    def test_the_move_comes_off_when_the_line_is_no_longer_crossed(self):
+        crossed = outlook(with_reading(watching(SPREAD, as_of="2030-03-11"), "150", "210"), self.before)
+        back = outlook(with_reading(watching(SPREAD, as_of="2030-03-12"), "210", "190"), crossed)
+        self.assertEqual((self.odds(back), back["moves"]["applied"], back["changes"]["review_due"]), ({"boom": 50, "bust": 30, "inflation": 20}, [], False))
+        self.assertEqual((back["changes"]["events"][0]["happened"], back["changes"]["status"]), (False, "changed"))
+
+    def test_a_crossed_line_keeps_the_day_it_was_first_seen_crossed(self):
+        crossed = outlook(with_reading(watching(SPREAD, as_of="2030-03-11"), "150", "210"), self.before)
+        later = outlook(with_reading(watching(SPREAD, as_of="2030-03-12"), "210", "215"), crossed)
+        self.assertEqual((self.before["events"][0]["since"], crossed["events"][0]["since"], later["events"][0]["since"]), (None, "2030-03-11", "2030-03-11"))
+
+    def test_a_move_names_known_scenarios_in_steps_of_five_that_add_up_to_zero(self):
+        for move, message in (({"bust": 5}, "add up to zero"), ({"bust": 3, "boom": -3}, "steps of 5"), ({"crash": 5, "boom": -5}, "name scenarios from this list"),
+                              ({"bust": 5, "boom": -5, "inflation": 0}, "leave out a scenario that does not move")):
+            line = {**copy.deepcopy(SPREAD), "move": move}
+            with self.assertRaises(InputError) as raised:
+                outlook(watching(line))
+            self.assertIn(message, str(raised.exception))
+
+    def test_moves_that_would_empty_a_scenario_are_not_applied_and_a_review_is_due(self):
+        heavy = {**copy.deepcopy(SPREAD), "move": {"bust": 20, "inflation": -20}}
+        before = outlook(watching(heavy))
+        result = outlook(with_reading(watching(heavy, as_of="2030-03-11"), "150", "210"), before)
+        self.assertEqual((self.odds(result), result["moves"]["applied"], result["changes"]["review_due"]), ({"boom": 50, "bust": 30, "inflation": 20}, [], True))
+        self.assertIn("would put Inflation below 5%", result["changes"]["review_reasons"][0])
+
+    def test_an_agreed_move_is_judgment(self):
+        other = {**copy.deepcopy(SPREAD), "move": {"bust": 10, "boom": -10}}
+        with self.assertRaises(InputError) as raised:
+            outlook(watching(other, as_of="2030-03-11"), self.before)
+        self.assertIn("line spread_wide: agreed move: boom -5, bust +5 -> boom -10, bust +10", str(raised.exception))
+        outlook(watching(other, as_of="2030-03-11", review={"date": "2030-03-11", "reasons": ["A wide spread now says more."]}), self.before)
+
+    def test_a_proposed_line_waits_for_the_user_and_never_counts(self):
+        proposed = {**copy.deepcopy(SPREAD), "id": "court_rules", "label": "The court rules", "proposed": True}
+        result = outlook(with_reading(watching(SPREAD, proposed, as_of="2030-03-11"), "150", "210", index=1), self.before)
+        self.assertEqual((result["events"][1]["proposed"], result["events"][1]["happened"], self.odds(result)["bust"], result["changes"]["events"]), (True, True, 30, []))
+        active = watching(SPREAD, {**proposed, "proposed": False}, as_of="2030-03-12")
+        with self.assertRaises(InputError) as raised:
+            outlook(active, result)
+        self.assertIn("give approved_on once the user agreed", str(raised.exception))
+        active["events"][1]["approved_on"] = "2030-03-12"
+        self.assertEqual(outlook(active, result)["events"][1]["approved_on"], "2030-03-12")
+        outlook(watching(SPREAD, as_of="2030-03-12"), result)  # a proposal that was not taken up is simply dropped
+
+    def test_a_line_is_retired_with_a_reason_and_never_deleted(self):
+        with self.assertRaises(InputError) as raised:
+            outlook(watching(as_of="2030-03-11"), self.before)
+        self.assertIn("retired with a day and a reason, not deleted: spread_wide", str(raised.exception))
+        retired = {**copy.deepcopy(SPREAD), "retired": {"on": "2030-03-11", "reason": "The two bonds were merged."}}
+        result = outlook(with_reading(watching(retired, as_of="2030-03-11"), "150", "210"), self.before)
+        self.assertEqual((result["events"][0]["retired"], self.odds(result)["bust"], result["changes"]["events"]),
+                         ({"on": "2030-03-11", "reason": "The two bonds were merged."}, 30, []))
+
+    def test_a_crossed_line_with_a_move_is_retired_only_in_a_review(self):
+        crossed = outlook(with_reading(watching(SPREAD, as_of="2030-03-11"), "150", "210"), self.before)
+        retired = with_reading(watching({**copy.deepcopy(SPREAD), "retired": {"on": "2030-03-12", "reason": "The odds include it now."}}, as_of="2030-03-12"), "150", "210")
+        with self.assertRaises(InputError) as raised:
+            outlook(retired, crossed)
+        self.assertIn("retire it in a review dated 2030-03-12", str(raised.exception))
+        retired["horizons"][0]["odds"].update(boom=45, bust=35)
+        retired["review"] = {"date": "2030-03-12", "reasons": ["The wide spread is built into the odds."]}
+        self.assertEqual(self.odds(outlook(retired, crossed)), {"boom": 45, "bust": 35, "inflation": 20})
+
+    def test_at_most_fifteen_lines_are_watched(self):
+        many = [{**copy.deepcopy(SPREAD), "id": f"line_{number}"} for number in range(16)]
+        with self.assertRaises(InputError) as raised:
+            outlook(watching(*many))
+        self.assertIn("at most 15 lines", str(raised.exception))
+        outlook(watching(*many[:15], {**many[15], "proposed": True}))
+
+    def test_a_line_says_how_it_is_checked(self):
+        self.assertEqual((self.before["events"][0]["checked"], outlook(model())["events"][0]["checked"]), ("number", "news"))
+        for line, message in (({**copy.deepcopy(SPREAD), "checked": "news"}, "one checked by a search has none"),
+                              ({**copy.deepcopy(MODEL["events"][0]), "checked": "release"}, "needs checks"),
+                              ({**copy.deepcopy(SPREAD), "checked": "weekly"}, "use one of news, number, release")):
+            with self.assertRaises(InputError) as raised:
+                outlook(watching(line))
+            self.assertIn(message, str(raised.exception))
+
+    def test_readings_are_days_months_or_quarters_oldest_first(self):
+        monthly = copy.deepcopy(SPREAD)
+        monthly["checks"][0]["recent"] = [{"date": "2030-01", "value": "150"}, {"date": "2030-02", "value": "210"}]
+        self.assertTrue(outlook(watching(monthly))["events"][0]["happened"])
+        monthly["checks"][0]["recent"].reverse()
+        with self.assertRaises(InputError) as raised:
+            outlook(watching(monthly))
+        self.assertIn("oldest first", str(raised.exception))
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_a_review_is_due_by_the_calendar_too(self):
+        quarterly = lambda **changes: model(review={"date": "2030-03-04", "reasons": ["First run."], "every_months": 3}, **changes)
+        before = outlook(quarterly())
+        self.assertEqual(before["review"]["next_due"], "2030-06-04")
+        self.assertFalse(outlook(quarterly(as_of="2030-06-03"), before)["changes"]["review_due"])
+        due = outlook(quarterly(as_of="2030-06-04"), before)["changes"]
+        self.assertEqual((due["status"], due["review_reasons"]), ("review_due", ["The odds were last reviewed on 2030-03-04, and a review was due by 2030-06-04"]))
+        done = outlook(model(as_of="2030-06-04", review={"date": "2030-06-04", "reasons": ["Argued again; the odds stay."], "every_months": 3}), before)
+        self.assertEqual((done["changes"]["review_due"], done["review"]["next_due"]), (False, "2030-09-04"))
+
+    def test_the_next_review_falls_on_a_real_day(self):
+        result = outlook(model(as_of="2030-12-31", review={"date": "2030-11-30", "reasons": ["First run."], "every_months": 3}))
+        self.assertEqual(result["review"]["next_due"], "2031-02-28")
+
+    def test_an_alarm_fires_on_its_figure_and_never_moves_the_odds(self):
+        alarm = {"id": "stocks_week", "label": "World stocks fall 7% or more in a week",
+                 "checks": [{"series": "stocks_week", "at_most": "-7", "unit": "%", "source": SOURCE, "recent": [{"date": "2030-03-01", "value": "-8.2"}]}]}
+        result = outlook(model(alarms=[alarm]))
+        self.assertEqual((result["alarms"][0]["fired"], result["changes"]["alarms"], result["horizons"][0]["odds"]),
+                         (True, [{"id": "stocks_week", "label": alarm["label"]}], MODEL["horizons"][0]["odds"]))
+        alarm["checks"][0]["recent"][0]["value"] = "-6.9"
+        self.assertEqual(outlook(model(alarms=[alarm]))["changes"]["alarms"], [])
+
+    def test_a_fact_shows_when_a_newer_release_is_out(self):
+        fact = lambda **more: outlook(model(facts=[{**MODEL["facts"][0], "release": "inflation_flash", **more}]))["facts"][0]
+        self.assertEqual((fact()["overdue"], fact(release_taken="2030-03-01", release_latest="2030-03-01", next_release="2030-04-02")["overdue"]), (False, False))
+        late = fact(release_taken="2030-02-01", release_latest="2030-03-01", next_release="2030-04-02")
+        self.assertEqual((late["overdue"], late["next_release"]), (True, "2030-04-02"))
+        self.assertNotIn("overdue", outlook(model())["facts"][0])
 
 
 class ValuationPriceTests(unittest.TestCase):

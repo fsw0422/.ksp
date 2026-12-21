@@ -51,7 +51,11 @@ class PriceSeries:
     def load(cls, label, spec, base_dir):
         if not isinstance(spec, dict):
             raise InputError(f"{label}: prices must be an object")
-        points = points_from_file(label, spec, base_dir) if "file" in spec else points_from_list(label, spec)
+        if "file" not in spec:
+            return cls(label, points_from_list(label, spec))
+        points = points_from_file(label, spec, base_dir)
+        last = max(points, default=None)  # with a file, the points only continue it: days after the file's last day
+        points.update({when: price for when, price in points_from_list(label, spec).items() if last is None or when > last})
         return cls(label, points)
 
     def latest(self, when):

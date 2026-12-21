@@ -1,0 +1,48 @@
+"""When official figures come out: the release days of the publishers' own calendars. Every function here takes text
+that was already fetched. The BLS refuses a script its calendar, so its releases go by the newest period of its data."""
+
+import calendar
+from datetime import date
+import re
+
+MONTH = {name[:3]: index for index, name in enumerate(calendar.month_name) if name}
+EUROSTAT = {"eurostat_inflation_flash": ("Flash estimate inflation euro area",), "eurostat_inflation": ("Inflation (HICP)",),
+            "eurostat_unemployment": ("Unemployment",),
+            "eurostat_gdp": ("Preliminary flash estimate GDP - EU and euro area", "Flash estimate GDP and employment - EU and euro area",
+                             "GDP main aggregates and employment")}
+
+
+def fomc_days(page):
+    """The day each scheduled Fed meeting ends, which is the day of its decision, from the Fed's calendar page."""
+    days = set()
+    for year, panel in re.findall(r">(\d{4}) FOMC Meetings</a>(.*?)(?=>\d{4} FOMC Meetings</a>|\Z)", page, re.S):
+        for month, span in re.findall(r"fomc-meeting__month[^>]*>\s*<strong>([^<]+)</strong>.*?fomc-meeting__date[^>]*>([^<]+)<", panel, re.S):
+            numbers, name = re.findall(r"\d+", span), month.strip().split("/")[-1][:3]
+            if numbers and name in MONTH and not re.search(r"unscheduled|notation|cancel", span, re.I):
+                days.add(date(int(year), MONTH[name], int(numbers[-1])).isoformat())
+    return sorted(days)
+
+
+def ecb_days(page):
+    """The second day of each monetary policy meeting of the ECB's Governing Council, the day of its decision."""
+    found = re.findall(r"<dt>\s*(\d{2})/(\d{2})/(\d{4})\s*</dt>\s*<dd>\s*([^<]*)", page)
+    return sorted({f"{year}-{month}-{day}" for day, month, year, what in found if "monetary policy meeting" in what and "non-monetary" not in what and "Day 2" in what})
+
+
+def eurostat_days(text):
+    """The release days of Eurostat's calendar, by release: {"eurostat_inflation_flash": [days], ...}."""
+    found = {release: set() for release in EUROSTAT}
+    for entry in text.split("BEGIN:VEVENT")[1:]:
+        day, name = re.search(r"DTSTART[^:\r\n]*:(\d{4})(\d{2})(\d{2})", entry), re.search(r"SUMMARY:([^\r\n]*)", entry)
+        if not day or not name or "Data release" not in entry and "Euro indicators release" not in entry:
+            continue
+        for release, names in EUROSTAT.items():
+            if name.group(1).strip().replace("\\,", ",") in names:
+                found[release].add("-".join(day.groups()))
+    return {release: sorted(days) for release, days in found.items()}
+
+
+def around(days, today):
+    """The newest release day up to today and the first one after it; either can be missing."""
+    today = today.isoformat()
+    return max((day for day in days if day <= today), default=None), min((day for day in days if day > today), default=None)

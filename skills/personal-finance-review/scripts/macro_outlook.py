@@ -4,9 +4,10 @@
     python3 scripts/macro_outlook.py outlook-input.json --previous last-outlook.json --valuation valuation.json --output outlook.json
 
 The input holds the facts with their sources, the scenarios, each horizon's odds and words, the price yardsticks and
-the events that would trigger a review. The script only does the arithmetic and guards the rules: it never looks
-anything up and never sets odds. It ranks kinds of assets in general, never what one person should buy or sell.
-Exit code 3 means that a listed event happened and the odds were not reviewed yet. See references/macro-outlook.md.
+the lines the check watches. The script only does the arithmetic and guards the rules: it never looks anything up and
+never sets odds; a crossed line moves them only by the move that was agreed for it. It ranks kinds of assets in
+general, never what one person should buy or sell. Exit code 3 means that a review of the odds is due. See
+references/macro-outlook.md.
 """
 
 import argparse

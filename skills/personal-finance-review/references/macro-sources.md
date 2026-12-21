@@ -10,12 +10,12 @@ Each address below is the page to cite. Where a shell can read the figure more s
 
 | Figure | Source to cite | Read it from a shell |
 | --- | --- | --- |
-| Euro-area inflation, growth, unemployment | Eurostat's euro indicator release, such as `https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-17122026-ap` | The same page |
+| Euro-area inflation, growth, unemployment | Eurostat's euro indicator release, such as `https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-17122026-ap` | The same page. The yearly rate by month: dataset `prc_hicp_minr` with `unit=RCH_A`, `coicop18=TOTAL` and `geo=EA`; the older `prc_hicp_manr` stopped at December 2025 |
 | ECB rates | `https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html` | `https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=2&format=csvdata` |
 | Euro in dollars | ECB reference rate, `https://data.ecb.europa.eu/data/datasets/EXR` | `https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=3&format=csvdata` |
 | ECB staff projections | `https://www.ecb.europa.eu/press/projections/` | The same pages |
 | Germany's 10-year yield | Bundesbank series `BBSIS.D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A` | `https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A?format=csv&lang=en&lastNObservations=3` |
-| France's 10-year yield | Banque de France daily TEC 10, `https://www.banque-france.fr/fr/statistiques/taux-et-cours/indices-obligataires-<yyyy-mm-dd>` | The same page |
+| France's 10-year yield | Banque de France daily TEC 10, `https://www.banque-france.fr/fr/statistiques/taux-et-cours/indices-obligataires-<yyyy-mm-dd>` | The same page. Only the page named after the newest day exists, with a week of rates, so try the days back from today |
 | A country's extra yield over Germany, monthly | ECB long-term rates for convergence, `https://data.ecb.europa.eu/data/datasets/IRS` | `https://data-api.ecb.europa.eu/service/data/IRS/M.FR+IT+DE.L.L40.CI.0000.EUR.N.Z?lastNObservations=2&format=csvdata` |
 | France's debt and deficit | INSEE's quarterly debt release; the European Commission's forecast, `https://economy-finance.ec.europa.eu/economic-surveillance-eu-member-states/country-pages/france/economic-forecast-france_en` | The same pages |
 | US inflation, jobs, unemployment | BLS releases, `https://www.bls.gov/news.release/cpi.nr0.htm` and `https://www.bls.gov/news.release/empsit.nr0.htm` | BLS API v1: POST `{"seriesid":["CUUR0000SA0","CUUR0000SA0L1E","CES0000000001","LNS14000000"]}` to `https://api.bls.gov/publicAPI/v1/timeseries/data/`, no key |
@@ -31,6 +31,32 @@ Each address below is the page to cite. Where a shell can read the figure more s
 | Market value of US companies' shares, and output | The Fed's Z.1 accounts, `https://www.federalreserve.gov/releases/z1/` | `https://www.federalreserve.gov/releases/z1/current/z1_csv_files.zip` |
 | Expected swings (VIX) | CBOE, `https://www.cboe.com/tradable_products/vix/vix_historical_data/` | `https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv` |
 | A company's cash, spending or debt | Its filing, `https://data.sec.gov/api/xbrl/companyfacts/CIK<10 digits>.json` | The same address |
+
+## What a script reads each day
+
+`scripts/watch_lines.py` reads these without a search, for the lines, the alarms and the release days of [scheduled-runs.md](scheduled-runs.md). A line's check names a series; a fact's `release` names a calendar.
+
+| Series | What it is | From |
+| --- | --- | --- |
+| `world_stocks_from_record` | World stocks against their record, in % | An MSCI ACWI fund's closes in dollars, justETF |
+| `world_stocks_week` | World stocks over five trading days, in % | The same fund |
+| `oil_week` | Brent oil over five trading days, in % | A Brent fund's closes in dollars, justETF |
+| `vix` | Expected swings of US stocks | CBOE |
+| `france_spread` | France's 10-year yield above Germany's, in points | Banque de France and Bundesbank |
+| `euro_inflation` | Euro-area inflation over a year, by month | Eurostat |
+| `us_inflation` | US inflation over a year, by month | BLS |
+| `us_productivity` | US productivity over a year, by quarter | BLS |
+
+World stocks and oil are measured by a fund, not by the index or the barrel, because the index's and the exchange's own data refuse a shell. Say so where a line uses them.
+
+| Release | Calendar read |
+| --- | --- |
+| `fomc` | The Fed's meeting calendar, `https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm` |
+| `ecb_council` | The ECB's calendar of rate meetings. It lists only the meetings ahead |
+| `eurostat_inflation_flash`, `eurostat_inflation`, `eurostat_unemployment`, `eurostat_gdp` | Eurostat's release calendar |
+| `bls_cpi`, `bls_jobs`, `bls_productivity` | The newest period in the BLS's data; its calendar refuses a shell |
+
+US growth has no calendar a script can read, so its fact is looked up in the weekly part.
 
 ## Where no official source is reachable
 

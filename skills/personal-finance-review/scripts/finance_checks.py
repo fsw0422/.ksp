@@ -343,6 +343,19 @@ def emit(data, output=None):
             temporary.unlink()
 
 
+def new_records(now, before):
+    """What changed in the records since a saved inventory: files that are new, changed or gone, and which of the
+    new and changed ones are tax documents (in a year's Tax folder) or exports (in its Transactions folder)."""
+    if not isinstance(before, dict) or not isinstance(before.get("files"), list):
+        raise InputError("Expected a saved inventory, as the inventory command writes it")
+    old = {entry["path"]: entry["sha256"] for entry in before["files"]}
+    new = {entry["path"]: entry["sha256"] for entry in now["files"]}
+    added, changed = sorted(set(new) - set(old)), sorted(path for path in set(new) & set(old) if new[path] != old[path])
+    inside = lambda folder: [path for path in added + changed if folder in Path(path).parts[1:2]]
+    return {"root": now["root"], "new": added, "changed": changed, "gone": sorted(set(old) - set(new)),
+            "tax_documents": inside("Tax"), "exports": inside("Transactions"), "unreadable": now["unreadable"]}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -350,6 +363,8 @@ def main(argv=None):
         sub = commands.add_parser(command)
         sub.add_argument("--root", help="Override the Google Drive Finance folder discovery")
         sub.add_argument("--output")
+        if command == "inventory":
+            sub.add_argument("--since", help="A saved inventory: print only what is new, changed or gone since it")
     recon = commands.add_parser("reconcile")
     recon.add_argument("input")
     recon.add_argument("--output")
@@ -362,6 +377,8 @@ def main(argv=None):
         if args.command in {"discover", "inventory"}:
             root = discover_root(args.root)
             result = {"root": str(root)} if args.command == "discover" else inventory(root)
+            if getattr(args, "since", None):
+                result = new_records(result, json.loads(Path(args.since).expanduser().read_text(encoding="utf-8")))
             exit_code = 3 if result.get("unreadable") else 0
         else:
             data = json.loads(Path(args.input).expanduser().read_text(encoding="utf-8"))

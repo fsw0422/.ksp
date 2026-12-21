@@ -54,6 +54,28 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn("shortestFirst.forEach((item) => {", view)
         self.assertIn('String(shortestFirst[index] === horizon)', view)
 
+    def test_the_view_gets_the_lines_with_their_readings_moves_and_alarms(self):
+        from test_macro_outlook import SPREAD, watching, with_reading
+        found = with_reading(watching(SPREAD, {**SPREAD, "id": "court_rules", "proposed": True},
+                                      {**SPREAD, "id": "old_line", "retired": {"on": "2030-03-01", "reason": "Merged."}}), "150", "210")
+        found["alarms"] = [{"id": "swings", "label": "Swings above 35", "checks": [{"series": "swings", "above": "35"}]}]
+        data = insight_data(outlook(found))
+        self.assertEqual([(event["id"], event["happened"], event["proposed"], bool(event["retired"])) for event in data["events"]],
+                         [("spread_wide", True, False, False), ("court_rules", False, True, False), ("old_line", False, False, True)])
+        self.assertEqual((data["moves"]["applied"][0]["text"], data["horizons"][0]["odds"]["bust"], data["horizons"][0]["base_odds"]["bust"]), ("Boom -5, Bust +5", 35, 30))
+        self.assertEqual((data["alarms"][0]["fired"], data["alarms"][0]["unread"], data["events"][0]["since"]), (False, True, "2030-03-04"))
+        view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
+        for text in ("<h2>What the check watches</h2>", "Proposed lines, waiting for your OK", "Retired lines (", "Alarms that bring the weekly search forward",
+                     "% as reviewed", "newer figure out", "Next release expected on", "the next review is due by"):
+            self.assertIn(text, view)
+        self.assertNotIn("What would trigger a review", view)
+
+    def test_an_older_result_without_lines_still_draws(self):
+        old = outlook(copy.deepcopy(MODEL))
+        for key in ("alarms", "moves"):
+            old.pop(key)
+        self.assertEqual((insight_data(old)["alarms"], insight_data(old)["moves"]), ([], {"applied": [], "refused": None}))
+
     def test_scores_are_numbers_and_facts_are_grouped_in_the_order_given(self):
         found = copy.deepcopy(MODEL)
         found["facts"] += [{**found["facts"][0], "group": "Euro area", "label": "Inflation", "value": "3%"},

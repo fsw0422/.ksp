@@ -9,7 +9,10 @@ For the cash-flow-matched comparison engine, see [portfolio-model.md](portfolio-
 ```sh
 python3 scripts/finance_checks.py discover
 python3 scripts/finance_checks.py inventory --root /path/to/Finance --output /path/to/Finance/.personal-finance/source-inventory.json
+python3 scripts/finance_checks.py inventory --since /path/to/Finance/.personal-finance/source-inventory.json
 ```
+
+With `--since` and a saved inventory, it prints only what is `new`, `changed` or `gone` since then, and which of the new and changed files are `tax_documents` (in a year's `Tax` folder) or `exports` (in its `Transactions` folder). A scheduled run starts with it; see [scheduled-runs.md](scheduled-runs.md).
 
 Explicit `--root` wins, followed by `FINANCE_REPORTS_DIR`, then the local Google Drive `Finance` folder (or the older `Tax Reports`/`Tax Report`). Ambiguous or missing folders fail clearly. Inventory lists relative paths, sizes, SHA-256 hashes and identical-file groups. It skips symlinks and generated state under `.personal-finance`; it does not decide a report's authoritative version or covered period from its filename.
 

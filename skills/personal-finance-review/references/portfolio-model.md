@@ -3,6 +3,8 @@
 ```sh
 python3 scripts/portfolio_model.py compare model-input.json --output result.json
 python3 scripts/portfolio_model.py compare model-input.json --tax-mode none
+python3 scripts/portfolio_model.py quotes model-input.json --output quotes.json
+python3 scripts/portfolio_model.py revalue model-input.json quotes.json --output model-input-daily.json
 ```
 
 The engine uses Python's standard library and decimal arithmetic. Write money and quantities as decimal strings. Relative file paths are resolved from the input file's folder. A project-side builder converts provider exports into this format; keep builders and real data beside the records, never in this repository.
@@ -12,6 +14,7 @@ The engine uses Python's standard library and decimal arithmetic. Write money an
 - `benchmark.py` and `interest.py`: the benchmark,
 - `german_tax.py`: the tax rules,
 - `prices.py`: prices,
+- `quotes.py` and `revalue.py`: newer closing prices, and the input valued on a newer day,
 - `compare.py`: views, scenarios and checks,
 - `series.py`: the month-end series,
 - `report.py`: output,
@@ -46,7 +49,7 @@ Other `actual` fields:
 - `asset_labels` and `account_labels`: short names to show for assets and accounts, by ID, such as `{"main_broker": "Main broker"}`. Without them a held asset shows its valuation `label`, and others show their ID.
 - `price_history` and `account_values`: what is known about past values, for the month-end series below.
 
-`benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
+`benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`; with both, the points continue the file after its last day), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
 
 The cash reserve is exactly one of `invested_fraction` (the reserve is the rest, a share of the whole) and `reserve_amount` (a fixed amount, such as an emergency fund). `invest_schedule` is `on_arrival` (the default: new money is invested on the day it arrives, or the next trading day) or `monthly` (on the first trading day of each month, cash above the reserve is invested). With `monthly` and `reserve_amount`, the same day also sells enough to refill a reserve that fell short. A day is a trading day when the price series has a price for it.
 
@@ -66,6 +69,7 @@ Tax classes: `equity_fund` (30% exemption), `mixed_fund` (15%), `other_fund`, `o
 - `gain_by_group`: your gain split by kind of investment, described below.
 - `actual.held_by_account`: what each account holds at the valuation date, described below.
 - `forecast`: the years whose tax has no assessment yet, described below. `null` without one.
+- `valuation_basis`: only when the input was valued between two exports, described below.
 - `other_benchmarks`: with other benchmarks only, each one's `id`, `label`, `mix` (each holding's weight, shares, price and value at the end), `value`, `gain`, `taxes_paid`, `trading_fees` and Vorabpauschale events.
 - `benchmark_tax_by_year`, `scenarios`, `checks` and `notes`.
 
@@ -140,6 +144,23 @@ Example: an account has €500 cash, a world ETF worth €400 and a gold ETC wor
 
 - The check `held-by-account-adds-up` proves that the accounts add up to the portfolio's value.
 - Lots are counted across accounts, so one account can sell what another bought. Nothing then says how the asset got there, so the list is `null`, no pie is drawn, and the check `held-by-account-known` asks for review. Book the sale in the account that bought the asset, with an `internal` transfer for the money.
+
+## Between two exports
+
+A broker export is a day's truth. To show a newer day without a new export, value the saved input again:
+
+- **`quotes`** fetches the closes of each holding in `valuation_prices` and of each benchmark fund, from shortly before `valuation_date` to today: a fund by its ISIN, a coin by its pair in the input's currency, such as `BTCEUR`. Exit code 3 means that one could not be fetched.
+- **`revalue`** writes a copy of the input valued on the newest day that every price reaches, or on `--date`. It sets each holding's price with its source, adds the month ends between to `price_history`, and continues each benchmark's price series by its new trading days. It leaves the saved input as it was.
+- **It refuses** when a price is missing, when the prices are in another currency, when they end no later than the input, and when a new series differs from the saved one on the same day by more than 5% for a holding or 1% for a benchmark fund.
+- **`--observed`** takes what the broker's app shows instead: cash by account, each holding's quantity and value, and the bookings since the export as events. The events get `provisional: true`, the cash becomes the `declared_closing_cash`, and each holding's price is its value divided by its quantity. Nothing is written unless the result then matches the app's cash and quantities.
+
+The new input carries `valuation_basis`, and the result repeats it:
+
+```json
+{"kind": "estimate", "ledger_through": "2030-12-14", "prices_as_of": "2030-12-18", "valued_before": "2030-12-15"}
+```
+
+`kind` is `estimate` or `observed`; an observed one also has `read_on`, `source` and `provisional`, the number of provisional bookings. Always value the input built from the export again, never yesterday's copy. [scheduled-runs.md](scheduled-runs.md) has the daily steps.
 
 ## Forecast
 

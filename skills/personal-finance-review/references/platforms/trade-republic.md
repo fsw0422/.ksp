@@ -25,6 +25,16 @@ A CSV with one row per booking. Columns used: `date`, `datetime`, `type`, `asset
 
 Stop on a type that is not in this table and classify it first.
 
+## Read the app between exports
+
+A scheduled run can bring the value to today from what the web app shows, as [scheduled-runs.md](../scheduled-runs.md) says. It reads only, in the app's own browser, and only when the user is already signed in there; it never signs in.
+
+- **Cash:** the balance the app shows as cash.
+- **Positions:** each holding's quantity and its value in euros. The app values at live prices.
+- **Bookings since the export:** each entry of the activity list after the ledger's last day, mapped to an event as the table above maps the export's types. Open an entry for its quantity, fee and tax when the list shows only the amount.
+
+The run's own check decides whether the reading counts: the ledger with these bookings must give the app's cash and quantities. A kind of entry that the table above does not have stops the reading; the run then values the estimate and reports the entry.
+
 ## Traps
 
 - Interest paid before the 25th belongs to the month before. The rate per euro and day comes from the interest paid divided by the daily balances. The payments fit a cap of EUR 50,000 on the balance until August 2024.

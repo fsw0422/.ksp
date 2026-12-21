@@ -9,6 +9,7 @@ Record the source, the date and the price kind (exchange close, NAV, live quote)
 | Coins that Binance lacks | Bitfinex candles: `https://api-pub.bitfinex.com/v2/candles/trade:1M:t<COIN>USD/hist` | |
 | Coins, last year only | CoinGecko public API | Its free tier is documented to serve about the last 365 days of history; older dates were not tried in this project |
 
+- **Between exports,** `portfolio_model.py quotes` fetches these by itself: a fund from justETF in the comparison's currency, and a coin from Binance by its direct pair, such as `BTCEUR`, leaving out the running day. A coin without such a pair fails, and nothing is valued anew.
 - The close of the running month's candle is a live price. Replace it with the close of the valuation day.
 - Compare a few fetched prices with the user's own fills on the same days.
 - For the month-end series, save one closing price for each holding at each month end it was held, with its source, as an input file beside the records. A month end on a weekend takes the last trading day's close.

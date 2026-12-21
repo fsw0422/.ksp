@@ -1,6 +1,6 @@
 # Macro outlook
 
-Use this for requests such as "how do the next ten years look", "which assets hold up if the AI boom ends", "rank the assets across your scenarios", and for the weekly update of the Insight tab. It looks up the state of the world, sets scenarios with odds, and ranks kinds of assets by how well they hold up across them, in the user's home currency.
+Use this for requests such as "how do the next ten years look", "which assets hold up if the AI boom ends", "rank the assets across your scenarios", and for the scheduled update of the Insight tab. It looks up the state of the world, sets scenarios with odds, and ranks kinds of assets by how well they hold up across them, in the user's home currency.
 
 Every number in the examples here is made up, except dated facts from history.
 
@@ -8,7 +8,7 @@ Every number in the examples here is made up, except dated facts from history.
 
 - **Not advice.** It ranks kinds of assets in general, such as "gold" or "long government bonds". It never says what this user should buy, sell or hold, or how much: that is personal investment advice, which a licensed advisor gives. When asked for it, say so and offer the ranking instead.
 - **Not a forecast of returns.** A score says how well a kind fits the scenarios. The kind in first place is the one that loses least across these futures, not the one that gains most in the best of them.
-- **Not for trading.** The horizons are years. A weekly check changes the ranking only when a listed event happened or a price crossed a line.
+- **Not for trading.** The horizons are years. A check changes the ranking only when a watched line was crossed or came off, or a price crossed a line.
 
 ## Be honest about it
 
@@ -116,7 +116,7 @@ Each kind gets one yardstick, and its value today gets a label. The label's poin
 - **The two outer lines,** `very_…`, go in together or not at all.
 - **The middle value** is the median of the measure's own history, as its source publishes it. When none is published, as for gold and oil, work it out: take the last 20 yearly prices, bring each to today's money with the consumer price index of the price's currency, and take the median. Say "my own calculation" in the measure, and record the steps in `decisions.md`.
 - **A kind without profits or interest,** such as bitcoin, has no yardstick and counts as fair. So does cash, whose rate follows the central bank.
-- **The lines are judgment.** They stay as they are between reviews, with `normal`. A weekly check changes only `value`, `as_of` and `source`.
+- **The lines are judgment.** They stay as they are between reviews, with `normal`. A check changes only `value`, `as_of` and `source`.
 - **A yardstick can take its value from the [market valuation](market-valuation.md).** Give it `"from_valuation": "cape"` in place of `value`, `as_of` and `source`, and the script takes all three from that model of the result passed with `--valuation`. The ranking and the card "How far US stocks are from normal" then show one figure, and the page says so. Use it for large US stocks.
   - The lines and `normal` stay the yardstick's own. They can differ from the valuation's normal: a yardstick's middle value is the median of the whole history, and the valuation's is the average since 1950. So one figure can be "very expensive" here and "overvalued" there. Say so in the kind's `note`.
   - Without `--valuation`, such as when a source failed that day, the script refuses the input until the yardstick has a `value`, `as_of` and `source` of its own, looked up by hand for that run. With `--valuation`, the valuation's figure wins over one given by hand.
@@ -151,22 +151,56 @@ Example, with odds of boom 50, bust 30 and inflation 20, over 10 years:
 
 Three kinds score the same from the scenarios, so today's price alone sets them apart. With "bust" twice as likely, its 30 becomes 60, and the other two shrink from 70 to 40 between them: 28.6 and 11.4.
 
-## Events and reviews
+## Lines and reviews
 
-The odds must not drift from week to week. So the input lists **events** that would move them, and only a **review** changes them.
+The odds must not drift from check to check. So the input lists the **lines** the check watches (`events`), and the odds change in only two ways: by the **agreed move** of a crossed line, or in a **review**.
 
-- **An event** can be checked with yes or no, has a line to cross, and names the scenarios it moves. Example: "The strait is shut: no commercial ship crosses for a week. Would move: stagflation up." List 8 to 12 of them, with at least one for each scenario, and both directions where they exist. A dated event, such as an election result, makes a review due on its day.
-- **A review** is due when a listed event happened, or is no longer the case, since the last check. It also runs whenever the user asks.
-- **In a review,** move the odds of the scenarios that the event names, in steps of 5, so that they still add up to 100. Change a word only when the event changes how a kind behaves in a scenario. Give each change a reason in `review.reasons`, and set `review.date` to the outlook's day. Add or drop events in a review too.
-- **Once a year,** a review also works the middle values and lines out again.
+- **A line** can be checked with yes or no, has a level to cross, and names the scenarios it moves. Example: "The strait is shut: no commercial ship crosses for a week. Would move: stagflation up." Watch 8 to 15 of them, with at least one for each scenario, and both directions where they exist.
+- **How a line is checked** is its `checked`:
+
+  | `checked` | Decided by | Example |
+  | --- | --- | --- |
+  | `number` | A market figure, read by script each day | World stocks close 30% or more below their record |
+  | `release` | An official figure, on its release day | Euro-area inflation is above 5% for three months in a row |
+  | `news` | A search; the run sets `happened` | A ceasefire is signed |
+
+- **A line with `checks` is crossed** when every check is met: its last `times` readings are all beyond the level. With fewer readings than that, it is not read yet and never counts as crossed. `happened: true` with a source also crosses it by hand, for the half that no figure shows, such as "or the central bank buys the bonds".
+- **An agreed move** says, before anything happens, what a crossed line does to the odds: points for each scenario it names, in steps of 5, adding up to zero. Example: `{"stagflation": 5, "boom": -5}`. While the line is crossed, every horizon's odds carry the move. When it comes off, so does the move. No judgment is needed on the day.
+- **The reviewed odds stay in the input.** The result has both: `base_odds` as reviewed, and `odds` with the moves of the crossed lines, which the ranking uses.
+- **If the moves would put a scenario below 5%,** none is applied and a review is due.
+
+**Why agree the move in advance:** on the day a line is crossed the news is loud, and odds set then lean with it. A move agreed in a calm week is applied by rule, the same way every time.
+
+A **review** is due when:
+
+- a line was crossed or came off and has no agreed move,
+- the moves could not be applied, or
+- `review.next_due` has come: the day of the last review plus `review.every_months`.
+
+It also runs whenever the user asks.
+
+- **In a review,** argue the odds in steps of 5, so that they still add up to 100. Change a word only when something changed how a kind behaves in a scenario. Give each change a reason in `review.reasons`, and set `review.date` to the outlook's day. Agreed moves are set and changed in a review too.
+- **A line that has stayed crossed** is written into the reviewed odds at the next review and then retired, so the odds do not jump back.
+- **Once a year,** a review also works the middle values and price lines out again.
+
+**Lines come and go in the open:**
+
+| A line is | In the input | Counts |
+| --- | --- | --- |
+| Proposed | `"proposed": true` | No. It waits for the user's OK |
+| Watched | `approved_on`, the day the user agreed | Yes |
+| Retired | `"retired": {"on": "2030-03-04", "reason": "The election was held."}` | No. It stays as a record |
+
+The script refuses a watched line that was deleted, a new watched line without `approved_on`, and more than 15 watched lines. A crossed line whose move is in the odds is retired only in a review dated that day. [scheduled-runs.md](scheduled-runs.md) says which run may do what.
 
 What only a review may change, and what every check may change:
 
 | Only in a review | At every check |
 | --- | --- |
-| Odds, words, price weights | Facts: value, date, source |
-| Price lines and `normal` | Events: happened, checked on, source, note |
-| The lists of scenarios, kinds and horizons | Each yardstick's value, date and source |
+| Reviewed odds, words, price weights | Facts: value, date, source, release days |
+| Price lines and `normal` | Lines: readings, happened, checked on, source, note |
+| Agreed moves of watched lines | Each yardstick's value, date and source |
+| The lists of scenarios, kinds and horizons | Proposing a line; retiring one that is not crossed |
 
 The script enforces the left column: it refuses an input whose judgment differs from the result before, unless `review.date` is the outlook's day. Never date a review only to get past that check.
 
@@ -177,10 +211,10 @@ The result's `changes.status` is one of:
 | Status | Meaning |
 | --- | --- |
 | `first` | No outlook before |
-| `unchanged` | No event, no label and no rank moved |
+| `unchanged` | No line, no label and no rank moved |
 | `changed` | Something moved, but not much |
 | `big_change` | A kind moved three or more ranks, or the top three are not the same kinds |
-| `review_due` | An event happened and the odds were not reviewed yet |
+| `review_due` | A review is due and none is dated today; `changes.review_reasons` says why |
 
 ## Input
 
@@ -217,20 +251,35 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
   ],
   "events": [
     {"id": "strait_closes", "label": "The strait is shut: no commercial ship crosses for a week",
-     "moves": "Inflation up", "happened": false, "checked_on": "2030-03-04",
-     "source": "https://example.com/shipping", "note": "About 9 crossings a day now, against 85 before."}
+     "moves": "Inflation up", "move": {"inflation": 5, "boom": -5}, "approved_on": "2030-03-04",
+     "happened": false, "checked_on": "2030-03-04",
+     "source": "https://example.com/shipping", "note": "About 9 crossings a day now, against 85 before."},
+    {"id": "inflation_high", "label": "Inflation is above 5% for three months in a row",
+     "moves": "Inflation up", "move": {"inflation": 5, "boom": -5}, "approved_on": "2030-03-04",
+     "checked": "release", "checked_on": "2030-03-04",
+     "checks": [{"series": "euro_inflation", "what": "Euro-area inflation", "unit": "%", "above": "5", "times": 3,
+                 "recent": [{"date": "2029-12", "value": "4.0"}, {"date": "2030-01", "value": "3.8"}, {"date": "2030-02", "value": "3.7"}],
+                 "source": "https://example.com/inflation"}]}
+  ],
+  "alarms": [
+    {"id": "stocks_week", "label": "World stocks fall 7% or more in a week",
+     "checks": [{"series": "world_stocks_week", "at_most": "-7"}]}
   ],
   "facts": [
     {"group": "Inflation", "label": "Euro-area inflation", "value": "3.7% in February, after 4.0%",
-     "as_of": "2030-03-02", "source": "https://example.com/inflation"}
+     "as_of": "2030-03-02", "source": "https://example.com/inflation",
+     "release": "eurostat_inflation_flash", "release_taken": "2030-03-02"}
   ],
   "notes": ["A score measures fit, not return."],
-  "review": {"date": "2030-03-04", "reasons": ["First outlook."]}
+  "review": {"date": "2030-03-04", "every_months": 3, "reasons": ["First outlook."]}
 }
 ```
 
 - **Every kind needs a word for every scenario,** in every horizon, and the odds of each horizon add up to 100. The script refuses anything else.
-- **An event that happened needs a source.** One that did not may have one.
+- **A line that happened needs a source.** One that did not may have one.
+- **A check** names its `series`, exactly one of `above`, `at_least`, `below` and `at_most`, and `times`, the readings in a row that must be beyond the level (1 when left out). The watch script fills `recent`, `what`, `unit` and `source`; a reading's date is a day, a month or a quarter, such as `2030-03-04`, `2030-03` or `2030-Q1`, oldest first. [macro-sources.md](macro-sources.md) lists the series a script can read.
+- **An alarm** has checks like a line's and never moves the odds; see [scheduled-runs.md](scheduled-runs.md).
+- **A fact with a `release`** names the calendar its figure follows, and `release_taken`, the release day its figure is from. The watch script adds `release_latest` and `next_release`, and the result marks the fact `overdue` when a newer release is out.
 - **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
 - **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
 - **Facts are shown by `group`,** in the order given. Name the groups after the components, such as "Government debt".
@@ -250,7 +299,7 @@ Leave `--previous` out only for the first outlook. It takes the result of the ou
 | 3 | The result is written, and a review is due |
 | 2 | The input was refused; the reason is printed as JSON |
 
-The result holds the input as read, each yardstick's `label`, and `from_valuation`, `estimate` and `stale` where its value came from the valuation, each horizon's `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), and `changes` against the outlook before: events, price labels and rank moves.
+The result holds the input as read, each yardstick's `label`, and `from_valuation`, `estimate` and `stale` where its value came from the valuation, each horizon's `base_odds`, `odds` and `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), each line's `since`, the day of the first check that found it crossed, `moves` (the agreed moves that were applied, or why none was), each alarm's `fired`, `review.next_due`, and `changes` against the outlook before: lines with their agreed move, price labels, rank moves, review reasons and fired alarms.
 
 ## Save it
 
@@ -260,32 +309,33 @@ Keep every dated pair in the Finance folder, under `.personal-finance/outlook/`:
 | --- | --- |
 | `outlook-input-<date>.json` | That day's input |
 | `outlook-<date>.json` | That day's result |
-| `latest-saved.json` | The names of the latest input and result, the command that draws the page, and the page's artifact, if any |
+| `latest-saved.json` | The names of the latest input and result, the commands of a check, the day of the last weekly search, and the page's artifact, if any |
 | `valuation-<date>.json`, `valuation-series.json` | That day's [market valuation](market-valuation.md), and the latest fetched series |
-| `decisions.md` | The user's preferences, how each worked-out middle value was calculated, and each review with its reasons |
+| `decisions.md` | The user's preferences, how each worked-out middle value was calculated, each review with its reasons, and each line that was agreed or retired |
 
-## The weekly check
+## A check
 
-A check with no one watching follows these steps, and changes nothing the user did not ask for.
+A check brings an outlook up to date without touching its judgment. With no one watching, a scheduled task runs it every weekday, as [scheduled-runs.md](scheduled-runs.md) says; that file has the steps, the commands and what each run may change. The same steps serve when the user asks for an update.
 
 1. Find the Finance folder and read `outlook/latest-saved.json` and `outlook/decisions.md`. Without a saved outlook, stop and say that a first outlook needs the user's worries, horizons and kinds.
 2. Copy the latest input to `outlook-input-<today>.json` and set `as_of` to today.
-3. **Facts.** Look each one up again, at the source [macro-sources.md](macro-sources.md) names, and update its value, date and source. A fact whose source is not official yet moves to the official one. A quarterly figure with no newer release stays as it is. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
-4. **Events.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
-5. **Yardsticks.** Update each one's `value`, `as_of` and `source`. One with `from_valuation` needs no lookup: it takes them from the valuation.
-   - **Valuation.** When the saved outlook has one, fetch and rate it again, as [market-valuation.md](market-valuation.md) says, and pass it with `--valuation` in step 7. If a source fails, leave `--valuation` out and report which one. Then look up the value of each yardstick with `from_valuation` by hand, and give it `value`, `as_of` and `source` for this run.
-6. Leave the odds, words, price weights, lines and the `review` as they are.
-7. Run the script with `--previous` and act on its exit code, as the diagram shows.
-8. Save the pair, and update `latest-saved.json`. Add to `decisions.md` only after a review.
-9. Draw the page, as [Show it](#show-it) says, and publish it where the project's decisions name a private artifact and say to publish there after each redraw. First read the artifact's state: publish only while it is visible to its owner alone, with its current version as the base. If it is shared with anyone else, do not publish; say so and ask.
-10. Report, as [Report](#report) says.
+3. **Lines by figure, and release days:** `scripts/watch_lines.py` reads them and says what is left to look up.
+4. **Facts.** Look up each one that has a newer release, at the source [macro-sources.md](macro-sources.md) names, and update its value, date and source. A fact whose source is not official yet moves to the official one. When a figure cannot be found again, keep its value and date and set `"stale": true`. Never invent or carry forward a figure as new.
+5. **Lines by news.** Check each one with yes or no, and set `happened`, `checked_on` and `note`. One that happened needs a source.
+6. **Yardsticks.** Update each one's `value`, `as_of` and `source`. One with `from_valuation` needs no lookup: it takes them from the valuation.
+   - **Valuation.** When the saved outlook has one, fetch and rate it again, as [market-valuation.md](market-valuation.md) says, and pass it with `--valuation`. If a source fails, leave `--valuation` out and report which one. Then look up the value of each yardstick with `from_valuation` by hand, and give it `value`, `as_of` and `source` for this run.
+7. Leave the reviewed odds, words, price weights, price lines, agreed moves and the `review` as they are.
+8. Run the script with `--previous` and act on its exit code, as the diagram shows.
+9. Save the pair, and update `latest-saved.json`. Add to `decisions.md` only after a review, or when a line was agreed or retired.
+10. Draw the page, as [Show it](#show-it) says, and update it where the project's decisions name a private artifact and say to update it after each redraw. First read the artifact's state: update it only while it is visible to its owner alone, with its current version as the base. If it is shared with anyone else, do not update it; say so and ask.
+11. Report, as [Report](#report) says.
 
 ```mermaid
 flowchart TD
-    Start[New input: facts, events and yardsticks looked up again] --> Run[Run the script with --previous]
+    Start[New input: readings, facts and yardsticks brought up to date] --> Run[Run the script with --previous]
     Run --> Code{Exit code?}
-    Code -->|0| Save[Save, draw the page, publish, report]
-    Code -->|3, an event happened| Review[Review: move the odds, give reasons, date the review today]
+    Code -->|0| Save[Save, draw the page, update it, report]
+    Code -->|3, a review is due| Review[Review: argue the odds, give reasons, date the review today]
     Review --> Run
     Code -->|2, input refused| Fix[Fix the input. If the judgment drifted, put it back]
     Fix --> Run
@@ -309,10 +359,11 @@ python3 scripts/draw_charts.py outlook-2030-03-11.json --output-dir charts
 
 Keep it short, and lead with what changed:
 
-- **The status in words.** Example: "Nothing changed since 4 March", or "Big change: an event happened, and gold moved from rank 2 to rank 5 over 10 years".
-- **Each event that happened,** how the odds moved, and why.
+- **The status in words.** Example: "Nothing changed since 4 March", or "Big change: a line was crossed, and gold moved from rank 2 to rank 5 over 10 years".
+- **Each line that was crossed or came off,** its agreed move and the odds after it. For one without an agreed move, how the review moved the odds, and why.
 - **Each price label that flipped and each rank that moved,** by horizon.
-- **Facts that were not found again.**
+- **What waits for the user:** proposed lines, and lines proposed to retire.
+- **Facts that were not found again,** and lines whose figure could not be read.
 - **The limits,** in one line: the odds are judgment, and a score measures fit, not return.
 
 Never say what to buy or sell. On a big change, say that the ranking moved and that the decision stays with the user. On request only, add two facts from the user's own records: the current split by kind, and the tax that selling would trigger, which the comparison works out as "if sold today".
@@ -321,6 +372,7 @@ Never say what to buy or sell. On a big change, say that the ranking moved and t
 
 ```sh
 python3 -m unittest discover -s scripts -p 'test_macro_outlook.py'
+python3 -m unittest discover -s scripts -p 'test_watch_lines.py'
 ```
 
-`test_macro_outlook.py` needs only the standard library, and uses made-up scenarios, odds and prices.
+Both need only the standard library. They use made-up scenarios, odds, prices and pages, and fetch nothing.

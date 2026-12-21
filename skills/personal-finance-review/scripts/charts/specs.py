@@ -5,7 +5,7 @@ also when a part between them is zero: test_chart_specs.py checks this against s
 """
 
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 import re
 
 from finance_checks import InputError
@@ -216,20 +216,42 @@ def forecast_notes(result):
     return [forecast_note(result["currency"], forecast)] if forecast else []
 
 
+def basis_notes(result):
+    """How the newest value was made, when it is not from a full broker export of that day."""
+    basis, day = result.get("valuation_basis") or {}, day_text
+    if basis.get("kind") == "estimate":
+        return [f"The newest value, of {day(basis['prices_as_of'])}, is an estimate: the holdings of the last broker export, which ends on {day(basis['ledger_through'])}, "
+                "at newer closing prices. Trades, deposits and interest since that export are not in it yet."]
+    if basis.get("kind") == "observed":
+        count = basis.get("provisional") or 0
+        tail = (f" {count} booking{'s' if count != 1 else ''} after the last export, which ends on {day(basis['ledger_through'])}, "
+                f"{'are' if count != 1 else 'is'} provisional until the next export.") if count else ""
+        return [f"The newest value is as the broker's app showed it on {day(basis['read_on'])}.{tail}"]
+    return []
+
+
+def after_export(result):
+    """The day after the last broker export, when the value was brought to a newer day: your line is lighter from there,
+    since the next export can still change it. None when the result is of the export itself."""
+    through = (result.get("valuation_basis") or {}).get("ledger_through")
+    return str(date.fromisoformat(through) + timedelta(days=1)) if through else None
+
+
 def gain_line(result, series, rows, benchmark, gains):
     """Your gain line, the benchmark's and any other benchmark's. Your line is a forecast from the first day of the first
     year without an assessment."""
     found, forecast = result.get("gain_by_group") or {}, result.get("forecast")
     you = {"label": "You", "hue": "blue", "values": gains("actual_gain"), "return": return_text(found, "actual")}
-    if forecast:
-        you["forecast_from"] = forecast["from"]
+    light_from = forecast["from"] if forecast else after_export(result)
+    if light_from:
+        you["forecast_from"] = light_from
     return {
         "name": "gain-by-month", "kind": "line", "title": f"Gain over time, {years_of(result['period'])}",
         "subtitle": f"Value minus net money paid in, {result['currency']}, month ends, {BASIS[series['basis']]}",
         "x": [row["date"] for row in rows],
         "series": [you, {"label": benchmark, "hue": "orange", "values": gains("benchmark_gain"), "return": return_text(found, "benchmark")},
                    *other_lines(result, rows, found)],
-        "notes": series_notes(series) + forecast_notes(result) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
+        "notes": basis_notes(result) + series_notes(series) + forecast_notes(result) + ([RETURN_NOTE] if found.get("actual_return") is not None else []),
     }
 
 

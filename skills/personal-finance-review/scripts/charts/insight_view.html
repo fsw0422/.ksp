@@ -78,6 +78,11 @@
   .insight .in-dot[data-happened="true"] { background: #ec4647; border-color: #ec4647; }
   .insight .in-events { list-style: none; padding-left: 0; }
   .insight .in-events li { padding: 8px 0; margin: 0; border-top: 1px solid var(--grid); }
+  .insight .in-events h3 { margin: 14px 0 0; }
+  /* A line's figure against its level: the bar is full when the line is crossed. */
+  .insight .in-reach { display: block; height: 5px; border-radius: 3px; background: var(--grid); margin: 4px 0 2px; max-width: 340px; overflow: hidden; }
+  .insight .in-reach > span { display: block; height: 100%; border-radius: 3px; background: var(--baseline); }
+  .insight .in-reach[data-met="true"] > span { background: #ec4647; }
   .insight .in-fact { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; padding: 7px 0; border-top: 1px solid var(--grid);
                       font-size: 14px; line-height: 1.4; }
   .insight .in-fact-value { font-weight: 600; text-align: right; }
@@ -112,7 +117,8 @@
   </section>
   <section class="card" aria-label="Scenarios">
     <h2 id="in-scenarios-title"></h2>
-    <p class="in-sub">The odds are judgment, not measurement. They add up to 100 and change only in a review.</p>
+    <p class="in-sub">The odds are judgment, not measurement. They add up to 100. They change only in a review, or by the agreed move of a crossed line.</p>
+    <p class="in-note" id="in-moves" hidden></p>
     <div id="in-scenarios"></div>
   </section>
   <section class="card" aria-label="Each kind in each scenario">
@@ -128,14 +134,17 @@
     <p class="in-note" id="in-valuation-advice"></p>
     <details class="in-review"><summary>Models left out, and why</summary><ul class="in-list" id="in-valuation-left-out"></ul></details>
   </section>
-  <section class="card" aria-label="Events that trigger a review">
-    <h2>What would trigger a review</h2>
-    <p class="in-sub">Each event is checked at every update. When one happens, the odds are looked at again; until then they stay as they are.</p>
+  <section class="card" aria-label="What the check watches">
+    <h2>What the check watches</h2>
+    <p class="in-sub">Each line is checked on a schedule: a figure every weekday or on its release day, and news by a search. A crossed line moves the odds by the move agreed for it beforehand, and the move comes off when the line is no longer crossed. A line without an agreed move makes a review due.</p>
     <ul class="in-list in-events" id="in-events"></ul>
+    <div class="in-events" id="in-alarms" hidden><h3>Alarms that bring the weekly search forward</h3><ul class="in-list in-events" id="in-alarm-list"></ul></div>
+    <details class="in-review" id="in-proposed-box" hidden><summary id="in-proposed-title"></summary><ul class="in-list" id="in-proposed"></ul></details>
+    <details class="in-review" id="in-retired-box" hidden><summary id="in-retired-title"></summary><ul class="in-list" id="in-retired"></ul></details>
   </section>
   <section class="card" aria-label="Facts">
     <h2>The facts behind it</h2>
-    <p class="in-sub">Looked up again at every update, each with its date and source.</p>
+    <p class="in-sub">Each with its date and source. A figure with a release day is looked up when a new one is out, and the others once a week.</p>
     <div id="in-facts"></div>
   </section>
   <details class="card in-method">
@@ -162,8 +171,12 @@ window.drawInsight = function (insight) {
   }
   const signed = (value) => (value > 0 ? "+" : value < 0 ? MINUS : "") + Math.abs(value).toFixed(2);
   const plain = (text) => String(text).replace("-", MINUS);
+  const plainAll = (text) => String(text).replaceAll("-", MINUS);
   const capital = (word) => word[0].toUpperCase() + word.slice(1);
   const dayText = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  /* A reading is of a day, a month or a quarter: 4 Mar 2030, Mar 2030, Q1 2030. */
+  const whenText = (period) => period.length === 10 ? dayText(period) : period.includes("Q") ? `${period.slice(5)} ${period.slice(0, 4)}`
+    : new Date(period + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
   const source = (url) => url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "Source") : null;
   const [coin, coins] = { EUR: ["euro", "euros"], USD: ["dollar", "dollars"], GBP: ["pound", "pounds"], CHF: ["franc", "francs"] }[insight.investor.currency]
     || [insight.investor.currency, insight.investor.currency];
@@ -184,12 +197,19 @@ window.drawInsight = function (insight) {
     $("in-status").dataset.status = changes.status;
     $("in-dates").textContent = `Checked on ${dayText(insight.as_of)}.`;
     const list = $("in-changes"), add = (...parts) => list.append(h("li", {}, ...parts));
-    for (const event of changes.events || []) add(h("strong", {}, event.happened ? "Happened: " : "No longer the case: "), `${event.label}. Would move: ${event.moves}.`);
+    for (const event of changes.events || []) {
+      const effect = event.applied ? (event.happened ? `Its agreed move went into the odds: ${plainAll(event.agreed_move)}.` : `Its agreed move came off the odds: ${plainAll(event.agreed_move)}.`)
+        : `Would move: ${event.moves}.`;
+      add(h("strong", {}, event.happened ? "Crossed: " : "No longer crossed: "), `${event.label}. ${effect}`);
+    }
+    for (const reason of changes.review_reasons || []) add(h("strong", {}, "Review due: "), reason + ".");
     if (changes.review_due) add("The odds have not been reviewed since, so the ranking below still uses the old ones.");
+    for (const alarm of changes.alarms || []) add(h("strong", {}, "Alarm: "), `${alarm.label}. The weekly search for new lines was brought forward.`);
     for (const flip of changes.price_labels || []) add(`${flip.label}: today's price went from ${flip.from} to ${flip.to}.`);
     for (const move of changes.rank_moves || []) add(`${move.label}: rank ${move.from} to ${move.to}, over ${move.years} years.`);
     list.hidden = !list.children.length;
-    $("in-review-title").textContent = `Odds and words last reviewed on ${dayText(insight.review.date)}`;
+    $("in-review-title").textContent = `Odds and words last reviewed on ${dayText(insight.review.date)}`
+      + (insight.review.next_due ? `; the next review is due by ${dayText(insight.review.next_due)}` : "");
     for (const reason of insight.review.reasons) $("in-review").append(h("li", {}, reason));
     shortestFirst.forEach((item) => {
       const button = h("button", { type: "button", "aria-pressed": String(item === horizon) }, `${item.years} years`);
@@ -260,7 +280,8 @@ window.drawInsight = function (insight) {
   function drawScenarios() {
     $("in-scenarios-title").textContent = `Scenarios and their odds, ${horizon.years} years`;
     $("in-scenarios").replaceChildren(...insight.scenarios.map((scenario) => h("div", { class: "in-scenario" },
-      h("div", { class: "in-scenario-top" }, h("span", {}, scenario.label), h("span", {}, horizon.odds[scenario.id] + "%")),
+      h("div", { class: "in-scenario-top" }, h("span", {}, scenario.label), h("span", {}, horizon.odds[scenario.id] + "%",
+        horizon.base_odds && horizon.base_odds[scenario.id] !== horizon.odds[scenario.id] ? h("span", { class: "in-small" }, `${horizon.base_odds[scenario.id]}% as reviewed`) : null)),
       h("div", { class: "in-odds" }, h("span", { style: `width: ${horizon.odds[scenario.id]}%` })),
       h("p", {}, scenario.summary),
       scenario.home_currency ? h("p", { class: "in-note" }, `The ${coin}: ${scenario.home_currency}`) : null,
@@ -318,16 +339,64 @@ window.drawInsight = function (insight) {
     for (const item of valuation.left_out) $("in-valuation-left-out").append(h("li", {}, h("strong", {}, item.label + ": "), item.why));
   }
 
+  const SIDES = { above: "above", at_least: "at or above", below: "below", at_most: "at or below" };
+  const HOW = { number: "a figure, every weekday", release: "a figure, on its release day", news: "a search" };
+  const moveText = (move) => Object.entries(move).map(([scenario, points]) => `${scenarioName[scenario]} ${points > 0 ? "+" : MINUS}${Math.abs(points)}`).join(", ");
+  const amount = (value, unit) => plain(value) + (unit === "%" ? "%" : unit ? " " + unit : "");
+
+  /* One figure of a line or alarm: its newest reading, the level, and a bar that is full once the level is reached. */
+  function reading(check) {
+    const newest = check.recent[check.recent.length - 1], level = Number(check.level), up = check.side === "above" || check.side === "at_least";
+    if (!newest) return h("span", { class: "in-small" }, `${check.what}: not read yet. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}.`);
+    const share = (up && level > 0) || (!up && level < 0) ? Math.max(0, Math.min(1, Number(newest.value) / level)) : null;
+    return h("span", { class: "in-small" },
+      `${check.what}: ${amount(newest.value, check.unit)} ${newest.date.length === 10 ? "on" : "in"} ${whenText(newest.date)}. The line is ${SIDES[check.side]} ${amount(check.level, check.unit)}`,
+      check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row. ` : ". ", source(check.source),
+      share === null ? null : h("span", { class: "in-reach", "data-met": String(check.met), "aria-hidden": "true" }, h("span", { style: `width: ${(100 * share).toFixed(1)}%` })));
+  }
+
+  function line(event) {
+    const effect = event.move ? `the odds move by ${moveText(event.move)}` : "the odds are reviewed";
+    const state = event.happened ? `Crossed${event.since ? ` since the check of ${dayText(event.since)}` : ""}; ${event.move && insight.moves.applied.some((item) => item.id === event.id) ? `its move is in the odds: ${moveText(event.move)}` : "a review is due"}`
+      : `Not crossed. If it is, ${effect}`;
+    return h("li", {}, h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
+      event.unread ? h("span", { class: "in-tag", "data-level": "raised" }, "not read at this check") : null,
+      (event.checks || []).map(reading),
+      h("span", { class: "in-small" }, `${state}. Would move: ${event.moves}. Checked by ${HOW[event.checked] || HOW.news}, last on ${dayText(event.checked_on)}. `, source(event.source)),
+      event.note ? h("span", { class: "in-small" }, event.note) : null);
+  }
+
+  function drawLines() {
+    const proposed = insight.events.filter((event) => event.proposed), retired = insight.events.filter((event) => event.retired);
+    $("in-events").replaceChildren(...insight.events.filter((event) => !event.proposed && !event.retired).map(line));
+    $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
+      h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading))));
+    $("in-alarms").hidden = !insight.alarms.length;
+    $("in-proposed-title").textContent = `Proposed lines, waiting for your OK (${proposed.length})`;
+    $("in-proposed").replaceChildren(...proposed.map((event) => h("li", {}, h("strong", {}, event.label),
+      h("span", { class: "in-small" }, `Would move: ${event.moves}. ${event.move ? `Proposed move: ${moveText(event.move)}. ` : ""}It counts only once you agree.`),
+      event.note ? h("span", { class: "in-small" }, event.note) : null)));
+    $("in-proposed-box").hidden = !proposed.length;
+    $("in-retired-title").textContent = `Retired lines (${retired.length})`;
+    $("in-retired").replaceChildren(...retired.map((event) => h("li", {}, h("strong", {}, event.label),
+      h("span", { class: "in-small" }, `Retired on ${dayText(event.retired.on)}: ${event.retired.reason}`))));
+    $("in-retired-box").hidden = !retired.length;
+    const applied = insight.moves.applied;
+    $("in-moves").textContent = insight.moves.refused ? insight.moves.refused + "."
+      : applied.length ? `The odds below include the agreed ${applied.length > 1 ? "moves" : "move"} of ${applied.length > 1 ? "the crossed lines" : "one crossed line"}: `
+        + applied.map((item) => `${item.label} (${plainAll(item.text)})`).join("; ") + "." : "";
+    $("in-moves").hidden = !$("in-moves").textContent;
+  }
+
   drawHead();
   if (insight.valuation) drawValuation(insight.valuation);
-  $("in-events").replaceChildren(...insight.events.map((event) => h("li", {},
-    h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
-    h("span", { class: "in-small" }, `${event.happened ? "Happened" : "Not happened"}, checked on ${dayText(event.checked_on)}. Would move: ${event.moves}. `, source(event.source)),
-    event.note ? h("span", { class: "in-small" }, event.note) : null)));
+  drawLines();
   for (const group of insight.fact_groups) {
     $("in-facts").append(h("h3", {}, group.label), ...group.facts.map((fact) => h("div", { class: "in-fact" },
-      h("span", {}, fact.label), h("span", { class: "in-fact-value" }, fact.value),
-      h("span", { class: "in-small" }, `As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `, source(fact.source)))));
+      h("span", {}, fact.label, fact.overdue ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null), h("span", { class: "in-fact-value" }, fact.value),
+      h("span", { class: "in-small" }, `As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `,
+        fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "",
+        fact.next_release ? `Next release expected on ${dayText(fact.next_release)}. ` : "", source(fact.source)))));
   }
   const points = Object.entries(insight.points).map(([word, value]) => `${capital(word)} ${value > 0 ? "+" : value < 0 ? MINUS : ""}${Math.abs(value)}`).join(", ");
   $("in-method-words").textContent = `Each kind gets one word for each scenario: ${points}. The word says how the kind's buying power in `

@@ -208,6 +208,18 @@ class DiscoveryAndCliTests(unittest.TestCase):
                 finance.discover_root(home=home)
             self.assertEqual(finance.discover_root(first, home=home), first.resolve())
 
+    def test_new_records_names_the_tax_documents_and_exports_since_a_saved_inventory(self):
+        entry = lambda path, digest: {"path": path, "bytes": 1, "sha256": digest}
+        before = {"files": [entry("2029/Tax/assessment.pdf", "a"), entry("2030/Transactions/Equities/broker.csv", "b"), entry("2029/Tax/old.pdf", "c")]}
+        now = {"root": "/records", "unreadable": [], "files": [entry("2029/Tax/assessment.pdf", "a"), entry("2030/Transactions/Equities/broker.csv", "b2"),
+                                                               entry("2030/Tax/payroll-certificate.pdf", "d"), entry("notes/Tax/readme.txt", "e")]}
+        found = finance.new_records(now, before)
+        self.assertEqual((found["new"], found["changed"], found["gone"]),
+                         (["2030/Tax/payroll-certificate.pdf", "notes/Tax/readme.txt"], ["2030/Transactions/Equities/broker.csv"], ["2029/Tax/old.pdf"]))
+        self.assertEqual((found["tax_documents"], found["exports"]), (["2030/Tax/payroll-certificate.pdf", "notes/Tax/readme.txt"], ["2030/Transactions/Equities/broker.csv"]))
+        with self.assertRaises(finance.InputError):
+            finance.new_records(now, {"files": "none"})
+
     def test_inventory_skips_generated_state_and_symlinks(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

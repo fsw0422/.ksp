@@ -1,6 +1,7 @@
 """Kinds of assets ranked across scenarios of the coming years, split by responsibility. The command line is macro_outlook.py."""
 
 from .changes import compare
+from .lines import odds_with_moves
 from .ranking import rank
 from .reading import WORDS, InputError, read
 
@@ -13,11 +14,16 @@ def outlook(model, previous=None, valuation=None):
     if valuation is not None and not (isinstance(valuation, dict) and isinstance(valuation.get("groups"), list) and isinstance(valuation.get("overall"), dict)):
         raise InputError("Expected a valuation result of market_valuation.py")
     found = read(model, valuation)
+    names = {scenario["id"]: scenario["label"] for scenario in found["scenarios"]}
+    odds, applied, refused = odds_with_moves(found["horizons"], found["events"], names)
     result = {
         "as_of": found["as_of"], "investor": found["investor"], "points": WORDS, "scenarios": found["scenarios"],
         "assets": found["assets"],
-        "horizons": [{**horizon, "ranking": rank(horizon, found["assets"])} for horizon in found["horizons"]],
-        "events": found["events"], "facts": found["facts"], "notes": found["notes"], "review": found["review"],
+        # base_odds are the reviewed odds, as the input has them; odds are what the ranking uses.
+        "horizons": [{**horizon, "base_odds": horizon["odds"], "odds": odds[horizon["years"]],
+                      "ranking": rank({**horizon, "odds": odds[horizon["years"]]}, found["assets"])} for horizon in found["horizons"]],
+        "events": found["events"], "alarms": found["alarms"], "moves": {"applied": applied, "refused": refused},
+        "facts": found["facts"], "notes": found["notes"], "review": found["review"],
     }
     result["changes"] = compare(result, previous)
     if valuation is not None:

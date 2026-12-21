@@ -19,7 +19,7 @@ It needs matplotlib, which uv installs for the run. The result decides the chart
   a year shows that year's pie and amounts beside them;
 - a money-use result (money_use.py): where-pay-went and social-insurance-by-part (pies);
 - an outlook (macro_outlook.py): the page insight.html and no pictures: kinds of assets ranked across scenarios, with
-  the odds, the events that would trigger a review and the facts. With --insight outlook.json, a comparison's page
+  the odds, the lines the check watches and the facts. With --insight outlook.json, a comparison's page
   gets two tabs at the very top instead, Portfolio and Insight.
 Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
 """

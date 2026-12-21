@@ -236,6 +236,7 @@ def compare(model, base_dir, tax_mode=None):
     return {
         "schema_version": 1, "model": "cash-flow-matched benchmark", "currency": currency,
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,
+        **({"valuation_basis": model["valuation_basis"]} if isinstance(model.get("valuation_basis"), dict) else {}),
         "tax_rules": benchmark_tax.describe() if benchmark_tax else None,
         "actual": serialize_actual(actual), "benchmark_before_tax": serialize_benchmark(untaxed),
         "benchmark_after_tax": serialize_benchmark(taxed) if taxed else None,

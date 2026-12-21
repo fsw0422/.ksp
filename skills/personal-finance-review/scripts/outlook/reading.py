@@ -1,8 +1,9 @@
 """Read and check an outlook input: the scenarios, each horizon's odds and words, the price yardsticks,
-the events that would trigger a review, and the facts with their sources. references/macro-outlook.md describes it."""
+the lines the check watches, and the facts with their sources. references/macro-outlook.md describes it."""
 
 from datetime import date
 from decimal import Decimal
+import re
 
 import finance_checks as checks
 
@@ -13,6 +14,11 @@ ODDS_STEP, CENT, MOST_PRICE_WEIGHT = 5, Decimal("0.01"), Decimal("0.5")
 # cheaper. The inner two are needed. The outer two, for "very cheap" and "very expensive", go in together or not at all.
 PRICE_BOUNDS = (("very_cheap_below", "cheap_below", "expensive_above", "very_expensive_above"),
                 ("very_expensive_below", "expensive_below", "cheap_above", "very_cheap_above"))
+CHECKED = ("news", "number", "release")  # how a line is checked: by a search, by a daily figure, or on a figure's release day
+SIDES = {"above": lambda value, level: value > level, "at_least": lambda value, level: value >= level,
+         "below": lambda value, level: value < level, "at_most": lambda value, level: value <= level}
+PERIOD = re.compile(r"\d{4}(-\d{2}(-\d{2})?|-Q[1-4])")  # a day, a month or a quarter: 2030-03-04, 2030-03, 2030-Q1
+MOST_LINES, MOST_REVIEW_MONTHS = 15, 12
 
 
 def day(value, label, latest=None):
@@ -134,32 +140,129 @@ def horizon(raw, index, asset_ids, scenario_ids):
             "words": words_of(raw.get("words"), asset_ids, scenario_ids, f"{label}.words")}
 
 
-def event(raw, index, as_of):
+def condition(raw, label):
+    """One part of a line that a figure decides: the series, the level, and how many readings in a row must be beyond it.
+
+    `recent` holds the newest readings, oldest first, as the watch script wrote them. Without enough of them the
+    condition is not read yet, and never counts as met."""
+    if not isinstance(raw, dict):
+        raise InputError(f"{label}: expected an object")
+    sides = [side for side in SIDES if raw.get(side) is not None]
+    if len(sides) != 1:
+        raise InputError(f"{label}: give exactly one of {', '.join(SIDES)}")
+    level, times = checks.decimal(raw[sides[0]], f"{label}.{sides[0]}"), raw.get("times", 1)
+    if type(times) is not int or times < 1:
+        raise InputError(f"{label}.times: use a whole number from 1 up")
+    recent = objects(raw.get("recent") or [], f"{label}.recent", 0)
+    periods = [checks.required_text(row.get("date"), f"{label}.recent[{index}].date") for index, row in enumerate(recent)]
+    if not all(PERIOD.fullmatch(period) for period in periods) or periods != sorted(set(periods)):
+        raise InputError(f"{label}.recent: give each reading a day, month or quarter, such as 2030-03-04, 2030-03 or 2030-Q1, oldest first")
+    values = [checks.decimal(row.get("value"), f"{label}.recent[{index}].value") for index, row in enumerate(recent)]
+    beyond = [SIDES[sides[0]](value, level) for value in values]
+    run = next((count for count, met in enumerate(reversed(beyond)) if not met), len(beyond))
+    return {"series": checks.required_text(raw.get("series"), f"{label}.series"), "what": raw.get("what") or raw["series"], "side": sides[0],
+            "level": str(level), "times": times, "unit": raw.get("unit") or "",
+            "recent": [{"date": period, "value": str(value)} for period, value in zip(periods, values)],
+            "source": web_source(raw.get("source"), f"{label}.source") if recent or raw.get("source") else None,
+            "read": len(recent) >= times, "in_a_row": min(run, times), "met": run >= times}
+
+
+def conditions(raw, label):
+    return [condition(item, f"{label}[{index}]") for index, item in enumerate(objects(raw or [], label, 0))]
+
+
+def agreed_move(raw, label, scenario_ids):
+    """What a crossed line does to the odds, agreed before it happens: points for each scenario it names, adding up to zero."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or not raw or not set(raw) <= set(scenario_ids):
+        raise InputError(f"{label}: name scenarios from this list: {', '.join(scenario_ids)}")
+    if any(type(points) is not int or not points or points % ODDS_STEP for points in raw.values()):
+        raise InputError(f"{label}: use whole points in steps of {ODDS_STEP}, up or down, and leave out a scenario that does not move")
+    if sum(raw.values()):
+        raise InputError(f"{label}: the points must add up to zero, so that the odds still add up to 100; they add up to {sum(raw.values())}")
+    return {scenario: raw[scenario] for scenario in scenario_ids if scenario in raw}
+
+
+def event(raw, index, as_of, scenario_ids):
+    """A line the check watches. A figure decides it where it has `checks`; a search does otherwise, and sets `happened`."""
     label = f"events[{index}]"
-    if type(raw.get("happened")) is not bool:
+    checked = raw.get("checked", "news")
+    if checked not in CHECKED:
+        raise InputError(f"{label}.checked: use one of {', '.join(CHECKED)}")
+    parts = conditions(raw.get("checks"), f"{label}.checks")
+    if (checked == "news") == bool(parts):
+        raise InputError(f"{label}: a line checked by a figure needs checks, and one checked by a search has none")
+    by_hand = raw.get("happened", False) if parts else raw.get("happened")
+    if type(by_hand) is not bool:
         raise InputError(f"{label}.happened: use true or false")
-    if raw["happened"] or raw.get("source"):
-        source = web_source(raw.get("source"), f"{label}.source")  # an event that happened needs proof
+    if by_hand or raw.get("source"):
+        source = web_source(raw.get("source"), f"{label}.source")  # a line that happened needs proof
     else:
         source = None
+    if raw.get("proposed") is True and raw.get("retired") is not None:
+        raise InputError(f"{label}: a line is proposed or retired, not both")
+    retired = raw.get("retired")
+    if retired is not None:
+        if not isinstance(retired, dict):
+            raise InputError(f"{label}.retired: give the day and the reason")
+        retired = {"on": str(day(retired.get("on"), f"{label}.retired.on", as_of)), "reason": checks.required_text(retired.get("reason"), f"{label}.retired.reason")}
     return {"id": raw["id"], "label": checks.required_text(raw.get("label"), f"{label}.label"),
-            "moves": checks.required_text(raw.get("moves"), f"{label}.moves"), "happened": raw["happened"],
-            "checked_on": str(day(raw.get("checked_on"), f"{label}.checked_on", as_of)), "source": source, "note": raw.get("note") or ""}
+            "moves": checks.required_text(raw.get("moves"), f"{label}.moves"), "happened": by_hand or (bool(parts) and all(part["met"] for part in parts)),
+            "checked_on": str(day(raw.get("checked_on"), f"{label}.checked_on", as_of)), "source": source, "note": raw.get("note") or "",
+            "checked": checked, "checks": parts, "unread": any(not part["read"] for part in parts),
+            "move": agreed_move(raw.get("move"), f"{label}.move", scenario_ids), "proposed": raw.get("proposed") is True, "retired": retired,
+            "approved_on": str(day(raw["approved_on"], f"{label}.approved_on", as_of)) if raw.get("approved_on") else None}
+
+
+def alarm(raw, index):
+    """A market move that brings the weekly search forward. It never moves the odds."""
+    label = f"alarms[{index}]"
+    parts = conditions(raw.get("checks"), f"{label}.checks")
+    if not parts:
+        raise InputError(f"{label}: an alarm needs checks")
+    return {"id": raw["id"], "label": checks.required_text(raw.get("label"), f"{label}.label"), "checks": parts,
+            "unread": any(not part["read"] for part in parts), "fired": all(part["met"] for part in parts)}
 
 
 def fact(raw, index, as_of):
+    """A fact with its date and source. One with a `release` also says which release its figure is from, so a newer one shows."""
     label = f"facts[{index}]"
-    return {"group": checks.required_text(raw.get("group"), f"{label}.group"), "label": checks.required_text(raw.get("label"), f"{label}.label"),
-            "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
-            "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True}
+    found = {"group": checks.required_text(raw.get("group"), f"{label}.group"), "label": checks.required_text(raw.get("label"), f"{label}.label"),
+             "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
+             "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True}
+    if raw.get("release"):
+        latest = raw.get("release_latest") or None
+        found.update({"release": checks.required_text(raw["release"], f"{label}.release"), "release_taken": raw.get("release_taken") or None,
+                      "release_latest": latest, "next_release": raw.get("next_release") or None,
+                      "overdue": latest is not None and raw.get("release_taken") != latest})
+    return found
+
+
+def months_later(start, months):
+    """The same day some months later, or that month's last day when it is shorter."""
+    month = start.month - 1 + months
+    year, month = start.year + month // 12, month % 12 + 1
+    for last in (start.day, 30, 29, 28):
+        try:
+            return date(year, month, last)
+        except ValueError:
+            continue
 
 
 def review(raw, as_of):
-    """The last time the odds and words were set, and why. A change to them needs a review dated the outlook's day."""
+    """The last time the odds and words were set, and why. A change to them needs a review dated the outlook's day.
+
+    `every_months` sets how often they are argued again in full, whatever happened; the next one is then due by `next_due`."""
     if not isinstance(raw, dict) or not isinstance(raw.get("reasons"), list) or not raw["reasons"]:
         raise InputError("review: give its date and at least one reason")
-    return {"date": str(day(raw.get("date"), "review.date", as_of)),
-            "reasons": [checks.required_text(reason, f"review.reasons[{index}]") for index, reason in enumerate(raw["reasons"])]}
+    found = {"date": str(day(raw.get("date"), "review.date", as_of)),
+             "reasons": [checks.required_text(reason, f"review.reasons[{index}]") for index, reason in enumerate(raw["reasons"])]}
+    if raw.get("every_months") is not None:
+        if type(raw["every_months"]) is not int or not 1 <= raw["every_months"] <= MOST_REVIEW_MONTHS:
+            raise InputError(f"review.every_months: use a whole number from 1 to {MOST_REVIEW_MONTHS}")
+        found.update({"every_months": raw["every_months"], "next_due": str(months_later(date.fromisoformat(found["date"]), raw["every_months"]))})
+    return found
 
 
 def read(model, valuation=None):
@@ -172,8 +275,12 @@ def read(model, valuation=None):
     horizons = [horizon(raw, index, asset_ids, scenario_ids) for index, raw in enumerate(objects(model.get("horizons"), "horizons"))]
     if len({found["years"] for found in horizons}) != len(horizons):
         raise InputError("horizons: each number of years may appear once")
-    events = objects(model.get("events") or [], "events", 0)
+    events, alarms = objects(model.get("events") or [], "events", 0), objects(model.get("alarms") or [], "alarms", 0)
     ids_of(events, "events")
+    ids_of(alarms, "alarms")
+    lines = [event(raw, index, as_of, scenario_ids) for index, raw in enumerate(events)]
+    if sum(not line["proposed"] and not line["retired"] for line in lines) > MOST_LINES:
+        raise InputError(f"events: at most {MOST_LINES} lines are watched at a time; retire one before adding another")
     return {
         "as_of": str(as_of),
         "investor": {"currency": checks.required_text(investor.get("currency"), "investor.currency"),
@@ -185,7 +292,8 @@ def read(model, valuation=None):
         "assets": [{"id": raw["id"], "label": checks.required_text(raw.get("label"), f"assets[{index}].label"), "note": raw.get("note") or "",
                     "price": price(raw.get("price"), f"assets[{index}].price", as_of, valuation)} for index, raw in enumerate(assets)],
         "horizons": horizons,
-        "events": [event(raw, index, as_of) for index, raw in enumerate(events)],
+        "events": lines,
+        "alarms": [alarm(raw, index) for index, raw in enumerate(alarms)],
         "facts": [fact(raw, index, as_of) for index, raw in enumerate(objects(model.get("facts") or [], "facts", 0))],
         "notes": [checks.required_text(note, f"notes[{index}]") for index, note in enumerate(model.get("notes") or [])],
         "review": review(model.get("review"), as_of),
