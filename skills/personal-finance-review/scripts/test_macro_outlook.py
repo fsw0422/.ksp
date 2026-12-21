@@ -204,6 +204,15 @@ class ChangeTests(unittest.TestCase):
         changes = outlook(drifted, self.before)["changes"]
         self.assertEqual(len(changes["judgment"]), 3)
         self.assertEqual(changes["status"], "changed")
+        self.assertIn({"what": "10 years: Gold in Bust", "from": "good", "to": "best"}, changes["reviewed"])
+
+    def test_the_schedule_is_optional_and_carried_as_given(self):
+        self.assertIsNone(outlook(copy.deepcopy(MODEL))["schedule"])
+        timed = {**copy.deepcopy(MODEL), "schedule": {"weekdays_at": "08:00 local time"}}
+        self.assertEqual(outlook(timed)["schedule"], {"weekdays_at": "08:00 local time"})
+        for wrong in ({"weekdays_at": ""}, "08:00", {}):
+            with self.assertRaises(InputError):
+                outlook({**copy.deepcopy(MODEL), "schedule": wrong})
 
     def test_price_bounds_and_weights_are_judgment_too_but_their_notation_is_not(self):
         same = a_week_later()
@@ -341,7 +350,8 @@ class LineTests(unittest.TestCase):
         with self.assertRaises(InputError) as raised:
             outlook(watching(other, as_of="2030-03-11"), self.before)
         self.assertIn("line spread_wide: agreed move: boom -5, bust +5 -> boom -10, bust +10", str(raised.exception))
-        outlook(watching(other, as_of="2030-03-11", review={"date": "2030-03-11", "reasons": ["A wide spread now says more."]}), self.before)
+        changes = outlook(watching(other, as_of="2030-03-11", review={"date": "2030-03-11", "reasons": ["A wide spread now says more."]}), self.before)["changes"]
+        self.assertEqual(changes["reviewed"], [{"what": f"Agreed move of “{SPREAD['label']}”", "from": "Boom -5, Bust +5", "to": "Boom -10, Bust +10"}])
 
     def test_a_proposed_line_waits_for_the_user_and_never_counts(self):
         proposed = {**copy.deepcopy(SPREAD), "id": "court_rules", "label": "The court rules", "proposed": True}

@@ -271,10 +271,12 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
      "release": "eurostat_inflation_flash", "release_taken": "2030-03-02"}
   ],
   "notes": ["A score measures fit, not return."],
-  "review": {"date": "2030-03-04", "every_months": 3, "reasons": ["First outlook."]}
+  "review": {"date": "2030-03-04", "every_months": 3, "reasons": ["First outlook."]},
+  "schedule": {"weekdays_at": "08:00 local time"}
 }
 ```
 
+- **`schedule` is optional.** When a scheduled task checks the outlook, `weekdays_at` says when, in words, such as "08:00 local time". The page then shows the next check, the next Monday search and how the updates work. Leave it out when nothing is scheduled, and change it with the task's time.
 - **Every kind needs a word for every scenario,** in every horizon, and the odds of each horizon add up to 100. The script refuses anything else.
 - **A line that happened needs a source.** One that did not may have one.
 - **A check** names its `series`, exactly one of `above`, `at_least`, `below` and `at_most`, and `times`, the readings in a row that must be beyond the level (1 when left out). The watch script fills `recent`, `what`, `unit` and `source`; a reading's date is a day, a month or a quarter, such as `2030-03-04`, `2030-03` or `2030-Q1`, oldest first. [macro-sources.md](macro-sources.md) lists the series a script can read.
@@ -299,7 +301,7 @@ Leave `--previous` out only for the first outlook. It takes the result of the ou
 | 3 | The result is written, and a review is due |
 | 2 | The input was refused; the reason is printed as JSON |
 
-The result holds the input as read, each yardstick's `label`, and `from_valuation`, `estimate` and `stale` where its value came from the valuation, each horizon's `base_odds`, `odds` and `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), each line's `since`, the day of the first check that found it crossed, `moves` (the agreed moves that were applied, or why none was), each alarm's `fired`, `review.next_due`, and `changes` against the outlook before: lines with their agreed move, price labels, rank moves, review reasons and fired alarms.
+The result holds the input as read, each yardstick's `label`, and `from_valuation`, `estimate` and `stale` where its value came from the valuation, each horizon's `base_odds`, `odds` and `ranking` (rank, score from the scenarios, price points, score, the rank with each scenario twice as likely, and `steady`), each line's `since`, the day of the first check that found it crossed, `moves` (the agreed moves that were applied, or why none was), each alarm's `fired`, `review.next_due`, `schedule` as given, and `changes` against the outlook before, with `changes.reviewed`, what a review of the day changed, in words, such as `{"what": "10 years: odds of Boom", "from": "50%", "to": "45%"}`: lines with their agreed move, price labels, rank moves, review reasons and fired alarms.
 
 ## Save it
 

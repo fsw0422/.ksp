@@ -17,13 +17,30 @@
   .insight .in-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--page); border: 1px solid var(--border); }
   .insight .in-switch button { border: 0; background: none; border-radius: 8px; padding: 0 14px; min-height: 36px; font-size: 14px; color: var(--secondary); }
   .insight .in-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+  /* When it was checked, and when the next check, search and review come: one tile each. */
+  .insight .in-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+  .insight .in-when > div { background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .insight .in-when-label { font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--secondary); }
+  .insight .in-when-day { font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 4px; }
+  .insight .in-when-note { font-size: 12px; line-height: 1.4; color: var(--secondary); margin-top: 2px; }
+  .insight .in-when > div[data-state="due"] { border-color: #ec4647; }
+  .insight .in-when > div[data-state="due"] .in-when-day { color: #c0272d; }
+  /* The status since the outlook before. When something changed, it is a button that opens the list. */
   .insight .in-status { display: inline-block; font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: 999px;
                         padding: 3px 12px 3px 10px; margin-right: 6px; background: var(--page); }
+  .insight details.in-changed > summary { list-style: none; }
+  .insight details.in-changed > summary::-webkit-details-marker { display: none; }
+  .insight summary.in-status { display: inline-flex; align-items: center; padding: 6px 14px 6px 12px; background: var(--surface);
+                               box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+  .insight summary.in-status::before, .insight summary.in-status::after { flex-shrink: 0; }
+  .insight summary.in-status:hover { border-color: var(--secondary); }
+  .insight summary.in-status::after { content: ""; display: inline-block; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+                                      margin-left: 10px; transform: translateY(-2px) rotate(45deg); }
+  .insight details[open] > summary.in-status::after { transform: translateY(1px) rotate(-135deg); }
   .insight .in-status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--baseline); }
   .insight .in-status[data-status="changed"]::before { background: #257de0; }
   .insight .in-status[data-status="big_change"]::before { background: #f2a600; }
   .insight .in-status[data-status="review_due"]::before { background: #ec4647; }
-  .insight .in-dates { color: var(--secondary); font-size: 13px; }
   .insight .in-list { margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
   .insight .in-list li { margin: 6px 0; }
   .insight .in-small { display: block; color: var(--secondary); font-size: 12px; }
@@ -107,8 +124,9 @@
   <section class="card" aria-label="Insight">
     <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Horizon"></div></div>
     <p class="in-sub" id="in-intro"></p>
-    <p><span class="in-status" id="in-status"></span><span class="in-dates" id="in-dates"></span></p>
-    <ul class="in-list" id="in-changes" hidden></ul>
+    <div class="in-when" id="in-when"></div>
+    <div id="in-changed"></div>
+    <details class="in-review" id="in-how-box" hidden><summary>How the updates work</summary><ul class="in-list" id="in-how"></ul></details>
     <details class="in-review"><summary id="in-review-title"></summary><ul class="in-list" id="in-review"></ul></details>
   </section>
   <section class="card" aria-label="Ranking">
@@ -195,11 +213,58 @@ window.drawInsight = function (insight) {
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
       + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`;
+    drawWhen();
+    drawChanged();
+    $("in-review-title").textContent = `Why the odds were last reviewed, on ${dayText(insight.review.date)}`;
+    for (const reason of insight.review.reasons) $("in-review").append(h("li", {}, reason));
+    shortestFirst.forEach((item) => {
+      const button = h("button", { type: "button", "aria-pressed": String(item === horizon) }, `${item.years} years`);
+      button.addEventListener("click", () => { horizon = item; drawHorizon(); });
+      $("in-horizons").append(button);
+    });
+    $("in-horizons").hidden = insight.horizons.length < 2;
+  }
+
+  /* When the outlook was checked, and when the next weekday check, Monday search and review come. A next check that
+     is past today says so, since a run needs the app open and the computer awake. */
+  function drawWhen() {
+    const schedule = insight.schedule, review = insight.review;
+    const shift = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+    const weekday = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+    const next = (fits) => { let day = shift(insight.as_of, 1); while (!fits(new Date(day + "T00:00:00Z").getUTCDay())) day = shift(day, 1); return day; };
+    const checkDay = next((number) => number >= 1 && number <= 5), searchDay = next((number) => number === 1);
+    const now = new Date(), today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+    const tile = (label, day, note, state) => h("div", { "data-state": state }, h("div", { class: "in-when-label" }, label),
+      h("div", { class: "in-when-day" }, day), h("div", { class: "in-when-note" }, note));
+    const late = schedule && today > checkDay;
+    $("in-when").append(...[
+      tile("Checked", `${weekday(insight.as_of)} ${dayText(insight.as_of)}`, schedule ? "By the scheduled run" : "By hand"),
+      schedule ? tile("Next check", `${weekday(checkDay)} ${dayText(checkDay)}`,
+        late ? "Overdue: a run needs the app open and the computer awake" : `${schedule.weekdays_at}, every weekday`, late ? "due" : null) : null,
+      schedule ? tile("Next search for new lines", `${weekday(searchDay)} ${dayText(searchDay)}`, "Sooner if an alarm goes off") : null,
+      changes.review_due ? tile("Next review of the odds", "Due now", "Why is under what changed, below", "due")
+        : tile("Next review of the odds", review.next_due ? `By ${weekday(review.next_due)} ${dayText(review.next_due)}` : "When a line calls for one",
+               "Sooner if a line without an agreed move is crossed"),
+    ].filter(Boolean));
+    if (!schedule) return;
+    for (const line of [
+      `Every weekday at ${schedule.weekdays_at}: the portfolio's value at the newest closing prices, with the holdings and cash of the last export `
+        + "taken as unchanged; each watched figure, the valuation card and the alarms; and one search for each line that only news decides.",
+      "Each Monday, or sooner when an alarm goes off: a search for major things that no line covers. A new line joins the list only after your OK.",
+      `${review.every_months ? `Every ${review.every_months} months` : "When one is due"}, or sooner when a line without an agreed move is crossed: `
+        + "a full review of the odds, the words and the lines, with its reasons. A crossed line with an agreed move shifts the odds at once, with no review.",
+      "The tax figures: only when a new tax document arrives, such as the yearly payroll certificate.",
+      "A run only reads. It never trades or opens the broker's app, so after you buy or sell, say so and sign in for a new export.",
+      "A run needs the computer awake and the app that schedules it open. A missed run starts at its next launch.",
+    ]) $("in-how").append(h("li", {}, line));
+    $("in-how-box").hidden = false;
+  }
+
+  /* The status since the outlook before. When something changed, it is a button that opens what changed, open from
+     the start when a review is due or the change is big. */
+  function drawChanged() {
     const status = { first: "First outlook", unchanged: "Nothing changed", changed: "Changed", big_change: "Big change", review_due: "Review due" };
-    $("in-status").textContent = status[changes.status] + (changes.previous_as_of ? ` since ${dayText(changes.previous_as_of)}` : "");
-    $("in-status").dataset.status = changes.status;
-    $("in-dates").textContent = `Checked on ${dayText(insight.as_of)}.`;
-    const list = $("in-changes"), add = (...parts) => list.append(h("li", {}, ...parts));
+    const list = h("ul", { class: "in-list" }), add = (...parts) => list.append(h("li", {}, ...parts));
     for (const event of changes.events || []) {
       const effect = event.applied ? (event.happened ? `Its agreed move went into the odds: ${plainAll(event.agreed_move)}.` : `Its agreed move came off the odds: ${plainAll(event.agreed_move)}.`)
         : `Would move: ${event.moves}.`;
@@ -210,16 +275,14 @@ window.drawInsight = function (insight) {
     for (const alarm of changes.alarms || []) add(h("strong", {}, "Alarm: "), `${alarm.label}. The weekly search for new lines was brought forward.`);
     for (const flip of changes.price_labels || []) add(`${flip.label}: today's price went from ${flip.from} to ${flip.to}.`);
     for (const move of changes.rank_moves || []) add(`${move.label}: rank ${move.from} to ${move.to}, over ${move.years} years.`);
-    list.hidden = !list.children.length;
-    $("in-review-title").textContent = `Odds and words last reviewed on ${dayText(insight.review.date)}`
-      + (insight.review.next_due ? `; the next review is due by ${dayText(insight.review.next_due)}` : "");
-    for (const reason of insight.review.reasons) $("in-review").append(h("li", {}, reason));
-    shortestFirst.forEach((item) => {
-      const button = h("button", { type: "button", "aria-pressed": String(item === horizon) }, `${item.years} years`);
-      button.addEventListener("click", () => { horizon = item; drawHorizon(); });
-      $("in-horizons").append(button);
-    });
-    $("in-horizons").hidden = insight.horizons.length < 2;
+    const signs = (text) => String(text).replace(/(^|\s)-(?=\d)/g, `$1${MINUS}`);
+    if (changes.reviewed.length) add(h("strong", {}, `Changed in the review of ${dayText(insight.review.date)}:`),
+      h("ul", { class: "in-list" }, changes.reviewed.map((item) => h("li", {}, `${item.what}: ${signs(item.from)} → ${signs(item.to)}`))));
+    const count = ["events", "review_reasons", "alarms", "price_labels", "rank_moves", "reviewed"].reduce((sum, key) => sum + (changes[key] || []).length, 0);
+    const text = status[changes.status] + (changes.previous_as_of ? ` since ${dayText(changes.previous_as_of)}` : "");
+    const pill = (tag) => h(tag, { class: "in-status", "data-status": changes.status }, list.children.length ? `${text} · ${count} ${count === 1 ? "change" : "changes"}` : text);
+    $("in-changed").append(list.children.length
+      ? h("details", { class: "in-changed", open: ["review_due", "big_change"].includes(changes.status) }, pill("summary"), list) : pill("span"));
   }
 
   function priceLine(price) {

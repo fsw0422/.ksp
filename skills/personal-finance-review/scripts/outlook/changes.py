@@ -14,20 +14,24 @@ BIG_MOVE, TOP = 3, 3  # a kind that moves this many ranks, or a change in the to
 
 
 def judgment(result):
-    """What only a review may change, as one flat list: {"10 years: odds of bust": 30, "gold: expensive above": "2625", ...}."""
-    found = {"scenarios": ", ".join(item["id"] for item in result["scenarios"]),
-             "kinds of assets": ", ".join(item["id"] for item in result["assets"])}
+    """What only a review may change, as one flat list of key: (what, value, shown). Key and value use ids, so a new
+    label is no change; what and shown use labels, for the page. Example: {"10 years: odds of bust": ("10 years:
+    odds of Bust, then rebuild", 30, 30), "gold: expensive above": ("Gold: expensive above", "2625", "2625")}."""
+    scenario = {item["id"]: item["label"] for item in result["scenarios"]}
+    asset = {item["id"]: item["label"] for item in result["assets"]}
+    found = {"scenarios": ("Scenarios", ", ".join(scenario), ", ".join(scenario.values())),
+             "kinds of assets": ("Kinds of assets", ", ".join(asset), ", ".join(asset.values()))}
     for horizon in result["horizons"]:
         years = f"{horizon['years']} years"
-        found[f"{years}: price weight"] = horizon["price_weight"]
-        for scenario, share in horizon.get("base_odds", horizon["odds"]).items():  # the reviewed odds, before any agreed move
-            found[f"{years}: odds of {scenario}"] = share
-        for asset, words in horizon["words"].items():
-            for scenario, word in words.items():
-                found[f"{years}: {asset} in {scenario}"] = word
-    for asset in result["assets"]:
-        for key in (key for bounds in PRICE_BOUNDS for key in bounds if asset.get("price") and key in asset["price"]):
-            found[f"{asset['id']}: {key.replace('_', ' ')}"] = asset["price"][key]
+        found[f"{years}: price weight"] = (f"{years}: weight of today's price", horizon["price_weight"], horizon["price_weight"])
+        for one, share in horizon.get("base_odds", horizon["odds"]).items():  # the reviewed odds, before any agreed move
+            found[f"{years}: odds of {one}"] = (f"{years}: odds of {scenario.get(one, one)}", share, f"{share}%")
+        for kind, words in horizon["words"].items():
+            for one, word in words.items():
+                found[f"{years}: {kind} in {one}"] = (f"{years}: {asset.get(kind, kind)} in {scenario.get(one, one)}", word, word)
+    for item in result["assets"]:
+        for key in (key for bounds in PRICE_BOUNDS for key in bounds if item.get("price") and key in item["price"]):
+            found[f"{item['id']}: {key.replace('_', ' ')}"] = (f"{item['label']}: {key.replace('_', ' ')}", item["price"][key], item["price"][key])
     return found
 
 
@@ -35,7 +39,13 @@ def agreed_moves(result, previous):
     """The agreed moves of the lines watched in both outlooks, as judgment() lists things. A line that joins or leaves
     the watched list does so by line_rules(), with the user's agreement or in a review."""
     both = {item["id"] for item in watched(result["events"])} & {item["id"] for item in watched(previous.get("events") or [])}
-    text = lambda events: {f"line {item['id']}: agreed move": move_text(item["move"], {}) if item.get("move") else "none" for item in events if item["id"] in both}
+    names = {item["id"]: item["label"] for item in result["scenarios"]}
+
+    def text(events):
+        return {f"line {item['id']}: agreed move": (f"Agreed move of “{item['label']}”",
+                                                     move_text(item["move"], {}) if item.get("move") else "none",
+                                                     move_text(item["move"], names) if item.get("move") else "none")
+                for item in events if item["id"] in both}
     return text(result["events"]), text(previous.get("events") or [])
 
 
@@ -47,9 +57,19 @@ def comparable(value):
         return value
 
 
+def changed_keys(now, before):
+    value = lambda found, key: comparable(found[key][1]) if key in found else None
+    return [key for key in sorted(set(now) | set(before)) if value(now, key) != value(before, key)]
+
+
 def differences(now, before):
-    return [f"{key}: {before.get(key, 'not there')} -> {now.get(key, 'removed')}" for key in sorted(set(now) | set(before))
-            if comparable(now.get(key)) != comparable(before.get(key))]
+    return [f"{key}: {before[key][1] if key in before else 'not there'} -> {now[key][1] if key in now else 'removed'}" for key in changed_keys(now, before)]
+
+
+def in_words(now, before):
+    """What differences() lists, with labels, for the page: [{"what": ..., "from": ..., "to": ...}]."""
+    return [{"what": (now.get(key) or before[key])[0], "from": before[key][2] if key in before else "not there",
+             "to": now[key][2] if key in now else "removed"} for key in changed_keys(now, before)]
 
 
 def event_changes(result, previous):
@@ -119,7 +139,8 @@ def compare(result, previous):
         raise InputError(f"The outlook before is of {previous['as_of']}, after this one's {result['as_of']}")
     reviewed = result["review"]["date"] == result["as_of"]
     line_rules(result, previous, reviewed)
-    judged = differences(judgment(result), judgment(previous)) + differences(*agreed_moves(result, previous))
+    pairs = [(judgment(result), judgment(previous)), agreed_moves(result, previous)]
+    judged = [text for pair in pairs for text in differences(*pair)]
     if judged and not reviewed:
         raise InputError(f"Odds, words, price weights, price bounds and agreed moves change only in a review. Changed since {previous['as_of']}: "
                          f"{'; '.join(judged[:5])}{' and more' if len(judged) > 5 else ''}. "
@@ -133,4 +154,5 @@ def compare(result, previous):
     big = top_changed(result, previous) or any(abs(move["from"] - move["to"]) >= BIG_MOVE for move in moves)
     status = "review_due" if due else "big_change" if big else "changed" if events or labels or moves or judged else "unchanged"
     return {"status": status, "previous_as_of": previous["as_of"], "review_due": due, "review_reasons": why if due else [], "big_change": big,
-            "events": events, "price_labels": labels, "rank_moves": moves, "judgment": judged, "alarms": alarms}
+            "events": events, "price_labels": labels, "rank_moves": moves, "judgment": judged,
+            "reviewed": [item for pair in pairs for item in in_words(*pair)], "alarms": alarms}

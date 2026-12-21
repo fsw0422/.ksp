@@ -235,6 +235,8 @@ A second run on the same day replaces that day's files. It compares with `result
 
 One task, every weekday, such as `0 8 * * 1-5` in local time. Its prompt names this file and the Finance folder's saved state, and repeats the rules for a run with no one watching. Set the model and effort only as the user names them.
 
+Put its time in the outlook input as `schedule.weekdays_at`, such as `"08:00 local time"`, so the Insight tab shows the next check and how the updates work. Change the two together.
+
 Tell the user:
 
 - **When it runs:** only while the app is open and the computer is awake. A missed run starts at the next launch.

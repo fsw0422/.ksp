@@ -265,6 +265,15 @@ def review(raw, as_of):
     return found
 
 
+def schedule(raw):
+    """When a scheduled task checks the outlook, for the page to say when the next check comes. None without one."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise InputError("schedule: give weekdays_at, such as {\"weekdays_at\": \"08:00 German time\"}")
+    return {"weekdays_at": checks.required_text(raw.get("weekdays_at"), "schedule.weekdays_at")}
+
+
 def read(model, valuation=None):
     if not isinstance(model, dict):
         raise InputError("Input must be a JSON object")
@@ -295,4 +304,5 @@ def read(model, valuation=None):
         "facts": [fact(raw, index, as_of) for index, raw in enumerate(objects(model.get("facts") or [], "facts", 0))],
         "notes": [checks.required_text(note, f"notes[{index}]") for index, note in enumerate(model.get("notes") or [])],
         "review": review(model.get("review"), as_of),
+        "schedule": schedule(model.get("schedule")),
     }

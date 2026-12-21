@@ -34,7 +34,7 @@ def insight_data(result):
                      for horizon in result["horizons"]],
         "events": result["events"], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
         "fact_groups": [{"label": label, "facts": facts} for label, facts in groups.items()],
-        "notes": result["notes"], "review": result["review"], "changes": result["changes"],
+        "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
         "valuation": result.get("valuation"), "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
     }
 

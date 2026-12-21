@@ -66,15 +66,34 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual((data["alarms"][0]["fired"], data["alarms"][0]["unread"], data["events"][0]["since"]), (False, True, "2030-03-04"))
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
         for text in ("<h2>What the check watches</h2>", "Proposed lines, waiting for your OK", "Retired lines (", "Alarms that bring the weekly search forward",
-                     "% as reviewed", "newer figure out", "Next release expected on", "the next review is due by"):
+                     "% as reviewed", "newer figure out", "Next release expected on", "Next review of the odds", "How the updates work"):
             self.assertIn(text, view)
         self.assertNotIn("What would trigger a review", view)
+
+    def test_the_head_gets_the_schedule_and_the_reviews_changes_in_words(self):
+        from test_macro_outlook import a_week_later
+        before = outlook(copy.deepcopy(MODEL))
+        reviewed = a_week_later()
+        reviewed["horizons"][0]["odds"].update(boom=45, inflation=25)
+        reviewed["review"] = {"date": "2030-03-11", "reasons": ["Oil doubled, so inflation is likelier."]}
+        reviewed["schedule"] = {"weekdays_at": "07:30 local time"}
+        data = insight_data(outlook(reviewed, before))
+        self.assertEqual(data["schedule"], {"weekdays_at": "07:30 local time"})
+        self.assertIn({"what": "10 years: odds of Boom", "from": "50%", "to": "45%"}, data["changes"]["reviewed"])
+        self.assertIsNone(insight_data(before)["schedule"])
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        for text in ('h("details", { class: "in-changed", open: ["review_due", "big_change"].includes(changes.status) }, pill("summary"), list)',
+                     'tile("Next check"', 'tile("Next search for new lines"', "Overdue: a run needs the app open and the computer awake"):
+            self.assertIn(text, view)
 
     def test_an_older_result_without_lines_still_draws(self):
         old = outlook(copy.deepcopy(MODEL))
         for key in ("alarms", "moves"):
             old.pop(key)
+        old.pop("schedule")
+        old["changes"].pop("reviewed", None)  # a first outlook, and a result of an older version, have none
         self.assertEqual((insight_data(old)["alarms"], insight_data(old)["moves"]), ([], {"applied": [], "refused": None}))
+        self.assertEqual((insight_data(old)["schedule"], insight_data(old)["changes"]["reviewed"]), (None, []))
 
     def test_scores_are_numbers_and_facts_are_grouped_in_the_order_given(self):
         found = copy.deepcopy(MODEL)

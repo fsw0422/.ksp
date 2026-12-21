@@ -23,7 +23,7 @@ def outlook(model, previous=None, valuation=None):
         "horizons": [{**horizon, "base_odds": horizon["odds"], "odds": odds[horizon["years"]],
                       "ranking": rank({**horizon, "odds": odds[horizon["years"]]}, found["assets"])} for horizon in found["horizons"]],
         "events": found["events"], "alarms": found["alarms"], "moves": {"applied": applied, "refused": refused},
-        "facts": found["facts"], "notes": found["notes"], "review": found["review"],
+        "facts": found["facts"], "notes": found["notes"], "review": found["review"], "schedule": found["schedule"],
     }
     result["changes"] = compare(result, previous)
     if valuation is not None:
