@@ -123,6 +123,8 @@
   .long-table td:first-child { white-space: nowrap; font-weight: 600; }
   .long-sub { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; margin: 22px 0 0; }
   .note a { color: #257de0; }
+  .long-sources { margin-top: 2px; padding-left: 18px; }
+  .long-sources li { margin: 2px 0; }
   #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
          border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); display: none; z-index: 2;
          font-variant-numeric: tabular-nums; }
@@ -158,7 +160,9 @@
     <div class="scroll"><table class="long-table" id="long-spans"></table></div>
     <p class="note" id="long-ahead"></p>
     <div id="long-notes"></div>
-    <p class="note" id="long-sources"></p>
+    <p class="note" id="long-sources-head">Sources:</p>
+    <ul class="note long-sources" id="long-sources"></ul>
+    <p class="note" id="long-fetched"></p>
   </section>
   <section class="card" aria-label="Gain over time">
     <div class="head"><h1 id="title"></h1><button type="button" class="help" data-help>How gains are counted</button></div>
@@ -454,14 +458,14 @@ function showLongRun() {
   fillLongTable("long-spans", run.spans_head, run.spans);
   document.getElementById("long-ahead").textContent = run.ahead;
   notes("long-notes", run.notes);
-  const sources = document.getElementById("long-sources");
-  sources.append("Sources: ");
-  run.sources.forEach((item, index) => {
-    const link = document.createElement("a");
+  document.getElementById("long-sources-head").hidden = !run.sources.length;
+  document.getElementById("long-sources").replaceChildren(...run.sources.map((item) => {
+    const entry = document.createElement("li"), link = document.createElement("a");
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = item.label;
-    sources.append(...(index ? ["; ", link] : [link]));
-  });
-  sources.append(". " + run.fetched);
+    entry.appendChild(link);
+    return entry;
+  }));
+  document.getElementById("long-fetched").textContent = run.fetched;
   drawLongRun();
   redrawOnResize(document.getElementById("long-lines"), drawLongRun);
 }

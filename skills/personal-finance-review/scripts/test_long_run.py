@@ -151,6 +151,7 @@ class CardTests(unittest.TestCase):
         self.assertIsNone(comparison_page_data(comparison)["long_run"])
         html = pages_for(comparison, long_run=result)[0]["html"]
         self.assertLess(html.index('id="long-run"'), html.index('aria-label="Gain over time"'))
+        self.assertIn('<ul class="note long-sources" id="long-sources"></ul>', html, "one source on each line")
 
     def test_the_page_script_names_each_function_once(self):
         """Two functions of one name in a script: the second wins without an error, as the long-run tables once found out."""
