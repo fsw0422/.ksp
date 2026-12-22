@@ -128,6 +128,9 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(words("vix")[1:], [("fearful", "raised", "above"), ("complacent", "raised", "below")])
         self.assertEqual([level.get("rare", False) for level in self.gauges["cape"]["graph"]["levels"]], [False, False, False, True, True])
 
+    def test_only_the_graphs_with_a_trend_have_a_percent_scale_over_many_years(self):
+        self.assertEqual({name for name in ("cape", "mean_reversion", "buffett", "yield_gap", "vix") if "percent_from" in self.gauges[name]["graph"]}, {"mean_reversion", "buffett"})
+
     def test_a_trends_lines_are_curves(self):
         levels = self.gauges["mean_reversion"]["graph"]["levels"]
         periods = [period for period, _ in self.lines("mean_reversion")["S&P 500"]]

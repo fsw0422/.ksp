@@ -237,7 +237,14 @@ class ViewTests(unittest.TestCase):
         self.assertIn("overflow-x: auto; overscroll-behavior-x: contain", graphs)
         self.assertIn('scroller.addEventListener("scroll"', graphs)
         self.assertIn("within(times[at]) ? at + step : times.findLastIndex(within)", graphs)  # the arrow keys start in the years on show
-        self.assertIn("`Scroll back to ${(graph.since || periods[0]).slice(0, 4)}.`", graphs)
+        self.assertIn("`Scroll back to ${(graph.since || periods[0]).slice(0, 4)}. `", graphs)
+
+    def test_a_button_opens_a_graph_in_a_popup_with_all_its_years_on_one_scale(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn("popup.showModal();", graphs)
+        self.assertIn("if (big) view.years ??= Infinity;", graphs)
+        self.assertIn("RANGES = [5, 10, 25, 50]", graphs)
+        self.assertIn("percent = length > graph.percent_from - 1 && Math.min(...shown) > 0;", graphs, "a percent scale has no zero")
 
     def test_a_double_click_leaves_one_country_and_another_brings_all_back(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
@@ -246,7 +253,7 @@ class ViewTests(unittest.TestCase):
 
     def test_many_countries_share_one_graph_all_picked_at_first_and_each_looks_different(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
-        self.assertIn('if (graph.kind === "pick") return pick(graph, topicName);', graphs)
+        self.assertIn('if (graph.kind === "pick") return pick(graph, topicName, big);', graphs)
         self.assertIn("from_zero: true", graphs)
         self.assertIn("style: `height: ${high}px`", graphs)  # a new graph never pushes the buttons down for a moment
         self.assertIn("let picked = picks.get(topicName) || new Set(names);", graphs)
@@ -257,7 +264,7 @@ class ViewTests(unittest.TestCase):
     def test_amounts_are_lines_that_keep_zero_in_view_and_a_years_figure_has_a_dot(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertIn("if (graph.from_zero || !shown.length) shown.push(0);", graphs)
-        self.assertIn("if (yearly) for (const { time, value } of split > 0 ? points.slice(0, split) : points)", graphs, "a forecast gets none")
+        self.assertIn("if (yearly && perYear() >= 10) for (const { time, value } of split > 0 ? points.slice(0, split) : points)", graphs, "a forecast gets none")
         self.assertTrue(own_graph("share", {**OWN, "from_zero": True})["from_zero"])
 
     def test_a_facts_words_stand_below_its_graph(self):

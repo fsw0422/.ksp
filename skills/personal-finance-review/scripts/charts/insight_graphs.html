@@ -27,6 +27,18 @@
   .insight .in-picks button[aria-pressed="true"] { border-color: var(--secondary); color: var(--ink); font-weight: 600; }
   .insight .in-picks button .in-key { background: #c3c8cf; }
   .insight .in-graph-note button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .insight .in-graph-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .insight .in-graph-head button, .insight .in-ranges button, .insight .in-zoom-close { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .insight .in-graph-head button { margin-left: auto; }
+  .insight .in-graph-head button:hover, .insight .in-ranges button:hover, .insight .in-zoom-close:hover { border-color: var(--secondary); color: var(--ink); }
+  /* The popup with one graph, big. Its buttons set how many years it shows, all of them on one scale. */
+  .insight .in-zoom { box-sizing: border-box; width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); overscroll-behavior: contain; }
+  .insight .in-zoom::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .insight .in-zoom-body { padding: 16px 20px 20px; }
+  .insight .in-zoom-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .insight .in-ranges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .insight .in-ranges button[aria-pressed="true"] { border-color: #1c63b5; background: #1c63b5; color: #ffffff; font-weight: 600; }
+  @media (max-width: 600px) { .insight .in-zoom { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); } .insight .in-zoom-body { padding: 12px; } }
   .insight .in-pie { display: flex; align-items: center; gap: 16px; }
   .insight .in-pie svg { width: 112px; flex: none; }
   .insight .in-pie ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
@@ -36,7 +48,7 @@
 /* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. today is the day the page is of, and tones holds the color of each word. All text goes in as text. */
 window.insightGraphs = function (h, whenText, source, colors, pickColors, today, tones) {
   "use strict";
-  const MINUS = "−", DOUBLE = 400 /* milliseconds between the clicks of a double click */, HIGH = 168, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
+  const MINUS = "−", DOUBLE = 400 /* milliseconds between the clicks of a double click */, HIGH = 250, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
   const svg = (tag, attributes, ...children) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -72,19 +84,29 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     return { marks, places: Math.max(0, Math.min(7, Math.ceil(-Math.log10(step) - 1e-9) + (step / power === 2.5 && power <= 1 ? 1 : 0))) };
   }
 
+  /* Marks for a percent scale, where the same height is the same change in percent: 1, 2 and 5 times each power of ten, or only the powers when those are many. */
+  function percentMarks(low, high) {
+    const powers = [];
+    for (let power = Math.floor(Math.log10(low)); power <= Math.ceil(Math.log10(high)); power += 1) powers.push(power);
+    const covering = (sizes) => { const all = powers.flatMap((power) => sizes.map((size) => Number(`${size}e${power}`))); return all.slice(all.findLastIndex((mark) => mark <= low), all.findIndex((mark) => mark >= high) + 1); };
+    const fine = covering([1, 2, 5]);
+    return fine.length > 8 ? covering([1]) : fine;
+  }
+
   /* One box at a time shows the figures of a point. A tap keeps it open until the next tap elsewhere. */
   let open = null;
   const close = () => { if (open) open.hide(); open = null; };
   document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
 
   /* A graph shows a frame of its last years, as many as the page's buttons say, and any forecast after them. Scrolling it sideways moves the
-     frame back, as far as its first figure. years() brings every graph back to its newest years, with another number of them. */
+     frame back, as far as its first figure. years() brings every graph back to its newest years, with another number of them. In the popup, a
+     graph shows as many years as its own buttons say, and all of them at first. */
   let span = Infinity, clips = 0;
-  const placed = [], picks = new Map();  /* picks holds the countries that are on, so a redraw keeps them */
-  function yearsShown(graph, periods, first, last) {
-    if (span === Infinity) return last - first;
+  const RANGES = [5, 10, 25, 50], placed = [], picks = new Map();  /* picks holds the countries that are on, so a redraw keeps them */
+  function yearsShown(graph, periods, first, last, count) {
+    if (count === Infinity) return last - first;
     const yearly = periods.every((period) => period.length === 4), past = periods.filter((period) => !graph.forecast_from || period < graph.forecast_from);
-    const from = yearly ? moment(past.slice(-span)[0]) - 0.5 : moment(`${Number(today.slice(0, 4)) - span}${today.slice(4).replace("-02-29", "-02-28")}`);
+    const from = yearly ? moment(past.slice(-count)[0]) - 0.5 : moment(`${Number(today.slice(0, 4)) - count}${today.slice(4).replace("-02-29", "-02-28")}`);
     return Math.min(last - first, Math.max(last - from, 1));
   }
   function place(graph, topicName, only) {
@@ -99,15 +121,33 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     placed.forEach((again) => again());
   }
 
+  /* The button that opens a graph in a popup, and the popup. again() draws the page's own graph once more after it closes, for the countries picked there. */
+  const zoomButton = (name, make, again) => {
+    const button = h("button", { type: "button", "aria-haspopup": "dialog", "aria-label": `Zoom: ${name}` }, "Zoom");
+    button.addEventListener("click", () => {
+      close();
+      const shut = h("button", { type: "button", class: "in-zoom-close" }, "Close");
+      const popup = h("dialog", { class: "in-zoom", "aria-label": name }, h("div", { class: "in-zoom-body" }, h("div", { class: "in-zoom-head" }, h("span", {}, name), shut), make()));
+      shut.addEventListener("click", () => popup.close());
+      popup.addEventListener("click", (event) => { if (event.target === popup) popup.close(); });  /* a click beside it */
+      popup.addEventListener("close", () => { close(); popup.remove(); if (again) again(); });
+      button.closest(".insight").append(popup);
+      popup.showModal();
+    });
+    return button;
+  };
+  const bigHeight = () => Math.max(260, Math.min(620, Math.round(window.innerHeight * 0.58)));
+
   const plainMinus = (words) => words.replace("-", MINUS);
   /* A graph with its title, unless that is the name of the row it stands in. */
-  function draw(graph, topicName, only) {
-    if (graph.kind === "pick") return pick(graph, topicName);
+  function draw(graph, topicName, only, big = false) {
+    if (graph.kind === "pick") return pick(graph, topicName, big);
     const tints = graph.tints || colors, dashes = graph.dashes || [], many = graph.series.length > 10;
     /* The only graph of a topic needs no title of its own: the topic's name is one, and the note says the rest. */
     const named = graph.title === topicName || (only && "measure" in graph);
-    const high = graph.high || HIGH, periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort(), yearly = periods.every((period) => period.length === 4);
+    const high = big ? bigHeight() : graph.high || HIGH, periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort(), yearly = periods.every((period) => period.length === 4);
     const times = periods.map(moment), limits = graph.limits || [-Infinity, Infinity], view = graph.view || { back: 0 };
+    if (big) view.years ??= Infinity;
     const [lines, light] = [graph.series, graph.light || []].map((some) => some.map((one) => one.points.map(([period, value]) => ({ period, value, time: moment(period) }))));
     /* Where a line stands at a period: one height, or a curve's own point. The last one the figure is past gives its word and color. */
     const curves = new Map((graph.levels || []).filter((level) => level.points).map((level) => [level, new Map(level.points)])), heightOf = (level, period) => curves.has(level) ? curves.get(level).get(period) : level.value;
@@ -116,12 +156,17 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     const zoneColor = (zone) => zone ? tones[zone.tone] : colors[0], zoned = (graph.levels || []).some((level) => level.side);
     /* The axis begins with the first figure, or half a year before it where a year's figure stands in the middle of its year. */
     const half = periods[0].length === 4 ? 0.5 : 0, first = moment(graph.since || periods[0]) - half, last = periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(graph.until || periods.at(-1));
-    const length = yearsShown(graph, periods, first, last) || 1, earlier = Math.max(0, last - first - length);  /* the frame, and the years before it, in years */
+    let length, earlier;  /* the frame, and the years before it, in years */
+    function frame() {
+      length = yearsShown(graph, periods, first, last, view.years ?? span) || 1;
+      earlier = Math.max(0, last - first - length);
+    }
+    frame();
     let wide = 360;  /* in pixels, until the page gives the graph its room */
     const perYear = () => (wide - LEFT - RIGHT) / length;
 
     /* What the frame shows: its years, the lines that count there, and a scale that fits them. */
-    let from, to, levels, marks, places, bottom, top;
+    let from, to, levels, marks, places, bottom, top, percent;
     const within = (time) => time >= from - 1e-9 && time <= to + 1e-9;
     /* A line's height at the edge of the frame, between the figures on both sides of it. A rate stays what it was until it changes. */
     function edge(points, time) {
@@ -139,11 +184,13 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       const inFrame = periods.filter((_, index) => within(times[index]));
       const shown = [...values.map((value) => Math.max(limits[0], Math.min(limits[1], value))), ...levels.flatMap((level) => curves.has(level) ? inFrame.map((period) => heightOf(level, period)) : level.value)];
       if (graph.from_zero || !shown.length) shown.push(0);
-      ({ marks, places } = marksFor(Math.min(...shown), Math.max(...shown)));
+      percent = length > graph.percent_from - 1 && Math.min(...shown) > 0;
+      ({ marks, places } = percent ? { marks: percentMarks(Math.min(...shown), Math.max(...shown)), places: 0 } : marksFor(Math.min(...shown), Math.max(...shown)));
       [bottom, top] = [marks[0], marks.at(-1)];
       const off = seen.flat().filter(({ value }) => value !== inside(value)).sort((one, other) => one.value - other.value);
       const ends = [...new Set([off[0], off.at(-1)])].filter(Boolean).map(({ period, value }) => `${amount(graph, value)} ${atTime(period)}`).join(" and ");
       beyond.textContent = off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}. ` : "";
+      far.textContent = [earlier ? `Scroll back to ${(graph.since || periods[0]).slice(0, 4)}. ` : "", percent ? "The same height is the same change in percent, so each doubling looks as tall. " : ""].join("");
       if (graph.scaled) graph.scaled(top, to);
     }
     /* The points in the frame, with the next one on each side, so a line runs on to the edges. */
@@ -153,8 +200,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     }
     const inside = (value) => graph.limits ? Math.max(bottom, Math.min(top, value)) : value;  /* a figure beyond the limits stops at the edge */
     const x = (time) => LEFT + (time - from) / (to - from) * (wide - LEFT - RIGHT);
-    const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (high - TOP - BOTTOM);
-    const beyond = h("span", {}), clip = `in-clip-${clips += 1}`;
+    const height = (value) => percent ? Math.log(value) : value;
+    const y = (value) => TOP + (height(top) - height(inside(value))) / (height(top) - height(bottom)) * (high - TOP - BOTTOM);
+    const beyond = h("span", {}), far = h("span", {}), clip = `in-clip-${clips += 1}`;
     const picture = svg("svg", { style: `height: ${high}px`, tabindex: 0, role: "img",  /* fixed in the style, so what stands below never jumps while the width is not known yet */
       "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. ${(graph.levels || []).length ? `Lines: ${graph.levels.map((level) => plainMinus(level.label)).join(", ")}. ` : ""}The arrow keys read each figure.` });
     /* The line in pieces of one color each. The color changes where the line crosses a threshold, also between two figures. */
@@ -178,11 +226,15 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     function paint() {
       look();
       picture.setAttribute("viewBox", `0 0 ${wide} ${high}`);
-      const shape = svg("g", { "clip-path": `url(#${clip})` }), biggest = Math.max(...marks.map(Math.abs)), [, , times1, letter] = graph.small ? unitOf(biggest) : [0, "", 1, ""];
+      const shape = svg("g", { "clip-path": `url(#${clip})` }), biggest = Math.max(...marks.map(Math.abs));
+      const words = (mark) => {  /* a mark in the unit of the biggest one, or in its own on a percent scale */
+        const [, , size, letter] = graph.small ? unitOf(percent ? mark : biggest) : [0, "", 1, ""];
+        return markText(mark * size, Math.max(0, places - Math.round(Math.log10(size))), !letter && (percent ? mark : biggest) >= 10000) + (mark ? letter : "");
+      };
       picture.replaceChildren(svg("clipPath", { id: clip }, svg("rect", { x: LEFT, y: TOP - 4, width: wide - LEFT - RIGHT + 3, height: high - TOP - BOTTOM + 6 })));
       for (const mark of marks) picture.append(
         svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
-        svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, markText(mark * times1, Math.max(0, places - Math.round(Math.log10(times1))), !letter && biggest >= 10000) + (mark ? letter : "")));
+        svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, words(mark)));
       const shift = yearly ? 0.5 : 0, room = 44 / perYear(), every = [1, 2, 5, 10, 20].find((step) => step >= room) || 50;
       for (let year = Math.ceil((from - shift) / every - 1e-9) * every; x(year + shift) <= wide - RIGHT - 6; year += every) picture.append(svg("text", { x: x(year + shift), y: high - 5, "text-anchor": "middle" }, String(year)));
       picture.append(shape);
@@ -199,7 +251,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
         else shape.append(svg("path", { d: path(split > 0 ? points.slice(0, split) : points), ...stroke }));
         if (split > 0) shape.append(svg("path", { d: path(points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
         /* A year's figure is a total or an average, so a dot marks it: the line between two of them was not measured. */
-        if (yearly) for (const { time, value } of split > 0 ? points.slice(0, split) : points) shape.append(svg("circle", { cx: x(time), cy: y(value), r: 3, fill: tints[at] }));
+        if (yearly && perYear() >= 10) for (const { time, value } of split > 0 ? points.slice(0, split) : points) shape.append(svg("circle", { cx: x(time), cy: y(value), r: 3, fill: tints[at] }));
       });
       /* The thresholds: a dashed line each, in its word's color, with its words on it, or under it at the top edge and where another line is close above. */
       const framed = periods.filter((_, index) => times[index] >= from - 1 && times[index] <= to + 1), start = periods[Math.max(0, times.findIndex((time) => time >= from - 1e-9))];
@@ -228,7 +280,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       h("div", { class: "in-many", style: `grid-template-rows: repeat(${Math.ceil(graph.series.length / 2)}, auto)` }, ...figures(period))] : figures(period);
     const guide = svg("line", { y1: TOP, y2: high - BOTTOM, stroke: "var(--secondary)", "stroke-width": 1, visibility: "hidden" });
     const dots = graph.series.map((_, at) => svg("circle", { r: 4, fill: tints[at], stroke: "var(--surface)", "stroke-width": 2 }));
-    const paper = h("div", {}, picture), scroller = h("div", { class: earlier ? "in-scroll in-more" : "in-scroll" }, paper);
+    const paper = h("div", {}, picture), scroller = h("div", { class: "in-scroll" }, paper);
     const tip = h("div", { class: "in-tip", "aria-live": "polite", hidden: "" }), plot = h("div", { class: "in-plot" }, scroller, tip);
     let at = newest;
     function mark(index) {
@@ -296,6 +348,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     });
     /* The paper is as long as all the years, so the bar shows where the frame stands. */
     function stand() {
+      scroller.classList.toggle("in-more", earlier > 0);
       paper.style.width = earlier ? `${wide + earlier * perYear()}px` : "";
       scroller.scrollLeft = (earlier - view.back) * perYear();
     }
@@ -306,6 +359,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       closeOwn();
       paint();
     });
+    stand();
     paint();
     new ResizeObserver(([{ contentRect }]) => {
       const room = Math.round(contentRect.width);
@@ -318,14 +372,24 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       closeOwn();
       paint();
     }).observe(plot);
-    const note = [named ? graph.measure : null, graph.note, earlier ? `Scroll back to ${(graph.since || periods[0]).slice(0, 4)}.` : null].filter(Boolean).join(" ");
-    return h("div", { class: "in-graph" }, named ? null : h("div", { class: "in-graph-title" }, graph.title), plot,
-      h("div", { class: "in-graph-note" }, note ? note + " " : "", beyond, ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
+    /* The popup's buttons: 5, 10, 25 and 50 years, as far as the figures go, and all. The newest year stays at the right. */
+    const ranges = [...RANGES.filter((count) => last - first - yearsShown(graph, periods, first, last, count) > 0.5), Infinity].map((count) => {
+      const button = h("button", { type: "button" }, count === Infinity ? `All, since ${(graph.since || periods[0]).slice(0, 4)}` : `${count} years`);
+      button.addEventListener("click", () => { Object.assign(view, { years: count, back: 0 }); closeOwn(); frame(); stand(); paint(); press(); });
+      return [count, button];
+    });
+    const press = () => ranges.forEach(([count, button]) => button.setAttribute("aria-pressed", String(count === view.years)));
+    press();
+    const note = [named ? graph.measure : null, graph.note].filter(Boolean).join(" "), name = named ? topicName : [topicName, graph.title].filter(Boolean).join(": ");
+    const head = big ? h("div", { class: "in-ranges", role: "group", "aria-label": "Years shown" }, ...ranges.map(([, button]) => button))
+      : graph.part ? null : h("div", { class: "in-graph-head" }, named ? null : h("div", { class: "in-graph-title" }, graph.title), zoomButton(name, () => draw(graph, topicName, only, true)));
+    return h("div", { class: "in-graph" }, head, plot,
+      h("div", { class: "in-graph-note" }, note ? note + " " : "", far, beyond, ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 
   /* One graph with a line for each country, all picked at first. A line is light once its button is off. Each country keeps its color, and
      the lines after the tenth repeat the colors, dashed. The scale fits the picked lines, so a much bigger one runs off the top once it is off. */
-  function pick(graph, topicName) {
+  function pick(graph, topicName, big) {
     const { kind, note, sources, ...shared } = graph, all = graph.series, ends = all.map((one) => one.points.at(-1)[0]).sort(), names = all.map((one) => one.label);
     const color = (at) => pickColors[at % pickColors.length], dashed = (at) => at >= pickColors.length;
     const view = { back: 0 }, reported = (one, time) => one.points.findLast(([period]) => moment(period) <= time)?.[1];
@@ -349,19 +413,20 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       close();
       picks.set(topicName, picked);
       const places = [...all.keys()].filter((at) => picked.has(names[at])), lines = places.map((at) => all[at]), light = all.filter((one) => !picked.has(one.label));
-      plot.replaceChildren(draw({ ...shared, kind: "line", title: topicName, series: lines, light, tints: places.map(color), dashes: places.map(dashed), sources: [], high: 400, from_zero: true, view,
+      plot.replaceChildren(draw({ ...shared, kind: "line", title: topicName, series: lines, light, tints: places.map(color), dashes: places.map(dashed), sources: [], high: 400, from_zero: true, view, part: true,
         scaled: (top, time) => {
           const over = light.filter((one) => reported(one, time) > top);
           above.textContent = over.length ? `Above this scale: ${over.map((one) => one.label).join(", ")}. ` : "";
         },
-        carry: true, since: all.map((one) => one.points[0][0]).sort()[0], until: ends.at(-1) }, topicName));
+        carry: true, since: all.map((one) => one.points[0][0]).sort()[0], until: ends.at(-1) }, topicName, false, big));
       buttons.forEach((one, at) => {
         one.setAttribute("aria-pressed", String(picked.has(names[at])));
         one.firstChild.style.cssText = picked.has(names[at]) ? swatch(color(at), dashed(at)) : "";
       });
     }
     redraw();
-    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Click a country to turn it on or off. Double-click it to see only that one, and again to see all. The scale fits the ones that are on. Or show ",
+    const zoom = big ? null : h("div", { class: "in-graph-head" }, zoomButton(topicName, () => pick(graph, topicName, true), () => { picked = picks.get(topicName); redraw(); }));
+    return h("div", { class: "in-graph" }, zoom, plot, h("div", { class: "in-graph-note" }, "Click a country to turn it on or off. Double-click it to see only that one, and again to see all. The scale fits the ones that are on. Or show ",
         button(() => { picked = new Set(risers()); }, "only the 5 that added the most in the years shown"), " or ", button(() => { picked = new Set(names); }, `all ${names.length}`), "."),
       h("div", { class: "in-picks" }, ...buttons),
       h("div", { class: "in-graph-note" }, above, note + " ", ...sources.map(source)));  /* below the buttons, so they stay in place when it changes */

@@ -5,6 +5,7 @@ A period is a month, or a day for the newest figure. A quarter is named by its l
 
 VALUED = ((1, "overvalued", "overvalued"), (2, "strongly overvalued", "strongly overvalued"),
           (-1, "undervalued", "undervalued"), (-2, "strongly undervalued", "strongly undervalued"))
+PERCENT_FROM = 25  # years on show from which a graph with a trend has a percent scale, on which its curves are straight
 HINDSIGHT = ("The end of each quarter, and the newest day. Every reading is against today's normal, which is taken from the whole history. "
              "So it is not what the models would have said back then.")
 

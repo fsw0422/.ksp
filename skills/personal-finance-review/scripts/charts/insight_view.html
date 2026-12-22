@@ -273,7 +273,7 @@ window.drawInsight = function (insight) {
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
       + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`
-      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years a graph shows at once. Scroll or drag a graph sideways for its earlier years." : "");
+      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years a graph shows at once. Scroll or drag a graph sideways for its earlier years, or press Zoom to see all its years at once, on one scale." : "");
     drawWhen();
     drawChanged();
     $("in-review-title").textContent = `Why the odds were last reviewed, on ${dayText(insight.review.date)}`;
@@ -499,7 +499,7 @@ window.drawInsight = function (insight) {
     const each = own && own.recent.length ? own.recent[0].date.includes("Q") ? "quarters " : own.recent[0].date.length === 7 ? "months " : "days " : "";
     const counted = own && own.times > 1 ? `${own.in_a_row} of the ${own.times} ${each}in a row so far.` : "";
     const crossed = own && on.current && own.in_a_row ? gap(own, own.recent.at(-1)) : null;  /* a figure past its line says so in color, graph or not */
-    return { figures: [on.first ? h("div", { class: "in-graphs" }, graphs.draw({ ...insight.line_graphs[on.name], high: 150 }, line.label, true)) : null,
+    return { figures: [on.first ? h("div", { class: "in-graphs" }, graphs.draw({ ...insight.line_graphs[on.name], high: 220 }, line.label, true)) : null,
       own && !on.current ? reading(own) : on.first ? counted && h("span", { class: "in-small" }, counted) : h("span", { class: "in-small" }, `In the graph above. ${counted}`), crossed, ...others.map(reading)],
       sources: others.map((check) => check.source) };
   }

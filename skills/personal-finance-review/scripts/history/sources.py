@@ -74,7 +74,7 @@ def answer(url, body=None):
 def graph(title, sources, series, kind="line", **more):
     """One graph: its title, how it is drawn (line or step), its series and their sources. A graph without a point is a failed read.
     `more` may hold prefix and suffix, written around a value, places, a note, limits of the axis, from_zero for an axis that always shows zero, and forecast_from. With small, a figure
-    below one trillion shows in billions. `measure` says what the
+    below one trillion shows in billions. With percent_from, a graph of that many years or more has a percent scale. All its figures are above zero then. `measure` says what the
     topic's own name leaves out. It stands in for the title, at the start of the note, when the graph is the only one of its topic."""
     if not all(points for _, points in series):
         raise ValueError(f"No figures found for {title}")
@@ -129,7 +129,7 @@ def fed_assets(start, today):
     days = read.fed_csv(text(FED_ASSETS.format(start=max(start, 2002), end=today.year)), "RESPPMA_N.WW")
     old = [week for week in read.old_fed_assets(get(FED_OLD_ASSETS)) if week[0] < days[0][0]] if start < 2002 else []
     return {"fed_assets": graph("Fed's total assets", [FED_ASSETS_PAGE, FED_OLD_ASSETS_PAGE], [("Total assets", read.trillions(read.quarter_ends(old) + read.month_ends(days, start)))],
-                                prefix="$", suffix=" trillion", places=2, small=True, measure="Total assets, in dollars.",
+                                prefix="$", suffix=" trillion", places=2, small=True, percent_from=25, measure="Total assets, in dollars.",
                                 note="The last Wednesday of each month; before 2003, the last weekly figure of each quarter, from old balance sheets put together by the Center for Financial Stability and Johns Hopkins University.")}
 
 

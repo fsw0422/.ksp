@@ -10,7 +10,7 @@ import math
 from statistics import fmean, pstdev
 
 from finance_checks import InputError
-from .graphs import average_graph, graph, thresholds
+from .graphs import PERCENT_FROM, average_graph, graph, thresholds
 
 START = "1950-01"  # the history each normal is taken from
 LINES_FROM = f"The lines are taken from the years since {START[:4]}."
@@ -141,7 +141,7 @@ def mean_reversion(shiller, today):
     distances, logs, spread = from_trend([math.log(value) for value in values])
     return priced("mean_reversion", label, dict(zip(periods, distances)), f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(logs[-1]):,.0f}",
                   how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
-                  graph=graph(label, shiller["source"], [("S&P 500", periods, values)], 0, levels=thresholds(around_trend(logs, spread), 0, normal="trend", periods=periods),
+                  graph=graph(label, shiller["source"], [("S&P 500", periods, values)], 0, levels=thresholds(around_trend(logs, spread), 0, normal="trend", periods=periods), percent_from=PERCENT_FROM,
                               measure="The S&P 500 in today's money, by month and on the newest day."),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
@@ -199,7 +199,7 @@ def buffett(equities, shiller, today):
     return priced("buffett", label, dict(zip(periods, distances)), f"{ratios[-1] * 100:.0f}", shown=f"{ratios[-1]:.0%} of GDP",
                   normal=f"{math.exp(logs[-1]):.0%} of GDP", how=buffett.__doc__,
                   graph=graph(label, equities["source"], [("All US shares", periods, [100 * ratio for ratio in ratios])], 0,
-                              suffix="%", levels=thresholds(around_trend(logs, spread, 100), 0, "%", normal="trend", periods=periods),
+                              suffix="%", levels=thresholds(around_trend(logs, spread, 100), 0, "%", normal="trend", periods=periods), percent_from=PERCENT_FROM,
                               measure="In percent of a year of US output, by quarter and on the newest day."),
                   source=equities["source"], today=today, **when)
 
