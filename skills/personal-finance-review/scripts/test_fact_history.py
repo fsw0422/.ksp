@@ -163,11 +163,14 @@ class ViewTests(unittest.TestCase):
 
     def test_gold_by_country_in_tonnes_the_biggest_first(self):
         cells = lambda rows: "".join(f'<Obs TIME_PERIOD="{month}" OBS_VALUE="{tonnes / gold.TONNES}"/>' for month, tonnes in rows)
-        codes = {"POL": [("2030-M03", 100), ("2030-M04", 110), ("2030-M05", 700)], "CHN": [("2029-M06", 2000)], "G200": [("2030-M05", 9000)], "SWE": [("2030-M05", 20)], "VEN": [("2027-M06", 300)]}
+        codes = {"POL": [("2030-M03", 100), ("2030-M04", 110), ("2030-M05", 700)], "CHN": [("2029-M06", 2000)], "G200": [("2030-M05", 9000)], "VEN": [("2027-M06", 300)]}
         text = '<m:Data xmlns:m="urn:m">' + "".join(f'<Series COUNTRY="{code}">{cells(rows)}</Series>' for code, rows in codes.items()) + "</m:Data>"
         series = gold.holders(gold.reported(text))
-        self.assertEqual(series, [("China", [["2029-06", 2000.0]]), ("Poland", [["2030-03", 100.0], ["2030-05", 700.0]])])  # no group, no small holder, none silent for years
+        self.assertEqual(series, [("China", [["2029-06", 2000.0]]), ("Poland", [["2030-03", 100.0], ["2030-05", 700.0]])])  # no group, none silent for years
         self.assertEqual(gold.late(series), "China (Jun 2029)")
+
+        many = {code: {"2030-05": rank} for rank, code in enumerate(gold.NAMES, 1)}
+        self.assertEqual([rows[-1][1] for _, rows in gold.holders(many)], [len(many) - place for place in range(gold.MOST)])  # only those that hold the most
 
         with self.assertRaises(ValueError):  # a failed read of one source, which must not stop the others
             gold.reported('{"status": 500}')
