@@ -72,8 +72,8 @@ def answer(url, body=None):
 
 
 def graph(title, sources, series, kind="line", **more):
-    """One graph: its title, how it is drawn (line, step or bar), its series and their sources. A graph without a point is a failed read.
-    `more` may hold prefix and suffix, written around a value, places, a note, limits of the axis and forecast_from. With small, a figure
+    """One graph: its title, how it is drawn (line or step), its series and their sources. A graph without a point is a failed read.
+    `more` may hold prefix and suffix, written around a value, places, a note, limits of the axis, from_zero for an axis that always shows zero, and forecast_from. With small, a figure
     below one trillion shows in billions. `measure` says what the
     topic's own name leaves out. It stands in for the title, at the start of the note, when the graph is the only one of its topic."""
     if not all(points for _, points in series):
@@ -89,7 +89,7 @@ def euro_inflation(start, today):
 
 def euro_growth(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}namq_10_gdp?format=JSON&geo={EURO_AREA}&unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&sinceTimePeriod={start}-Q1"))
-    return {"euro_growth": graph("Eurozone output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], "bar", suffix="%", places=1, limits=[-6, 8], measure="Output against a year before.")}
+    return {"euro_growth": graph("Eurozone output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], from_zero=True, suffix="%", places=1, limits=[-6, 8], measure="Output against a year before.")}
 
 
 def euro_unemployment(start, today):
@@ -101,7 +101,7 @@ def france(start, today):
     debt = read.eurostat(answer(f"{EUROSTAT}gov_10q_ggdebt?format=JSON&geo=FR&unit=PC_GDP&na_item=GD&sector=S13&sinceTimePeriod={start}-Q1"))[None]
     balance = read.eurostat(answer(f"{EUROSTAT}gov_10dd_edpt1?format=JSON&geo=FR&unit=PC_GDP&na_item=B9&sector=S13&sinceTimePeriod={start}"))[None]
     return {"france_debt": graph("Debt, in percent of GDP", [EUROSTAT_PAGE.format("gov_10q_ggdebt")], [("Debt", debt)], suffix="%", places=1, note="Eurostat's figures; France's own office can differ by a tenth."),
-            "france_deficit": graph("Deficit by year, in percent of GDP", [EUROSTAT_PAGE.format("gov_10dd_edpt1")], [("Deficit", [[year, -value] for year, value in balance])], "bar", suffix="%", places=1)}
+            "france_deficit": graph("Deficit by year, in percent of GDP", [EUROSTAT_PAGE.format("gov_10dd_edpt1")], [("Deficit", [[year, -value] for year, value in balance])], from_zero=True, suffix="%", places=1)}
 
 
 def spreads(start, today):
@@ -191,7 +191,7 @@ def us_output(start, today):
         years = answer(f"{FISCAL}v2/accounting/od/debt_outstanding?fields=record_date,debt_outstanding_amt&page%5Bsize%5D=1000&sort=record_date")["data"]
         debts = [{"record_date": row["record_date"], "tot_pub_debt_out_amt": row["debt_outstanding_amt"]} for row in years if row["record_date"] < str(DAILY_DEBT)] + debts
         output = read.whole_years(text(BEA_YEARS), "A191RC", output[0][0][:4]) + output
-    return {"us_growth": graph("US growth by quarter, at a yearly rate", [BEA_PAGE], [("Growth", read.bea(accounts, "A191RL", start))], "bar", suffix="%", places=1, limits=[-8, 8], measure="By quarter, at a yearly rate."),
+    return {"us_growth": graph("US growth by quarter, at a yearly rate", [BEA_PAGE], [("Growth", read.bea(accounts, "A191RL", start))], from_zero=True, suffix="%", places=1, limits=[-8, 8], measure="By quarter, at a yearly rate."),
             "us_debt": graph("Federal debt, in percent of GDP", [FISCAL_PAGE + "debt-to-the-penny/", FISCAL_PAGE + "historical-debt-outstanding/", BEA_PAGE], [("Debt", read.debt_to_output(debts, output))],
                              suffix="%", places=1, note="Debt on each quarter's last day against that quarter's output, worked out the way the St. Louis Fed's series is. "
                              "Before 1993, once a year, at the end of the fiscal year; before 1947, against the whole year's output.")}
@@ -250,7 +250,7 @@ def vix(start, today):
 
 def ai_spending(start, today):
     companies = [{year: amount for part in parts for year, amount in read.yearly_filings(answer(SEC.format(*part))).items()} for parts in BUILDERS]
-    return {"ai_spending": graph("What the five biggest builders spent on buildings and equipment", ["https://www.sec.gov/edgar/search/"], [("Spending", read.summed(companies, start))], "bar",
+    return {"ai_spending": graph("What the five biggest builders spent on buildings and equipment", ["https://www.sec.gov/edgar/search/"], [("Spending", read.summed(companies, start))], from_zero=True,
                                  prefix="$", suffix=" billion", places=0, note="Amazon, Alphabet, Microsoft, Meta and Oracle, from their yearly reports, for all their business and not only AI. "
                                  "Microsoft's year ends in June and Oracle's in May. A year shows once all five have reported it. Amazon's years before 2016 are after what its suppliers paid back.")}
 

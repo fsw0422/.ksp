@@ -194,7 +194,7 @@ class OutlookGraphTests(unittest.TestCase):
 
     def test_a_graph_of_ones_own_needs_sorted_points_and_an_https_source(self):
         for change, reason in (({"points": [["2030", 1], ["2029", 2]]}, "oldest first"), ({"points": [["2030", 1]]}, "at least two"), ({"points": [["2029", 1], ["2030", "2"]]}, "a period and a number"),
-                               ({"points": [["soon", 1], ["2030", 2]]}, "a year, a quarter"), ({"sources": ["http://example.org"]}, "https"), ({"kind": "pie"}, "line, step, bar")):
+                               ({"points": [["soon", 1], ["2030", 2]]}, "a year, a quarter"), ({"sources": ["http://example.org"]}, "https"), ({"kind": "bar"}, "line, step")):
             with self.assertRaisesRegex(InputError, reason):
                 own_graph("share", {**OWN, **change})
         with self.assertRaisesRegex(InputError, "a file of fact_history.py"):
@@ -253,6 +253,12 @@ class ViewTests(unittest.TestCase):
         self.assertIn("dashed = (at) => at >= pickColors.length", graphs)
         self.assertEqual(2 * len(set(PICK_HUES)), gold.MOST)  # a solid and a dashed line in each color are enough for all
         self.assertIn("maximumFractionDigits: big ? 1 : places", graphs)  # 2,500 is 2.5K, not 3K
+
+    def test_amounts_are_lines_that_keep_zero_in_view_and_a_years_figure_has_a_dot(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn("if (graph.from_zero || !shown.length) shown.push(0);", graphs)
+        self.assertIn("if (yearly) for (const { time, value } of split > 0 ? points.slice(0, split) : points)", graphs, "a forecast gets none")
+        self.assertTrue(own_graph("share", {**OWN, "from_zero": True})["from_zero"])
 
     def test_a_facts_words_stand_below_its_graph(self):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
