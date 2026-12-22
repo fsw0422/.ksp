@@ -148,7 +148,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual(view.count("foot("), 3)  # a line, an alarm and a fact
         self.assertLess(view.index("event.note ?"), view.index("foot(checkedBefore(event"))  # the note comes above the last line
         self.assertEqual(view.count("source(url)"), 2)  # no other place shows a source for these rows
-        self.assertIn('...topic.facts.map((fact, index) =>', view)  # several sources: each is a part with its own last line
+        self.assertIn('...topic.facts.map((fact) =>', view)  # several sources: each is a part with its own last line
         found = copy.deepcopy(MODEL)
         found["facts"][0]["checked_on"] = "2030-03-02"
         self.assertEqual(insight_data(outlook(found))["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["checked_on"], "2030-03-02")

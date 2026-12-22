@@ -167,6 +167,7 @@ class ViewTests(unittest.TestCase):
     def test_graphs_put_text_in_as_text_and_name_their_source(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertNotIn("innerHTML", graphs)
+        self.assertIn(".insight .in-graphs { display: flex; flex-wrap: wrap;", graphs)  # under the words, from the left edge
         self.assertIn("graph.sources.flatMap((url, index) => [index ? \" · \" : \"\", source(url)])", graphs)
         self.assertTrue(re.search(r'addEventListener\("keydown"', graphs))
 

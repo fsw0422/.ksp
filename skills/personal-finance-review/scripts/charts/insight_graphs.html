@@ -1,9 +1,7 @@
 <style>
-  /* The small graphs and pies beside the facts: right of the text on a wide screen, below it on a phone. */
-  .insight .in-fact-body { display: grid; gap: 6px 28px; }
-  @media (min-width: 760px) { .insight .in-fact-body { grid-template-columns: minmax(0, 1fr) 360px; } }
-  .insight .in-graphs { display: grid; gap: 14px; margin: 2px 0 4px; min-width: 0; align-content: start; }
-  .insight .in-graph { max-width: 420px; }
+  /* The small graphs and pies of a fact: under its words, from the left edge, side by side where there is room. */
+  .insight .in-graphs { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 6px 0 4px; }
+  .insight .in-graph { width: 100%; max-width: 420px; }
   .insight .in-graph-title { font-size: 12px; font-weight: 600; line-height: 1.35; }
   .insight .in-graph-read { display: flex; flex-wrap: wrap; gap: 0 12px; min-height: 18px; font-size: 12px; line-height: 1.5; color: var(--secondary); font-variant-numeric: tabular-nums; }
   .insight .in-graph-read strong { color: var(--ink); font-weight: 600; }
