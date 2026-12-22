@@ -15,7 +15,7 @@ from . import gold, read
 
 YEARS = 11  # full years before this one, so every graph shows more than ten
 RARELY = 5  # days a saved copy of a big file that changes once a month or less stays good enough
-EURO_AREA = "EA21"  # the euro area with today's members; growth and unemployment have no series that follows new members
+EURO_AREA = "EA21"  # the eurozone with today's members; growth and unemployment have no series that follows new members
 EUROSTAT = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 EUROSTAT_PAGE = "https://ec.europa.eu/eurostat/databrowser/view/{}/default/table"
 ECB = "https://data-api.ecb.europa.eu/service/data/"
@@ -69,18 +69,18 @@ def graph(title, sources, series, kind="line", **more):
 
 def euro_inflation(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}prc_hicp_minr?format=JSON&geo=EA&unit=RCH_A&coicop18=TOTAL&coicop18=TOT_X_NRG_FOOD&sinceTimePeriod={start}-01"), "coicop18")
-    return {"euro_inflation": graph("Euro-area inflation over a year", [EUROSTAT_PAGE.format("prc_hicp_minr")],
+    return {"euro_inflation": graph("Eurozone inflation over a year", [EUROSTAT_PAGE.format("prc_hicp_minr")],
                                     [("All prices", found["TOTAL"]), ("Without energy and food", found["TOT_X_NRG_FOOD"])], suffix="%", places=1, measure="Against a year before.")}
 
 
 def euro_growth(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}namq_10_gdp?format=JSON&geo={EURO_AREA}&unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&sinceTimePeriod={start}-Q1"))
-    return {"euro_growth": graph("Euro-area output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], "bar", suffix="%", places=1, limits=[-6, 8], measure="Output against a year before.")}
+    return {"euro_growth": graph("Eurozone output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], "bar", suffix="%", places=1, limits=[-6, 8], measure="Output against a year before.")}
 
 
 def euro_unemployment(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}une_rt_m?format=JSON&geo={EURO_AREA}&unit=PC_ACT&s_adj=SA&age=TOTAL&sex=T&sinceTimePeriod={start}-01"))
-    return {"euro_unemployment": graph("Euro-area unemployment", [EUROSTAT_PAGE.format("une_rt_m")], [("Unemployment", found[None])], suffix="%", places=1)}
+    return {"euro_unemployment": graph("Eurozone unemployment", [EUROSTAT_PAGE.format("une_rt_m")], [("Unemployment", found[None])], suffix="%", places=1)}
 
 
 def france(start, today):
@@ -106,7 +106,7 @@ def ecb_assets(start, today):
     weeks = read.fridays(read.ecb(text(f"{ECB}ILM/W.U2.C.T000000.Z5.Z01?startPeriod={start}-W01&detail=dataonly&format=csvdata"))[None])
     return {"ecb_assets": graph("ECB's total assets", [ECB_PAGE + "ILM/ILM.W.U2.C.T000000.Z5.Z01"], [("Total assets", read.trillions(read.month_ends(weeks, start)))],
                                 prefix="€", suffix=" trillion", places=2, measure="Total assets, in trillions of euros.",
-                                note="The ECB and the euro area's national central banks together, in the last week of each month.")}
+                                note="The ECB and the eurozone's national central banks together, in the last week of each month.")}
 
 
 def fed_assets(start, today):

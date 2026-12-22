@@ -20,7 +20,7 @@ python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --history fact-hi
 The page doesn't say again in words what the graph above them shows. So split the fact's words in two:
 
 ```json
-{"label": "Euro-area inflation", "graphs": ["euro_inflation"],
+{"label": "Eurozone inflation", "graphs": ["euro_inflation"],
  "graphed": "3.7% in February, after 4.0% in January; 2.4% without energy and food", "value": "energy alone +17.9%"}
 ```
 
@@ -33,11 +33,11 @@ The page doesn't say again in words what the graph above them shows. So split th
 | Graph | Shows | From |
 | --- | --- | --- |
 | `euro_inflation` | All prices, and without energy and food | Eurostat |
-| `euro_growth`, `euro_unemployment` | Output against a year before, by quarter; unemployment by month | Eurostat, for the euro area with today's members: change `EURO_AREA` when a country joins |
+| `euro_growth`, `euro_unemployment` | Output against a year before, by quarter; unemployment by month | Eurostat, for the eurozone with today's members: change `EURO_AREA` when a country joins |
 | `france_debt`, `france_deficit` | In percent of GDP, by quarter and by year | Eurostat |
 | `france_spread`, `italy_spread` | 10-year yield above Germany's, monthly averages | ECB |
 | `ecb_rate`, `fed_rate` | The rate on each day it changed; for the Fed, the top of its range | ECB, Federal Reserve |
-| `ecb_assets`, `fed_assets` | Total assets at each month's end, in trillions. The ECB's holds the national central banks of the euro area too | ECB (weekly financial statement, of Fridays), Federal Reserve (H.4.1, of Wednesdays) |
+| `ecb_assets`, `fed_assets` | Total assets at each month's end, in trillions. The ECB's holds the national central banks of the eurozone too | ECB (weekly financial statement, of Fridays), Federal Reserve (H.4.1, of Wednesdays) |
 | `us_debt` | Federal debt in percent of GDP | Worked out: the Treasury's debt on each quarter's last day, against the BEA's output. It gives the same figures as the St. Louis Fed's series, which refuses a shell |
 | `us_deficit` | Deficit and net interest of each fiscal year | Monthly Treasury Statement of September |
 | `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end | Federal Reserve (H.15), Treasury |

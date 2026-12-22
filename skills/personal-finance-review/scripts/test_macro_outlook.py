@@ -18,7 +18,7 @@ VALUATION = {"overall": {"deviation": "0.40", "rating": "fairly valued"}, "group
     {"id": "cape", "value": "24.0", "shown": "24.0", "as_of": "2030-03-08", "source": "https://example.com/valuation", "estimate": True, "stale": False}]}]}
 MODEL = {
     "as_of": "2030-03-04",
-    "investor": {"currency": "EUR", "home": "euro area"},
+    "investor": {"currency": "EUR", "home": "eurozone"},
     "scenarios": [{"id": "boom", "label": "Boom", "summary": "Growth is strong."},
                   {"id": "bust", "label": "Bust", "summary": "Stocks fall."},
                   {"id": "inflation", "label": "Inflation", "summary": "Prices rise fast."}],
@@ -123,7 +123,7 @@ class RankingTests(unittest.TestCase):
     def test_the_result_carries_what_a_page_needs(self):
         result = outlook(model())
         self.assertEqual(result["points"], {"best": 2, "good": 1, "mixed": 0, "bad": -1, "worst": -2})
-        self.assertEqual(result["investor"], {"currency": "EUR", "home": "euro area"})
+        self.assertEqual(result["investor"], {"currency": "EUR", "home": "eurozone"})
         self.assertEqual(result["facts"][0], {"group": "Prices", "label": "Oil", "value": "90 a barrel", "as_of": "2030-03-01",
                                               "source": SOURCE, "stale": False, "area": "world"})
         self.assertEqual(result["changes"], {"status": "first", "alarms": []})

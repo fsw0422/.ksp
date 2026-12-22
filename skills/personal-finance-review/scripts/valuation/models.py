@@ -210,7 +210,7 @@ def dollar(currency, today):
                    as_of=date.fromisoformat(latest["day"]), cadence="daily", source=currency["source"], today=today,
                    also={"label": "Purchasing-power parity: World Bank", "url": currency["ppp_source"]},
                    note=f"One euro bought {latest['rate']:.4f} dollars on {latest['day']}; at purchasing-power parity it would buy {parity[newest]:.3f}, "
-                        f"by the World Bank's figure for Germany of {newest}, its newest, since it gives none for the euro area. "
+                        f"by the World Bank's figure for Germany of {newest}, its newest, since it gives none for the eurozone. "
                         f"The normal is the average of {full[0]} to {full[-1]}, each year at its average rate.")
     if int(newest) < today.year - PPP_LAG:
         found["stale"] = True

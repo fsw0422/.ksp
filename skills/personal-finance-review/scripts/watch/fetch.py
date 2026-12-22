@@ -70,7 +70,7 @@ def france_spread(today):
 
 
 def euro_inflation(today):
-    return {"euro_inflation": {"source": INFLATION_PAGE, "unit": "%", "what": "Euro-area inflation over a year", "rows": series.eurostat_rates(json.loads(text(INFLATION)))}}, {}
+    return {"euro_inflation": {"source": INFLATION_PAGE, "unit": "%", "what": "Eurozone inflation over a year", "rows": series.eurostat_rates(json.loads(text(INFLATION)))}}, {}
 
 
 def bls(today):
@@ -97,8 +97,8 @@ def ecb(today):
 
 
 def eurostat(today):
-    what = {"eurostat_inflation": "Euro-area inflation, first estimate and final",
-            "eurostat_unemployment": "Euro-area unemployment", "eurostat_gdp": "Euro-area growth"}
+    what = {"eurostat_inflation": "Eurozone inflation, first estimate and final",
+            "eurostat_unemployment": "Eurozone unemployment", "eurostat_gdp": "Eurozone growth"}
     return {}, {release: dated("Eurostat", what[release], EUROSTAT_PAGE, days, today) for release, days in releases.eurostat_days(text(EUROSTAT)).items()}
 
 

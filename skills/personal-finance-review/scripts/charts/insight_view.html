@@ -224,7 +224,7 @@ window.drawInsight = function (insight) {
   }
   const signed = (value) => (value > 0 ? "+" : value < 0 ? MINUS : "") + Math.abs(value).toFixed(2);
   const plain = (text) => String(text).replace("-", MINUS);
-  const plainAll = (text) => String(text).replace(/-(?=\d)/g, MINUS);  /* only before a figure, so "Euro-area" keeps its hyphen */
+  const plainAll = (text) => String(text).replace(/-(?=\d)/g, MINUS);  /* only before a figure, so "mega-cap" keeps its hyphen */
   const capital = (word) => word[0].toUpperCase() + word.slice(1);
   const dayText = (day) => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

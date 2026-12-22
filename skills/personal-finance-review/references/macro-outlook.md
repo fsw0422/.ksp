@@ -24,7 +24,7 @@ The user asks for facts without bias, and an AI leans optimistic unless it check
 - **Worries, by region.** Example: "US debt is 120% of GDP", "war with Iran". Each gets a verdict: right, wrong, or better or worse than said.
 - **"What if" questions.** Example: "If the AI boom ends, does the state step in as in 2008?"
 - **Horizons.** By default 5 and 10 years, with 10 as the main one. The main horizon comes first in the outlook. On the Insight tab, the buttons go shortest first, such as 5 years, then 10 years, and the tab opens on the shortest. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
-- **The home currency and region,** such as euros and the euro area. Every kind is judged by its buying power there.
+- **The home currency and region,** such as euros and the eurozone. Every kind is judged by its buying power there. Write "eurozone" on the page, as the user asked on 22 Dec 2026, not "euro area", the ECB's and Eurostat's name for the same countries. Only a search or a match in their own texts keeps their name.
 - **The kinds to rank,** when they differ from the default list below.
 
 Save standing preferences in the outlook's `decisions.md`. Example: "not into short-term trading; willing to rebalance when major geopolitics steers things".
@@ -66,11 +66,11 @@ Rules for every fact:
 - **Each horizon has its own odds.** Example: a bust within 5 years might get 35%, and "the decade is shaped by a bust" 30%.
 - **Odds are judgment, not measurement.** Label them so wherever they are shown.
 
-Split a scenario in two when the home currency moves the opposite way in its halves. Example: a US debt crisis lifts the euro, and a euro-area debt crisis sinks it.
+Split a scenario in two when the home currency moves the opposite way in its halves. Example: a US debt crisis lifts the euro, and a eurozone debt crisis sinks it.
 
 ## The kinds of assets
 
-The default list for an investor in the euro area:
+The default list for an investor in the eurozone:
 
 1. World stock index fund
 2. US mega-cap growth stocks
@@ -161,7 +161,7 @@ The odds must not drift from check to check. So the input lists the **lines** th
   | `checked` | Decided by | Example |
   | --- | --- | --- |
   | `number` | A market figure, read by script each day | World stocks close 30% or more below their record |
-  | `release` | An official figure, on its release day | Euro-area inflation is above 5% for three months in a row |
+  | `release` | An official figure, on its release day | Eurozone inflation is above 5% for three months in a row |
   | `news` | A search; the run sets `happened` | A ceasefire is signed |
 
 - **A line with `checks` is crossed** when every check is met: its last `times` readings are all beyond the level. With fewer readings than that, it is not read yet and never counts as crossed. `happened: true` with a source also crosses it by hand, for the half that no figure shows, such as "or the central bank buys the bonds".
@@ -223,7 +223,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
 ```json
 {
   "as_of": "2030-03-04",
-  "investor": {"currency": "EUR", "home": "euro area"},
+  "investor": {"currency": "EUR", "home": "eurozone"},
   "scenarios": [
     {"id": "boom", "label": "Boom", "summary": "Growth is strong and inflation falls.",
      "home_currency": "likely weaker against the dollar.", "example": "From 1995 to 1999 the S&P 500 more than tripled."},
@@ -257,7 +257,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
     {"id": "inflation_high", "label": "Inflation is above 5% for three months in a row",
      "moves": "Inflation up", "move": {"inflation": 5, "boom": -5}, "approved_on": "2030-03-04",
      "checked": "release", "checked_on": "2030-03-04",
-     "checks": [{"series": "euro_inflation", "what": "Euro-area inflation", "unit": "%", "above": "5", "times": 3,
+     "checks": [{"series": "euro_inflation", "what": "Eurozone inflation", "unit": "%", "above": "5", "times": 3,
                  "recent": [{"date": "2029-12", "value": "4.0"}, {"date": "2030-01", "value": "3.8"}, {"date": "2030-02", "value": "3.7"}],
                  "source": "https://example.com/inflation"}]}
   ],
@@ -266,7 +266,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
      "checks": [{"series": "world_stocks_week", "at_most": "-7"}]}
   ],
   "facts": [
-    {"group": "Inflation", "label": "Euro-area inflation", "value": "3.7% in February, after 4.0%",
+    {"group": "Inflation", "label": "Eurozone inflation", "value": "3.7% in February, after 4.0%",
      "as_of": "2030-03-02", "source": "https://example.com/inflation",
      "release": "eurostat_inflation", "release_taken": "2030-03-02"}
   ],
@@ -290,7 +290,7 @@ Amounts are decimal strings; odds and years are whole numbers. Sources start wit
 - **A fact** may carry `"stale": true`, which the page shows as "not found again at this update".
 - **`notes`** hold the limits the page lists under "How the ranking works": which way the odds lean, the market's check on them, the word that decides a close place, and that this is not advice.
 - **A fact's `area`** is `"us"`, `"eu"` or `"world"` (when left out). The page shows a world map: a click on the US or the EU shows that area's facts, and the `"world"` ones stay on top whatever is chosen. An area is where the thing is, not whom it affects: US inflation, the big AI builders and Berkshire Hathaway are `"us"`; a member state's debt, the ECB and the European gas price are `"eu"`; a war, gold, bitcoin, one euro in dollars and the IMF's forecast are `"world"`. So is a country that is in neither area. Facts of one topic have the same area.
-- **Facts are shown by `group`** inside their area, in the order given. Name the groups after the components, such as "Government debt". A group needs no area in its name, such as "The euro area", since the map says it.
+- **Facts are shown by `group`** inside their area, in the order given. Name the groups after the components, such as "Government debt". A group needs no area in its name, such as "The eurozone", since the map says it.
 
 ## Run it
 

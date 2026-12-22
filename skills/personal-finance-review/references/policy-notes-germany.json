@@ -1,7 +1,7 @@
 {
   "title": "Tax and money policy",
   "checked_on": "2026-12-17",
-  "scope": "Germany and the euro area, for one person with a salary, funds, interest and crypto. General rules, not advice.",
+  "scope": "Germany and the eurozone, for one person with a salary, funds, interest and crypto. General rules, not advice.",
   "notes": [
     {"year": 2018, "area": "investments", "title": "New tax rules for funds", "effect": "Accumulating funds are taxed a little each year through an advance tax (Vorabpauschale), credited when you sell. In return, 30% of the returns of equity funds are tax-free.", "source": "https://www.finanztip.de/indexfonds-etf/investmentsteuerreformgesetz"},
     {"year": 2019, "area": "investments", "title": "ECB deposit rate cut to −0.50%", "effect": "From 18 September 2019. Cash earned next to nothing.", "source": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html"},

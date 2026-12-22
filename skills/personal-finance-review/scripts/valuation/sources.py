@@ -24,7 +24,7 @@ FUND = {"name": "an S&P 500 fund (iShares Core S&P 500, in dollars, at justETF)"
                   "&reduceData=false&includeDividends=false&dateFrom={start}&dateTo={end}"}
 ECB = "https://data-api.ecb.europa.eu/service/data/EXR/{frequency}.USD.EUR.SP00.A?{query}&format=csvdata"
 ECB_PAGE = "https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A"
-PPP = "https://api.worldbank.org/v2/country/DEU/indicator/PA.NUS.PPP?format=json&per_page=100"  # the World Bank has no euro-area figure
+PPP = "https://api.worldbank.org/v2/country/DEU/indicator/PA.NUS.PPP?format=json&per_page=100"  # the World Bank has no eurozone figure
 PPP_PAGE = "https://data.worldbank.org/indicator/PA.NUS.PPP?locations=DE"
 EQUITIES = ("LM103164105.Q", "FL793164105.Q")  # shares issued by US nonfinancial and financial companies, at market value
 OUTPUT = "FU086902005.Q"  # gross domestic product of the quarter

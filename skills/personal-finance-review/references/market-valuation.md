@@ -39,7 +39,7 @@ The words follow the distance:
 - **The yield curve** is "high recession risk" while inverted, "raised" when it was inverted on any trading day of the last year, and "normal" otherwise. Recessions have often started after the curve turned back.
 - **The Sahm rule** is "high" from 0.50 points, "raised" from 0.30, and "normal" below.
 - **The dollar's gauge** uses the price models' words, for the dollar: "overvalued" means a euro buys fewer dollars than its normal gap to parity. It stays out of the average, which is of US stocks. Example: one euro bought 1.0704 dollars on 18 Dec 2026, against a parity of 1.408, so the dollar was +32% over parity, against a normal of about +9%.
-  - **Parity is Germany's.** The World Bank gives none for the euro area, so the gauge uses the largest euro-area economy's. France's gives a higher parity, so a larger gap.
+  - **Parity is Germany's.** The World Bank gives none for the eurozone, so the gauge uses the largest eurozone economy's. France's gives a higher parity, so a larger gap.
   - **Parity comes once a year,** so today's gap uses the newest year's. A parity figure more than two years older than today is marked `stale`.
   - **A poor timer.** The euro has been below parity every year since 2015, so a gap can last a decade or more. Part of it may last for good, such as from faster US productivity.
 - **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. Its bar is gray while neutral and yellow at either end, since neither end is good.

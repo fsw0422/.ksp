@@ -86,7 +86,7 @@ def spread(french, german):
 
 
 def eurostat_rates(answer):
-    """One series of a Eurostat data answer, by month, such as the euro area's inflation over a year."""
+    """One series of a Eurostat data answer, by month, such as the eurozone's inflation over a year."""
     months = sorted(answer["dimension"]["time"]["category"]["index"].items(), key=lambda item: item[1])
     return [{"date": month, "value": rounded(answer["value"][str(index)])} for month, index in months if str(index) in answer["value"]][-KEPT:]
 

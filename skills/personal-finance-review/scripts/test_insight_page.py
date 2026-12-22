@@ -121,13 +121,13 @@ class InsightPageTests(unittest.TestCase):
 
     def test_scores_are_numbers_and_facts_are_grouped_in_the_order_given(self):
         found = copy.deepcopy(MODEL)
-        found["facts"] += [{**found["facts"][0], "group": "Euro area", "label": "Inflation", "value": "3%"},
+        found["facts"] += [{**found["facts"][0], "group": "Eurozone", "label": "Inflation", "value": "3%"},
                            {**found["facts"][0], "label": "Gold", "value": "3,000 an ounce", "stale": True}]
         data = insight_data(outlook(found))
         best = data["horizons"][0]["ranking"][0]
         self.assertEqual((best["asset"], best["rank"], best["scenario_score"], best["price_points"], best["score"]), ("bonds", 1, 0.2, 0.25, 0.45))
         self.assertEqual([(group["label"], [topic["label"] for topic in group["topics"]]) for group in data["fact_areas"][0]["groups"]],
-                         [("Prices", ["Oil", "Gold"]), ("Euro area", ["Inflation"])])
+                         [("Prices", ["Oil", "Gold"]), ("Eurozone", ["Inflation"])])
         self.assertEqual([topic["facts"][0]["stale"] for topic in data["fact_areas"][0]["groups"][0]["topics"]], [False, True])
 
     def test_facts_are_split_by_area_with_the_worldwide_ones_first_then_the_investors_own(self):

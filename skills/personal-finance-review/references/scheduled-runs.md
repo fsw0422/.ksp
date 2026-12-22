@@ -25,7 +25,7 @@ Every number in the examples here is made up.
 - **Read only.** The run never trades, moves money, sends a message or changes a setting. At a broker it only reads what the screen shows.
 - **It never opens the broker's app.** The holdings and cash of the last export are taken as unchanged. After a trade, the user says so and signs in for a new export, in a session; a run never signs in or asks for a password or a code.
 - **Each part stands alone.** A part that fails keeps its last saved result on the page, and the other parts go on. The report says which part failed and why.
-- **Nothing personal goes out.** A fetch or a search names public things only, such as a fund's ISIN or "euro area inflation", never a name, a holding's size or an amount.
+- **Nothing personal goes out.** A fetch or a search names public things only, such as a fund's ISIN or "eurozone inflation", never a name, a holding's size or an amount.
 - **Only a private page.** Update the artifact only while it is visible to its owner alone, with its live version as the base. If it is shared with anyone else, do not update it; say so and ask.
 - **Never advice.** The report says what changed, never what to buy, sell or hold.
 

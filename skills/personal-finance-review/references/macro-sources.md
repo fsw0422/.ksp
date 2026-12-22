@@ -10,7 +10,7 @@ Each address below is the page to cite. Where a shell can read the figure more s
 
 | Figure | Source to cite | Read it from a shell |
 | --- | --- | --- |
-| Euro-area inflation, growth, unemployment | Eurostat's euro indicator release, such as `https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-17122026-ap` | The same page. The yearly rate by month: dataset `prc_hicp_minr` with `unit=RCH_A`, `coicop18=TOTAL` and `geo=EA`; the older `prc_hicp_manr` stopped at December 2025 |
+| Eurozone inflation, growth, unemployment | Eurostat's euro indicator release, such as `https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-17122026-ap` | The same page. The yearly rate by month: dataset `prc_hicp_minr` with `unit=RCH_A`, `coicop18=TOTAL` and `geo=EA`; the older `prc_hicp_manr` stopped at December 2025 |
 | ECB rates | `https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html` | `https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=2&format=csvdata` |
 | Euro in dollars | ECB reference rate, `https://data.ecb.europa.eu/data/datasets/EXR` | `https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=3&format=csvdata` |
 | ECB staff projections | `https://www.ecb.europa.eu/press/projections/` | The same pages |
@@ -45,7 +45,7 @@ The graphs of more than ten years beside the facts have their own fetch and sour
 | `oil_week` | Brent oil over five trading days, in % | A Brent fund's closes in dollars, justETF |
 | `vix` | Expected swings of US stocks | CBOE |
 | `france_spread` | France's 10-year yield above Germany's, in points | Banque de France and Bundesbank |
-| `euro_inflation` | Euro-area inflation over a year, by month | Eurostat |
+| `euro_inflation` | Eurozone inflation over a year, by month | Eurostat |
 | `us_inflation` | US inflation over a year, by month | BLS |
 | `us_productivity` | US productivity over a year, by quarter | BLS |
 
