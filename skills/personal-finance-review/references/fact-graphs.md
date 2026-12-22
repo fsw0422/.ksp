@@ -28,6 +28,14 @@ The page doesn't say again in words what the graph above them shows. So split th
 - **`value`** holds the rest: a forecast, a reason, a part that isn't drawn, or a figure newer than the graph's last. Leave it out when nothing is left. The row is then the topic's name with its graph, which has its own date and source.
 - **Keep both up to date.** When a graph is missing, or was fetched before the fact's `as_of`, such as when its source failed on a release day, the page shows both.
 
+## Lasting background under a graph
+
+`scripts/history/background.json` holds words that explain a graph's past, by the graph's name. The page shows them right under that graph: titles with bullet points, then the sources. `us_debt` has one, on what brought the debt down after World War II and who paid for it.
+
+- **Only history that no update changes.** News, forecasts and new figures go in the fact's `value`. So a scheduled run never edits this file, and needs nothing in the outlook to show it.
+- **Public facts only,** each read in its source first, never from memory. Say it when the source measures something else than the graph. Example: the study counts debt held outside the government, and the graph counts all of it.
+- **Short:** a few points of one or two sentences each, in easy words.
+
 ## What it fetches
 
 | Graph | Shows | From |

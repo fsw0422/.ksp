@@ -111,6 +111,8 @@
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
   .insight .in-foot { margin-top: 3px; }  /* the last line of a row, or of a source's bullet in a topic with several */
+  .insight .in-background { max-width: 760px; margin-top: 10px; }  /* lasting background under a graph */
+  .insight .in-background h4 { margin: 10px 0 0; font-size: 14px; font-weight: 700; }
   .insight .in-parts { display: flex; flex-wrap: wrap; gap: 8px 32px; }  /* one part for each source of a topic */
   .insight .in-part { width: 100%; min-width: 0; }
   .insight .in-part[data-only="graph"] { flex: 1 1 min(440px, 100%); width: auto; }  /* two parts without words share a row where there is room */
@@ -555,6 +557,10 @@ window.drawInsight = function (insight) {
     const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map((graph) => graphs.draw(graph, fact.label, only))];
     return drawn.length ? h("div", { class: "in-graphs" }, ...drawn) : null;
   };
+  /* Lasting background of a fact's graphs, such as what brought a debt down in the past. */
+  const backgroundOf = (fact) => (fact.graphs || []).filter((name) => insight.graphs[name] && insight.backgrounds[name]).map((name) => insight.backgrounds[name]).map((one) =>
+    h("div", { class: "in-background" }, ...one.sections.flatMap((section) => [h("h4", {}, section.title), h("ul", {}, ...items(section.points))]),
+      h("span", { class: "in-small in-foot" }, "Sources: ", ...one.sources.flatMap((item, index) => [index ? " · " : "", h("a", { href: item.url, target: "_blank", rel: "noopener noreferrer" }, item.label)]))));
   const topicName = (topic) => h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null);
   /* A topic with one source has its last line at the bottom. With several, each source has it under its own points: the first point says what the part is, unless a graph does. */
   const factWords = (fact, alone) => {
@@ -566,7 +572,7 @@ window.drawInsight = function (insight) {
   const onlyGraph = (fact) => !fact.bullets.length && (fact.graphs || []).length === 1;
   const drawings = (topic) => topic.facts.reduce((count, fact) => count + (fact.pie ? 1 : 0) + graphsOf(fact).length, 0);
   const topicRow = (topic) => h("div", { class: "in-fact" }, topicName(topic), h("div", { class: "in-parts" }, ...topic.facts.map((fact) =>
-    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact, drawings(topic) === 1), ...factWords(fact, topic.facts.length === 1)))));
+    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact, drawings(topic) === 1), ...factWords(fact, topic.facts.length === 1), ...backgroundOf(fact)))));
   const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 

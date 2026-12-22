@@ -1,0 +1,23 @@
+{
+ "about": "Lasting background shown under a graph of the outlook's facts, by the graph's name. Public facts only, each checked against its sources. It is history, so no update changes it.",
+ "graphs": {
+  "us_debt": {
+   "checked_on": "2026-12-22",
+   "sections": [
+    {"title": "What brought US debt down after World War II", "points": [
+     "It fell from 106% of GDP in 1946 to 23% in 1974, about 80 points. This counts only debt held outside the government, so it isn't the same measure as the graph.",
+     "In dollars it didn't shrink: all federal debt rose from $269 billion to $475 billion. It fell only against a much bigger economy.",
+     "About 40 points: lenders earned less than they normally would have. The Fed capped interest from 1942 to 1951, and prices rose faster than lenders had expected.",
+     "About 30 points: taxes higher than spending, before interest.",
+     "The rest: economic growth. With growth alone, debt would still have been 74% of GDP in 1974."]},
+    {"title": "Who paid for it", "points": [
+     "Lenders, the most: they got their dollars back, but those bought less than expected.",
+     "Taxpayers: they paid more in taxes than the government spent on everything but interest.",
+     "The lenders in June 1946: banks 31%, individuals 23%, the government's own funds 11%, insurers 9%, the Fed 9%, and others, such as companies and states, 16%."]}],
+   "sources": [
+    {"label": "American Economic Association, on Acalin and Ball (2026)", "url": "https://www.aeaweb.org/research/wwii-debt-growth-us"},
+    {"label": "US Treasury, debt in dollars by year", "url": "https://fiscaldata.treasury.gov/datasets/historical-debt-outstanding/historical-debt-outstanding"},
+    {"label": "Treasury Bulletin, February 1947, page 48", "url": "https://fraser.stlouisfed.org/files/docs/publications/tbulletin/1947_02_treasurybulletin.pdf"}]
+  }
+ }
+}

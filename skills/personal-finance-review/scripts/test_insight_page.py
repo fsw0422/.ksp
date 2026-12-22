@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 import draw_charts
-from charts.insight import AREA_LABELS, TONES, bullets, VIEW_PLACEHOLDER, WORLD_MAP, insight_data
+from charts.insight import AREA_LABELS, BACKGROUND, TONES, bullets, VIEW_PLACEHOLDER, WORLD_MAP, insight_data
 from charts.pages import PLACEHOLDER, comparison_page_data, pages_for
 from charts.specs import charts_for
 from charts.style import HUES
@@ -195,6 +195,17 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual(bullets("about 90% of GDP (St. Louis Fed; updated in May. Final)"), ["About 90% of GDP (St. Louis Fed; updated in May. Final)"])
         self.assertEqual(bullets("the St. Louis series rose 2.5%."), ["The St. Louis series rose 2.5%"])
         self.assertEqual(insight_data(outlook(copy.deepcopy(MODEL)))["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["bullets"], ["90 a barrel"])
+
+    def test_a_graphs_lasting_background_has_titles_points_and_sources_and_stands_under_it(self):
+        saved = json.loads(BACKGROUND.read_text(encoding="utf-8"))["graphs"]
+        self.assertEqual(insight_data(outlook(copy.deepcopy(MODEL)))["backgrounds"], saved)
+        known = (Path(__file__).parent / "history/sources.py").read_text(encoding="utf-8")
+        for name, one in saved.items():
+            self.assertIn(f'"{name}"', known, "a graph that is fetched")
+            self.assertRegex(one["checked_on"], r"^\d{4}-\d\d-\d\d$")
+            self.assertTrue(one["sections"] and all(section["title"] and section["points"] for section in one["sections"]))
+            self.assertTrue(one["sources"] and all(item["label"] and item["url"].startswith("https://") for item in one["sources"]))
+        self.assertIn("...factWords(fact, topic.facts.length === 1), ...backgroundOf(fact)", (CHARTS / "insight_view.html").read_text(encoding="utf-8"))
 
     def test_bars_have_the_colors_of_gains_and_losses(self):
         self.assertEqual(insight_data(self.result)["colors"], {"up": HUES["aqua"], "down": HUES["red"]})

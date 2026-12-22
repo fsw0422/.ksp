@@ -16,6 +16,7 @@ VIEW = Path(__file__).with_name("insight_view.html")
 GRAPHS = Path(__file__).with_name("insight_graphs.html")  # the small graphs and pies beside the facts
 VIEW_PLACEHOLDER = "__INSIGHT_VIEW__"
 WORLD_MAP = Path(__file__).with_name("world_map.json")  # made by build_world_map.py
+BACKGROUND = Path(__file__).parent.parent / "history/background.json"  # lasting words under a graph, by its name
 AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
 HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
 GRAPH_HUES = ("blue", "orange", "aqua", "yellow")  # the first series is always blue
@@ -70,7 +71,7 @@ def insight_data(result):
         "events": [event for event in result["events"] if not event["proposed"]], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
         "fact_areas": areas, "map": json.loads(WORLD_MAP.read_text(encoding="utf-8")) if any(area["id"] != "world" for area in areas) else None,
         "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
-        "valuation": result.get("valuation"), "graphs": result.get("graphs") or {}, "line_graphs": result.get("line_graphs") or {}, "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
+        "valuation": result.get("valuation"), "graphs": result.get("graphs") or {}, "backgrounds": json.loads(BACKGROUND.read_text(encoding="utf-8"))["graphs"], "line_graphs": result.get("line_graphs") or {}, "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
         "graph_colors": [style.HUES[hue] for hue in GRAPH_HUES], "pick_colors": [style.HUES[hue] for hue in PICK_HUES],
         "tones": {word: style.HUES[hue] for word, hue in TONES.items()},
     }
