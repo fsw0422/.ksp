@@ -8,10 +8,10 @@ import unittest
 
 from finance_checks import InputError
 from long_run import behind, kept, last_month
-from longrun.model import PARTS, after_inflation, build, inflation, joined, longest_below, next_month, span_label, with_dividends, worst_fall
+from longrun.model import PARTS, after_inflation, build, fall_before, inflation, joined, longest_below, next_month, span_label, with_dividends, worst_fall
 from longrun.moves import moves, noted, noted_moves, saved_notes
 from longrun.sources import gold_rows, sp500_rows, world_bank_file
-from charts.long_run import duration, long_run_data
+from charts.long_run import before_text, duration, long_run_data
 
 
 def months_from(first, count):
@@ -106,6 +106,15 @@ class ModelTests(unittest.TestCase):
     def test_the_lines_start_no_earlier_than_december_1969(self):
         self.assertEqual(joined(series(first="1960-01", count=260))[0][0], "1969-12")
 
+    def test_the_worst_fall_before_the_lines_start_is_named_with_the_month_it_was_made_up(self):
+        months = months_from("1960-01", 150)  # to June 1972
+        levels = dict(zip(months, [100.0, 120.0, 30.0, 60.0, 119.0, 121.0] + [130.0] * 144))
+        self.assertEqual(fall_before(levels), {"fall": -0.75, "from": "1960-02", "to": "1960-03", "back": "1960-06"})
+        self.assertIsNone(fall_before({**levels, months[-1]: 20.0}), "a deeper one since then is on the graph itself")
+        self.assertIsNone(fall_before(dict.fromkeys(months, 100.0)), "no fall")
+        self.assertIsNone(fall_before({month: level for month, level in levels.items() if month >= "1969-12"}), "no months before the lines")
+        self.assertIsNone(build(series())["before"])
+
 
 NOTE = {"line": "gold", "way": "up", "from": "2031-01", "to": "2032-01", "what": "A made-up event.", "by": "Example", "source": "https://example.com/note"}
 
@@ -165,8 +174,8 @@ class SourceTests(unittest.TestCase):
 
     def test_the_sp500_is_read_from_shillers_sheet_without_the_month_in_progress(self):
         cells = [["Date", "P", "D", "E"], [1959.12, 59.0, 1.8, 3.4, 29.4], [2031.01, 100.0, 12.0, 40.0, 350.0], [2031.1, 110.0, "", "", 351.5], [2031.11, 111.0, "", "", 352.0], ["", "", ""], []]
-        self.assertEqual(sp500_rows(cells), [{"month": "2031-01", "price": 100.0, "dividend": 12.0, "cpi": 350.0}, {"month": "2031-10", "price": 110.0, "dividend": None, "cpi": 351.5}],
-                         "before 1960 there is no gold price, and the last row is one day of a month in progress")
+        self.assertEqual(sp500_rows(cells), [{"month": "1959-12", "price": 59.0, "dividend": 1.8, "cpi": 29.4}, {"month": "2031-01", "price": 100.0, "dividend": 12.0, "cpi": 350.0}, {"month": "2031-10", "price": 110.0, "dividend": None, "cpi": 351.5}],
+                         "every month from the first, and the last row is one day of a month in progress")
         with self.assertRaisesRegex(InputError, "no months of the S&P 500"):
             sp500_rows([["Date", "P", "D"]])
 
@@ -234,6 +243,14 @@ class CardTests(unittest.TestCase):
         found["moves"][0]["note"] = {"what": "A made-up event.", "by": "Example", "source": "https://example.com/note"}
         row = long_run_data(found)["moves"][0]
         self.assertEqual((row["what"], row["by"], row["url"]), ("A made-up event.", "Example", "https://example.com/note"))
+
+    def test_the_worst_fall_before_the_graph_is_one_sentence_or_nothing(self):
+        fall = {"fall": -0.753, "from": "1911-02", "to": "1913-03", "back": "1921-06"}
+        self.assertEqual(before_text(fall), "Before this graph starts, US stocks fell 75% from 1911 to 1913, and took until 1921 to recover.")
+        self.assertEqual(before_text({**fall, "back": None}), "Before this graph starts, US stocks fell 75% from 1911 to 1913.")
+        self.assertIsNone(long_run_data(build(series()))["before"])
+        page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
+        self.assertIn('<svg id="long-lines" role="img"></svg>\n    <p class="note" id="long-before" hidden></p>', page, "right under the graph")
 
     def test_a_fall_is_written_with_a_minus_sign_and_its_months(self):
         falling = series(stocks_step=0.99)

@@ -46,6 +46,21 @@ def joined(series):
     return months, {name: [START * levels[month] / levels[months[0]] for month in months] for name, levels in found.items()}
 
 
+def fall_before(levels):
+    """The S&P 500's worst fall before the lines start, with the month it was back at its old high. None when the history
+    starts no earlier, or when a fall since then was deeper, since the graph then shows the worst one itself."""
+    months = sorted(levels)
+    values = [levels[month] for month in months]
+    count = sum(month <= FROM for month in months)
+    if count < 2:
+        return None
+    worst = worst_fall(months[:count], values[:count])
+    if not worst["from"] or worst["fall"] >= worst_fall(months[count - 1:], values[count - 1:])["fall"]:
+        return None
+    high = levels[worst["from"]]
+    return {**worst, "back": next((month for month in months if month > worst["to"] and levels[month] >= high), None)}
+
+
 def per_year(ratio, months):
     return ratio ** (12 / months) - 1
 
@@ -134,6 +149,7 @@ def build(series):
         "lines": [{"id": name, "label": LABELS[name], "values": [round(value, 2) for value in lines[name]]} for name in PARTS],
         "stats": {name: stats(months, lines[name], rise) for name in PARTS},
         "inflation": rise,
+        "before": fall_before(with_dividends(series["sp500"]["months"])),
         "spans": table_spans(months, lines),
         "ahead": {"spans": len(tens["gold"]), "gold_ahead": sum(gold > stocks for gold, stocks in zip(tens["gold"], tens["sp500"])),
                   "years": round((len(months) - 1) / 12, 1)},

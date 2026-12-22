@@ -4,6 +4,7 @@ Show how the S&P 500 and gold grew since 1970, month by month in dollars, and wh
 
 - **What it is:** background on markets, not on the user's money. So on a page with an Insight tab the card stands there, after the scenarios, and on a page without one above the gain lines. It shows no made-up investment, such as what €100 became: the axis says how many times its value at the start each line reached, so 2× is doubled.
 - **One start only.** The user had a second start, 2001 in euros with world stocks and an 80/20 mix, taken out on 22 Dec 2026. Don't add it back unasked. World stocks can't join the start of 1970: MSCI gives their monthly history for free only from the end of 2000, and refuses scripts on the pages that go further.
+- **No start before 1970:** governments set gold's price then: $20.67 an ounce until 1933, and $35 from 1934 until August 1971. Its line would be flat with one jump, and show the law rather than a market. The S&P 500's own history does go further, so one sentence under the graph names its worst fall from before.
 - **Not advice:** it describes the past in general, never what one person should buy, sell or hold. The page says it is not a forecast.
 - **In dollars:** there was no euro before 1999. The page says that an investor in euros also gains or loses on the dollar.
 
@@ -39,6 +40,7 @@ python3 scripts/long_run.py build .personal-finance/long-run/long-run-series.jso
 - **A year:** the yearly rate that gives the whole change. Example: 4× over 20 years is 7.2% a year.
 - **A year, after inflation:** the return a year less the rise in US consumer prices over the same months, so what the money can buy. Example: 7.1% a year with prices up 2% a year is 5% a year. While the newest price index is not out, both end at the month it reaches, and the page names that month.
 - **Worst fall:** the largest drop from a high to a later low, with both months.
+- **The worst fall before the graph:** the S&P 500's largest fall between January 1871 and December 1969, with dividends and before inflation, and the year it was back at its old high. It stands in one sentence under the graph, so the graph doesn't make stocks look safer than their full history: "Before this graph starts, US stocks fell 82% from 1929 to 1932, and took until 1945 to recover." When a fall since 1970 is deeper, the sentence goes, since the graph then shows the worst one itself. The S&P 500 has had 500 companies only since 1957, so Shiller's earlier months come from smaller indexes, and the sentence says "US stocks".
 - **Longest below an earlier high:** the most months in a row below a high, from the high's month to the month that passed it, or "not back yet".
 - **10-year stretches:** the return a year over every 10 years that start at a month's end: the worst, the typical one, which is the middle of them all (the median), and the best. They say more than one start date does. A second table shows 10 years at a time from the start, then the latest 10 years.
 - **Gold ahead:** in how many of those stretches gold ended above the S&P 500. They overlap, so 57 years hold only about 5.7 separate 10-year periods, and the page says so.

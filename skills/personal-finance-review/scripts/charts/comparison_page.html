@@ -181,6 +181,7 @@
     <div class="legend" id="long-legend"></div>
     <p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>
     <svg id="long-lines" role="img"></svg>
+    <p class="note" id="long-before" hidden></p>
     <h3 class="long-sub">What was happening then</h3>
     <p class="note">The biggest rises and falls over 12 months, picked by a rule. The notes say what went on at the time. That isn't proof of the cause, and a similar event doesn't always move prices the same way.</p>
     <ol class="long-moves" id="long-moves"></ol>
@@ -587,6 +588,8 @@ function showLongRun() {
   card.hidden = false;
   document.getElementById("long-title").textContent = run.title;
   document.getElementById("long-subtitle").textContent = run.subtitle;
+  document.getElementById("long-before").textContent = run.before ?? "";
+  document.getElementById("long-before").hidden = !run.before;
   fillLongTable("long-table", run.head, run.rows);
   fillLongTable("long-spans", run.spans_head, run.spans);
   document.getElementById("long-ahead").textContent = run.ahead;

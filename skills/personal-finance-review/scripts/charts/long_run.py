@@ -68,6 +68,14 @@ def ahead_text(ahead):
             f"of the S&P 500 in {ahead['gold_ahead']}. The stretches overlap, so {ahead['years']:g} years hold only about {ahead['years'] / 10:.1f} separate 10-year periods.")
 
 
+def before_text(fall):
+    """The worst fall from before the graph starts, so that the graph doesn't make stocks look safer than their full history."""
+    if not fall:
+        return None
+    back = f", and took until {fall['back'][:4]} to recover" if fall["back"] else ""
+    return f"Before this graph starts, US stocks fell {abs(100 * fall['fall']):.0f}% from {fall['from'][:4]} to {fall['to'][:4]}{back}."
+
+
 def signed(value):
     return (MINUS if value < 0 else "+") + f"{abs(100 * value):.0f}%"
 
@@ -95,6 +103,7 @@ def long_run_data(result):
         "months": result["months"],
         "series": [{**named(line), "id": line["id"], "values": line["values"],
                     "legend": f"{line['label']}, {percent(found[line['id']]['per_year'])} a year"} for line in lines],
+        "before": before_text(result.get("before")),
         "head": ["", *map(named, lines)],
         "rows": figures([found[line["id"]] for line in lines]),
         "spans_head": ["10 years", *map(named, lines)],

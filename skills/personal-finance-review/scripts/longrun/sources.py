@@ -12,7 +12,6 @@ from valuation.sources import SHILLER_PAGE, get, number, shiller_cells
 WORLD_BANK_PAGE = "https://www.worldbank.org/en/research/commodity-markets"
 WORLD_BANK_FILE = re.compile(r'https://thedocs\.worldbank\.org/[^"\'\s<>]+/CMO-Historical-Data-Monthly\.xlsx')
 MONTH = re.compile(r"\d{4}M\d{2}")
-SP500_FROM = "1960-01"  # the first month the World Bank has a gold price for
 NEEDS = "uv run --with openpyxl --with truststore --with xlrd"
 SOURCES = {
     "gold": {"what": "Gold: the World Bank's monthly average price in dollars (its Pink Sheet)", "source": WORLD_BANK_PAGE},
@@ -54,10 +53,9 @@ def sp500_rows(cells):
             continue
         year = int(stamp)
         found.append({"month": f"{year}-{round((stamp - year) * 100):02d}", "price": number(cell[1]), "dividend": number(cell[2]), "cpi": number(cell[4])})
-    found = [row for row in found[:-1] if row["month"] >= SP500_FROM]
-    if not found:
+    if len(found) < 2:
         raise InputError("Shiller's file has no months of the S&P 500")
-    return found
+    return found[:-1]
 
 
 def sheet_rows(content):
