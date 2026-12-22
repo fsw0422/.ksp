@@ -1,24 +1,25 @@
-"""What 100 put in once became, month by month, before the investor's own tax and fund costs, from two starts: world stocks,
+"""How stocks and gold grew, month by month, before the investor's own tax and fund costs, from two starts: world stocks,
 the S&P 500, gold and a mix of 80% world stocks and 20% gold since 2001 in euros, and the S&P 500 and gold since 1970 in
-dollars. The mix is set back to 80/20 each December. It describes the past in general, never what one person should buy
+dollars. Every line starts at 100. The mix is set back to 80/20 each December. It describes the past in general, never what one person should buy
 or sell."""
 
 from statistics import median
 
 from finance_checks import InputError
+from .moves import saved_notes, view_moves
 
 MIX = 0.8  # world stocks' share of the mix
 SPAN = 120  # months in a 10-year span
 START = 100.0
-PAY = 100.0  # paid in at each month's end, where a view also shows monthly payments
 US_TAX = 0.3  # the US tax on dividends that MSCI takes off in its net indexes, for an investor without a tax treaty
 PARTS = ("stocks", "gold", "rates", "sp500", "prices")
 STOCKS = ("stocks", "sp500")  # the lines that gold is counted against
+MOVED = ("sp500", "gold")  # the lines whose strongest and weakest 12 months are marked
 WORLD, SP500, GOLD = ("stocks", "World stocks", {"stocks": 1.0}), ("sp500", "S&P 500", {"sp500": 1.0}), ("gold", "Gold", {"gold": 1.0})
 VIEWS = (  # a line is its id, its name, and the shares of what it holds
-    {"id": "world", "currency": "EUR", "needs": ("stocks", "sp500", "gold", "rates", "prices"), "dividends_kept": 1 - US_TAX, "monthly": False,
+    {"id": "world", "currency": "EUR", "needs": ("stocks", "sp500", "gold", "rates", "prices"), "dividends_kept": 1 - US_TAX,
      "lines": (WORLD, SP500, GOLD, ("mix", "80% world stocks, 20% gold", {"stocks": MIX, "gold": 1 - MIX}))},
-    {"id": "sp500", "currency": "USD", "needs": ("sp500", "gold"), "from": "1969-12", "dividends_kept": 1.0, "monthly": True,
+    {"id": "sp500", "currency": "USD", "needs": ("sp500", "gold"), "from": "1969-12", "dividends_kept": 1.0,
      "lines": (SP500, GOLD)},
 )
 
@@ -68,15 +69,13 @@ def consumer_prices(series, view):
     return {row["month"]: row["cpi"] for row in series["sp500"]["months"] if row.get("cpi")}
 
 
-def growth(rows, shares, pay=0.0):
-    """What 100 became at each month's end, split into these shares, such as {"stocks": 0.8, "gold": 0.2}, and set back to
-    them each December. With pay, nothing is put in at the start: that much is paid in at each month's end but the last."""
-    held, found = {name: 0.0 if pay else START * share for name, share in shares.items()}, []
+def growth(rows, shares):
+    """The level at each month's end, from 100, split into these shares, such as {"stocks": 0.8, "gold": 0.2}, and set back
+    to them each December."""
+    held, found = {name: START * share for name, share in shares.items()}, []
     for at, (month, levels) in enumerate(rows):
         if at:
             held = {name: value * levels[name] / rows[at - 1][1][name] for name, value in held.items()}
-        if at < len(rows) - 1:
-            held = {name: value + pay * shares[name] for name, value in held.items()}
         found.append(sum(held.values()))
         if month.endswith("-12"):
             held = {name: share * found[-1] for name, share in shares.items()}
@@ -85,16 +84,6 @@ def growth(rows, shares, pay=0.0):
 
 def per_year(ratio, months):
     return ratio ** (12 / months) - 1
-
-
-def paid_return(value, count):
-    """The return a year that turns this many monthly payments into the value, each payment counted from its own month."""
-    low, high = -0.99, 10.0
-    for _ in range(100):
-        rate = (low + high) / 2
-        worth = sum(PAY * (1 + rate) ** (months / 12) for months in range(1, count + 1))
-        low, high = (rate, high) if worth < value else (low, rate)
-    return rate
 
 
 def worst_fall(months, values):
@@ -141,7 +130,7 @@ def after_inflation(months, values, rise):
 def stats(months, values, rise):
     found = spans(values)
     low, high = min(range(len(found)), key=found.__getitem__), max(range(len(found)), key=found.__getitem__)
-    return {"became": round(values[-1], 2), "per_year": per_year(values[-1] / values[0], len(values) - 1),
+    return {"per_year": per_year(values[-1] / values[0], len(values) - 1),
             "after_inflation": after_inflation(months, values, rise),
             "worst_fall": worst_fall(months, values), "longest_below": longest_below(months, values),
             "spans": {"worst": found[low], "worst_from": months[low], "typical": median(found), "best": found[high], "best_from": months[high]}}
@@ -170,26 +159,17 @@ def table_spans(months, lines):
              "returns": {line["id"]: per_year(line["exact"][at + SPAN] / line["exact"][at], SPAN) for line in lines}} for at in starts]
 
 
-def monthly(rows, lines):
-    """The same amount paid in at each month's end: what each line became, its return a year on the money paid in, and in
-    how many 10-year spans of such payments gold came out ahead of stocks."""
-    count = len(rows) - 1
-    values = {key: growth(rows, shares, PAY)[-1] for key, _, shares in lines}
-    stocks = next(shares for key, _, shares in lines if key in STOCKS)
-    tens = [rows[at:at + SPAN + 1] for at in range(len(rows) - SPAN)]
-    return {"pay": PAY, "paid": PAY * count,
-            "lines": {key: {"value": round(value, 2), "per_year": paid_return(value, count)} for key, value in values.items()},
-            "ahead": {"spans": len(tens), "gold_ahead": sum(1 for ten in tens if growth(ten, GOLD[2], PAY)[-1] > growth(ten, stocks, PAY)[-1])}}
-
-
 def view_result(series, view):
-    """One view's lines, each line's figures, the 10-year spans, and how often gold came out ahead of each kind of stocks."""
+    """One view's lines, each line's figures, the 10-year spans, how often gold came out ahead of each kind of stocks, and the
+    strongest and weakest 12 months with their notes."""
     rows = joined(series, view)
     months = [row[0] for row in rows]
     rise = inflation(months, consumer_prices(series, view))
     lines = [{"id": key, "label": label, "exact": growth(rows, shares)} for key, label, shares in view["lines"]]
     tens = {line["id"]: spans(line["exact"]) for line in lines}
     ahead = {key: sum(gold > stocks for gold, stocks in zip(tens["gold"], tens[key])) for key in STOCKS if key in tens}
+    rates = {row["month"]: row["rate"] for row in series["rates"]["months"]} if view["currency"] == "EUR" else None
+    marked = view_moves(months, {line["id"]: line["exact"] for line in lines if line["id"] in MOVED}, saved_notes(), rates)
     guessed = [row["month"] for row in series["sp500"]["months"] if row["dividend"] is None and row["month"] in months]
     return {
         "id": view["id"], "currency": view["currency"], "start": months[0], "end": months[-1], "months": months,
@@ -198,7 +178,7 @@ def view_result(series, view):
         "inflation": rise,
         "spans": table_spans(months, lines),
         "ahead": {"spans": len(tens["gold"]), "gold_ahead": ahead, "years": round((len(months) - 1) / 12, 1)},
-        **({"monthly": monthly(rows, view["lines"])} if view["monthly"] else {}),
+        "moves": marked,
         "dividends_guessed": guessed,
         "sources": [{"what": series[name]["what"], "source": series[name]["source"], **({"file": series[name]["file"]} if series[name].get("file") else {}),
                      "newest": series[name]["months"][-1]["month"]} for name in view["needs"]],

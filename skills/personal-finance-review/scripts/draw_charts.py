@@ -21,7 +21,7 @@ It needs matplotlib, which uv installs for the run. The result decides the chart
 - an outlook (macro_outlook.py): the page insight.html and no pictures: kinds of assets ranked across scenarios, with
   the odds, the lines the check watches and the facts. With --insight outlook.json, a comparison's page
   gets two tabs at the very top instead, Portfolio and Insight. With --long-run long-run.json, a comparison's page
-  shows world stocks, the S&P 500, gold and an 80/20 mix over the long run above the gain lines.
+  shows world stocks, the S&P 500, gold and an 80/20 mix over the long run, on the Insight tab when it has one.
 Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
 """
 
@@ -46,8 +46,8 @@ def main(argv=None):
                                          "above the tabs of a comparison's page")
     parser.add_argument("--insight", help="An outlook result (macro_outlook.py): adds the Portfolio and Insight tabs at the "
                                           "very top of a comparison's page")
-    parser.add_argument("--long-run", help="A result of long_run.py build: adds stocks and gold over the long run above the "
-                                           "gain lines of a comparison's page")
+    parser.add_argument("--long-run", help="A result of long_run.py build: adds stocks and gold over the long run to a "
+                                           "comparison's page, on its Insight tab when it has one")
     args = parser.parse_args(argv)
     try:
         result = json.loads(Path(args.result).expanduser().read_text(encoding="utf-8"))

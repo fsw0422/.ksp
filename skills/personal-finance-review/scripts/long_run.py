@@ -8,8 +8,9 @@ world stocks and 20% gold since 2001 in euros, and the S&P 500 and gold since 19
 fetch downloads MSCI ACWI with net dividends in euros, the World Bank's gold price, the ECB's euro rate and euro-area
 consumer prices, and Shiller's S&P 500 prices and dividends with US consumer prices. With --keep-current it fetches only
 the sources whose saved months do not reach last month, so a weekday run can call it every day. A source that fails keeps its saved months, marked with the reason, and the
-exit code is 3. build works out each view's lines and figures and never looks anything up; draw_charts.py --long-run
-shows them above the gain lines. It describes the past in general, never what one person should buy or sell. See
+exit code is 3. build works out each view's lines, figures, and strongest and weakest 12 months with the notes in
+longrun/events.json. It never looks anything up, and names the periods that have no note yet. draw_charts.py --long-run
+shows them on the Insight tab, or above the gain lines of a page without one. It describes the past in general, never what one person should buy or sell. See
 references/long-run.md.
 """
 
@@ -74,7 +75,11 @@ def main(argv=None):
     try:
         if args.command == "fetch":
             return fetch(args.output, date.fromisoformat(args.today) if args.today else date.today(), args.keep_current)
-        checks.emit(build(json.loads(Path(args.series).expanduser().read_text(encoding="utf-8"))), args.output)
+        result = build(json.loads(Path(args.series).expanduser().read_text(encoding="utf-8")))
+        checks.emit(result, args.output)
+        bare = [f"{move['line']} {move['from']} to {move['to']}" for view in result["views"] for move in view["moves"] if not move["note"]]
+        if bare:
+            sys.stderr.write(json.dumps({"without_note": bare}) + "\n")
         return 0
     except (InputError, OSError, ValueError, KeyError) as exc:
         sys.stderr.write(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False) + "\n")

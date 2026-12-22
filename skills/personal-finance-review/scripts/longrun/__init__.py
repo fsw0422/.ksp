@@ -1,2 +1,2 @@
-"""World stocks and gold over the long run, in euros: their first-hand histories, and what €100 put in at the start became.
-See references/long-run.md."""
+"""Stocks and gold over the long run: their first-hand histories, each start's lines and figures, and their strongest and
+weakest 12 months with a note on what was happening then."""

@@ -147,7 +147,7 @@ Then fetch and rate the market valuation, as [market-valuation.md](market-valuat
 
 ### 4. Stocks and gold over the long run, once a month
 
-Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after the others, and the euro area's price index comes around the middle of the month; until then the graph ends at the last month all its lines have, and the figures after inflation at the last price index. Exit code 3 means a source failed and kept its saved months: go on, and report it.
+Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after the others, and the euro area's price index comes around the middle of the month; until then the graph ends at the last month all its lines have, and the figures after inflation at the last price index. Exit code 3 means a source failed and kept its saved months: go on, and report it. When `build` names a period as `without_note`, report it too, and write no note.
 
 ### 5. Draw, update, report
 

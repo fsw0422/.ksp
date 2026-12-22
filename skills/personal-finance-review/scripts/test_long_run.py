@@ -8,7 +8,8 @@ import unittest
 
 from finance_checks import InputError
 from long_run import behind, kept, last_month
-from longrun.model import PARTS, VIEWS, after_inflation, build, growth, inflation, joined, longest_below, next_month, paid_return, span_label, with_dividends, worst_fall
+from longrun.model import PARTS, VIEWS, after_inflation, build, growth, inflation, joined, longest_below, next_month, span_label, with_dividends, worst_fall
+from longrun.moves import moves, noted, saved_notes, view_moves
 from longrun.sources import gold_rows, msci_rows, sp500_rows, world_bank_file
 from charts.long_run import duration, long_run_data
 
@@ -91,14 +92,6 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(InputError, "No consumer prices from 2030-12 on; fetch again"):
             inflation(months, {"2031-06": 100.0})
 
-    def test_monthly_payments_count_each_payment_from_its_own_month(self):
-        rows = [(month, {"stocks": stocks, "gold": 10}) for month, stocks in (("2030-01", 100), ("2030-02", 200), ("2030-03", 200))]
-        self.assertEqual(growth(rows, {"stocks": 1.0}, 100.0), [100.0, 300.0, 300.0], "paid at the first two month ends, never at the last")
-        self.assertEqual(growth(rows, {"gold": 1.0}, 100.0), [100.0, 200.0, 200.0])
-        self.assertAlmostEqual(paid_return(200.0, 2), 0.0, places=9)
-        steady = sum(100 * 1.01 ** months for months in range(1, 25))
-        self.assertAlmostEqual(paid_return(steady, 24), 1.01 ** 12 - 1, places=9)
-
     def test_the_worst_fall_and_the_longest_stretch_below_a_high(self):
         months = months_from("2030-01", 7)
         values = [100, 120, 90, 60, 110, 125, 100]
@@ -123,7 +116,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual([span["label"] for span in result["spans"]], ["2031–2040", "2032–2041"], "one after the other, then the latest 10 years")
         self.assertEqual((result["start"], result["end"], result["stale"]), ("2030-12", "2041-12", []))
         self.assertEqual(result["sources"][2]["file"], "https://example.com/gold.xlsx")
-        self.assertNotIn("monthly", result)
 
     def test_the_typical_10_years_are_the_middle_ones(self):
         found = series(count=123)  # three spans, whose gold ends at 2, 8 and 4 times its start
@@ -134,7 +126,7 @@ class ModelTests(unittest.TestCase):
         gold = build(found)["views"][0]["stats"]["gold"]["spans"]
         self.assertEqual([round(gold[key], 6) for key in ("worst", "typical", "best")], [round(ratio ** 0.1 - 1, 6) for ratio in (2, 4, 8)])
 
-    def test_the_sp500_view_is_in_dollars_with_monthly_payments(self):
+    def test_the_sp500_view_is_in_dollars(self):
         found = series()
         found["sp500"]["months"][-1]["dividend"] = None
         result = build(found)
@@ -146,10 +138,6 @@ class ModelTests(unittest.TestCase):
         self.assertAlmostEqual(view["stats"]["gold"]["after_inflation"], (1.005 / 1.003) ** 12 - 1, msg="less US prices")
         self.assertEqual(view["dividends_guessed"], ["2041-12"])
         self.assertEqual([item["what"] for item in view["sources"]], ["S&P 500", "Gold"])
-        paid = view["monthly"]
-        self.assertEqual((paid["pay"], paid["paid"], paid["ahead"]), (100.0, 13200.0, {"spans": 13, "gold_ahead": 0}))
-        self.assertAlmostEqual(paid["lines"]["sp500"]["per_year"], 1.01 ** 12 - 1, places=9)
-        self.assertEqual(paid["lines"]["sp500"]["value"], round(sum(100 * 1.01 ** months for months in range(1, 133)), 2))
 
     def test_a_view_starts_no_earlier_than_its_first_month(self):
         early = series(first="1960-01", count=260)
@@ -163,6 +151,49 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(result["left_out"], [{"id": "world", "why": "stocks: no months; fetch again (OSError('down'))"}])
         with self.assertRaisesRegex(InputError, "stocks: no months; fetch again .missing.; sp500: no months"):
             build({"fetched_on": "2041-12-21"})
+
+
+NOTE = {"line": "gold", "way": "up", "from": "2031-01", "to": "2032-01", "what": "A made-up event.", "by": "Example", "source": "https://example.com/note"}
+
+
+class MoveTests(unittest.TestCase):
+    def test_the_largest_rises_and_falls_are_picked_without_overlap_and_small_ones_left_out(self):
+        months = months_from("2030-01", 49)
+        # flat, then a rise by half, a fall by a third and a rise of 5%, each within one month
+        values = [100.0] * 6 + [150.0] * 18 + [100.0] * 18 + [105.0] * 7
+        found = moves(months, values)
+        self.assertEqual([round(move["change"], 4) for move in found], [0.5, -0.3333], "5% is too small, and each move counts once")
+        self.assertTrue(all(next_month(move["from"])[:4] <= move["to"][:4] for move in found))
+        self.assertEqual(moves(months[:12], values[:12]), [], "less than 12 months")
+
+    def test_at_most_four_rises_and_four_falls_are_shown(self):
+        months = months_from("2030-01", 241)
+        values = [200.0 if at // 12 % 2 else 100.0 for at in range(241)]
+        found = moves(months, values)
+        self.assertEqual((sum(move["change"] > 0 for move in found), sum(move["change"] < 0 for move in found)), (4, 4))
+        self.assertEqual([move["from"] for move in found], sorted(move["from"] for move in found))
+
+    def test_a_note_belongs_to_its_line_its_direction_and_at_least_six_shared_months(self):
+        move = {"from": "2031-04", "to": "2032-04", "change": 0.4}
+        self.assertEqual(noted("gold", move, [NOTE])["note"], {"what": "A made-up event.", "by": "Example", "source": "https://example.com/note"})
+        nearer = {**NOTE, "from": "2031-03", "to": "2032-03", "what": "Nearer."}
+        self.assertEqual(noted("gold", move, [NOTE, nearer])["note"]["what"], "Nearer.")
+        self.assertIsNone(noted("sp500", move, [NOTE])["note"])
+        self.assertIsNone(noted("gold", {**move, "change": -0.4}, [NOTE])["note"])
+        self.assertIsNone(noted("gold", {**move, "from": "2031-08", "to": "2032-08"}, [NOTE])["note"], "five months in common")
+
+    def test_a_move_in_euros_also_says_its_change_in_dollars(self):
+        months = months_from("2031-01", 13)
+        found = view_moves(months, {"gold": [100.0] * 12 + [150.0]}, [NOTE], {month: 1.25 if month < "2032-01" else 1.0 for month in months})
+        self.assertAlmostEqual(found[0]["in_dollars"], 0.2, msg="150 euros at $1.00 against 100 at $1.25")
+        self.assertNotIn("in_dollars", view_moves(months, {"gold": [100.0] * 12 + [150.0]}, [])[0])
+
+    def test_every_saved_note_has_a_period_a_source_and_a_line_that_is_marked(self):
+        for note in saved_notes():
+            self.assertTrue(note["what"] and note["by"] and note["source"].startswith("https://"), note)
+            self.assertIn((note["line"], note["way"]), {(line, way) for line in ("gold", "sp500") for way in ("up", "down")})
+            self.assertRegex(note["from"] + note["to"], r"^\d{4}-\d\d\d{4}-\d\d$")
+            self.assertLess(note["from"], note["to"])
 
 
 class SourceTests(unittest.TestCase):
@@ -221,8 +252,8 @@ class CardTests(unittest.TestCase):
         result = build(series())
         result["views"][0]["stale"] = [{"what": "Gold", "failed": "OSError('down') on 2042-01-05; months kept from 2041-12-21"}]
         data = long_run_data(result)["views"][0]
-        self.assertEqual((data["title"], data["tab"], data["symbol"], data["monthly"]), ("World stocks, S&P 500 and gold since 2031", "Since 2031 (€)", "€", None))
-        self.assertIn("What €100 put in at the end of Dec 2030 became, in euros, month by month to Dec 2041, with dividends.", data["subtitle"])
+        self.assertEqual((data["title"], data["tab"]), ("World stocks, S&P 500 and gold since 2031", "Since 2031 (€)"))
+        self.assertIn("Each line's value against its own at the end of Dec 2030, in euros, month by month to Dec 2041, with dividends: 2× is doubled.", data["subtitle"])
         self.assertEqual(data["series"][0]["legend"], "World stocks, 12.7% a year")
         names = [(item["label"], item["color"]) for item in data["series"]]
         self.assertEqual([item["label"] for item in data["series"]], ["World stocks", "S&P 500", "Gold", "80% world stocks, 20% gold"])
@@ -230,7 +261,7 @@ class CardTests(unittest.TestCase):
         for head in (data["head"], data["spans_head"]):
             self.assertEqual([(item["label"], item["color"]) for item in head[1:]], names, "a column for each line")
         self.assertEqual([(row["label"], row["cells"][0]) for row in data["rows"]], [
-            ("€100 became", "€372"), ("A year", "12.7%"), ("A year, after inflation", "10.0%"), ("Worst 10 years, a year", "12.7%"),
+            ("A year", "12.7%"), ("A year, after inflation", "10.0%"), ("Worst 10 years, a year", "12.7%"),
             ("Typical 10 years, a year", "12.7%"), ("Best 10 years, a year", "12.7%"), ("Worst fall", "No fall"),
             ("Longest below an earlier high", "Never below an earlier high")])
         self.assertIn("One 10-year stretch starts at each month's end, 13 in all, and the typical one is their middle.", data["ahead"])
@@ -245,24 +276,30 @@ class CardTests(unittest.TestCase):
         with self.assertRaisesRegex(InputError, "of an earlier version; run long_run.py fetch and build again"):
             long_run_data({"kind": "long_run", "lines": []})
         old = build(series())
-        del old["views"][1]["inflation"]
+        del old["views"][1]["moves"]
         with self.assertRaisesRegex(InputError, "run long_run.py fetch and build again"):
             long_run_data(old)
 
-    def test_the_sp500_view_is_in_dollars_and_shows_the_monthly_payments(self):
+    def test_the_sp500_view_is_in_dollars(self):
         found = series()
         found["sp500"]["months"][-2]["dividend"] = found["sp500"]["months"][-1]["dividend"] = None
         data = long_run_data(build(found))["views"][1]
-        self.assertEqual((data["title"], data["tab"], data["symbol"]), ("S&P 500 and gold since 2031", "Since 2031 ($)", "$"))
-        self.assertIn("What $100 put in at the end of Dec 2030 became, in dollars, month by month to Dec 2041, with dividends.", data["subtitle"])
-        self.assertEqual((data["head"][1]["label"], data["rows"][0]["label"], data["rows"][0]["cells"][0]), ("S&P 500", "$100 became", "$372"))
+        self.assertEqual((data["title"], data["tab"]), ("S&P 500 and gold since 2031", "Since 2031 ($)"))
+        self.assertIn("at the end of Dec 2030, in dollars, month by month to Dec 2041", data["subtitle"])
+        self.assertEqual((data["head"][1]["label"], data["rows"][0]["label"], data["rows"][0]["cells"][0]), ("S&P 500", "A year", "12.7%"))
         self.assertIn("Gold came out ahead of the S&P 500 in 0.", data["ahead"])
         self.assertIn("After inflation: US consumer prices rose 3.7% a year to Dec 2041.", data["notes"])
-        paid = data["monthly"]
-        self.assertEqual((paid["title"], paid["head"]), ("$100 paid in at each month's end", ["", "Paid in", "Became", "A year, on the money paid in"]))
-        self.assertEqual(paid["rows"][0]["cells"], ["$13,200", "$27,461", "12.7%"])
-        self.assertIn("gold came out ahead of the S&P 500 in 0 of 13 10-year stretches", paid["note"])
         self.assertIn("The dividends from Nov 2041 on are not out yet, so the last ones known are used.", data["notes"])
+
+    def test_a_numbered_row_has_its_change_its_months_and_its_note_or_says_it_has_none(self):
+        found = build(series(stocks_step=1.0, gold_step=1.02))
+        rows = long_run_data(found)["views"][0]["moves"]
+        self.assertEqual([row["number"] for row in rows], [1, 2, 3, 4])
+        self.assertEqual((rows[0]["label"], rows[0]["change"], rows[0]["up"], rows[0]["what"], rows[0]["url"]), ("Gold", "+27%", True, "No checked note yet.", None))
+        self.assertRegex(rows[0]["months"], r"^\w{3} \d{4} to \w{3} \d{4}\. In dollars: \+27%\.$")
+        found["views"][0]["moves"][0]["note"] = {"what": "A made-up event.", "by": "Example", "source": "https://example.com/note"}
+        row = long_run_data(found)["views"][0]["moves"][0]
+        self.assertEqual((row["what"], row["by"], row["url"]), ("A made-up event.", "Example", "https://example.com/note"))
 
     def test_a_view_that_was_left_out_is_named_in_the_notes(self):
         found = series()
@@ -292,7 +329,9 @@ class CardTests(unittest.TestCase):
         self.assertLess(html.index('id="long-run"'), html.index('aria-label="Gain over time"'))
         self.assertIn('<ul class="note long-sources" id="long-sources"></ul>', html, "one source on each line")
         self.assertIn('id="long-views" role="group"', html, "the switch between the starts")
-        self.assertIn('<table class="long-table" id="long-monthly"></table>', html)
+        self.assertNotIn("long-monthly", html, "no made-up investment, only the lines")
+        self.assertIn('<ol class="long-moves" id="long-moves"></ol>', html)
+        self.assertIn('aria-label="Each kind in each scenario"', (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8"), "the card goes after this one on a page with an Insight tab")
         self.assertIn(".long-table th:first-child, .long-table td:first-child { position: sticky; left: 0;", html, "the figures' names stay in place on a phone")
 
     def test_the_page_script_names_each_function_once(self):

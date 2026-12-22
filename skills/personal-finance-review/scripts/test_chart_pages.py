@@ -259,10 +259,12 @@ class ComparisonPageTests(unittest.TestCase):
         lines = page[page.index("function drawLines("):page.index("let clearLong")]
         long_run = page[page.index("function drawLongRun("):page.index("function fillLongTable(")]
         for which, script in (("lines", lines), ("long", long_run)):
-            self.assertIn(f'chosen.{which} = chosen.{which} === at ? null : at; showChosen("{which}", groups, dots, keys, guide);', script, "a second click shows all again")
+            self.assertIn(f"chosen.{which} = chosen.{which} === at ? null : at;", script, "a second click shows all again")
+            self.assertIn(f'showChosen("{which}", groups, dots, keys, guide);', script)
             self.assertIn("legendKey(legend, ", script)
             self.assertIn("chooseByMouse(hit, ", script)
-            self.assertIn(f'showChosen("{which}", groups, dots, keys, guide);\n}}', script, "a redraw keeps the chosen line")
+        self.assertIn('showChosen("lines", groups, dots, keys, guide);\n}', lines, "a redraw keeps the chosen line")
+        self.assertIn("  show();\n}", long_run, "a redraw keeps the chosen line, its numbers and its rows")
         self.assertIn("svg .faded { opacity: 0.22; }", page)
         self.assertEqual(page.count('<p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>'), 2)
         self.assertIn("if (at !== null) front.before(groups[at]);", page, "the chosen line is drawn over the others")
