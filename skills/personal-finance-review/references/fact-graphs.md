@@ -71,6 +71,7 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 
 ## How a graph reads
 
-- The line above it always gives the newest figure. Moving over the graph, tapping it, or the arrow keys on it show any other in a small box beside its point.
+- The newest figure stands at the end of the line, with its unit, and its day under the graph. Moving over the graph, tapping it, or the arrow keys on it show any other in a small box beside its point.
+- Only a graph with two series has a line above it: which color is which.
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

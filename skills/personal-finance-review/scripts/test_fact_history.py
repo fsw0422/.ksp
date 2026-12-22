@@ -172,10 +172,11 @@ class ViewTests(unittest.TestCase):
         self.assertIn("graph.sources.flatMap((url, index) => [index ? \" · \" : \"\", source(url)])", graphs)
         self.assertTrue(re.search(r'addEventListener\("keydown"', graphs))
 
-    def test_a_figure_under_the_pointer_shows_beside_its_point_and_the_line_on_top_stays(self):
+    def test_the_newest_figure_stands_at_its_point_and_any_other_shows_beside_its_own(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
-        self.assertIn('tip.replaceChildren(dayOf(periods[index]), ...figures("div", periods[index]))', graphs)
-        self.assertNotIn("read.replaceChildren", graphs)
+        self.assertIn('tip.replaceChildren(dayOf(periods[index]), ...figures(periods[index]))', graphs)
+        self.assertIn("...endLabels()", graphs)
+        self.assertIn('several ? h("div", { class: "in-graph-keys" }', graphs)  # above a graph stands only which color is which
         self.assertIn('if (event.pointerType === "mouse") closeOwn();', graphs)  # a tap keeps the box open when the finger lifts
         self.assertIn('addEventListener("blur", closeOwn)', graphs)  # and a graph never closes the box of the next one
 

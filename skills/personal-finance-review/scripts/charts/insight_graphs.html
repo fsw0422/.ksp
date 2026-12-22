@@ -3,8 +3,7 @@
   .insight .in-graphs { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 6px 0 4px; }
   .insight .in-graph { flex: 1 1 min(440px, 100%); min-width: 0; }
   .insight .in-graph-title { font-size: 12px; font-weight: 600; line-height: 1.35; }
-  .insight .in-graph-read { display: flex; flex-wrap: wrap; gap: 0 12px; min-height: 18px; font-size: 12px; line-height: 1.5; color: var(--secondary); font-variant-numeric: tabular-nums; }
-  .insight .in-graph-read strong { color: var(--ink); font-weight: 600; }
+  .insight .in-graph-keys { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; line-height: 1.5; color: var(--secondary); }
   .insight .in-plot { position: relative; }
   .insight .in-tip { position: absolute; z-index: 2; pointer-events: none; padding: 5px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
                      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); font-size: 12px; line-height: 1.45; color: var(--secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -13,6 +12,7 @@
   .insight .in-graph svg { display: block; width: 100%; touch-action: pan-y; border-radius: 4px; }
   .insight .in-graph svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .insight .in-graph text { font-size: 11px; fill: var(--secondary); font-variant-numeric: tabular-nums; }
+  .insight .in-graph text.in-end { font-size: 12px; font-weight: 600; fill: var(--ink); stroke: var(--behind, var(--surface)); stroke-width: 3px; paint-order: stroke; }
   .insight .in-graph-note { font-size: 11px; line-height: 1.4; color: var(--secondary); }
   .insight .in-pie { display: flex; align-items: center; gap: 16px; }
   .insight .in-pie svg { width: 112px; flex: none; }
@@ -65,22 +65,37 @@ window.insightGraphs = function (h, whenText, source, colors) {
     const { marks, places } = marksFor(bars ? Math.min(0, ...shown) : Math.min(...shown), bars ? Math.max(0, ...shown) : Math.max(...shown));
     const [bottom, top] = [marks[0], marks.at(-1)], inside = (value) => Math.max(bottom, Math.min(top, value));  /* a figure beyond the limits stops at the edge */
     const first = Math.floor(moment(periods[0])), last = bars || periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(periods.at(-1));
-    let wide = 360;  /* in pixels, until the page gives the graph its room */
-    const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
+    let wide = 360, right = RIGHT, thick = 0;  /* in pixels: the graph, until the page gives it its room, its right margin, and a bar */
+    const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - right);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (HIGH - TOP - BOTTOM);
     const picture = svg("svg", { height: HIGH, tabindex: 0, role: "img",
       "aria-label": `${graph.title}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
+    /* The newest figures, written right of their points in a margin of their own, with the unit on a second line where the graph is narrow.
+       In a graph that goes on with a forecast, they stand above and below the points. */
+    const newestText = (one) => { const text = amount(graph, one.get(periods[newest])); return wide < 440 ? text.split(" ") : [text]; };
+    function endLabels() {
+      const time = x(moment(periods[newest])), ends = lookup.filter((one) => one.has(periods[newest])).map((one) => ({ lines: newestText(one), at: y(one.get(periods[newest])) })).sort((one, other) => one.at - other.at);
+      const label = (left, anchor, baseline, text) => svg("text", { class: "in-end", x: left, y: baseline, "text-anchor": anchor }, text);
+      if (graph.forecast_from) return ends.map(({ lines, at: height }, place) => label(time, "middle", place ? height + 18 : height - 9, lines.join(" ")));
+      const tall = 13 * Math.max(...ends.map(({ lines }) => lines.length)), push = ends.length > 1 ? Math.max(0, tall + 1 - (ends[1].at - ends[0].at)) / 2 : 0;
+      return ends.flatMap(({ lines, at: height }, place) => {
+        const middle = Math.max(tall / 2, Math.min(HIGH - BOTTOM - tall / 2, height + (place ? push : -push)));
+        return lines.map((text, line) => label(time + thick / 2 + 8, "start", middle + 4 + 13 * (line - (lines.length - 1) / 2), text));
+      });
+    }
     /* Draws everything at the width the graph has, so its text keeps its size. */
     function paint() {
+      right = graph.forecast_from ? RIGHT : 14 + 7 * Math.max(...lookup.filter((one) => one.has(periods[newest])).flatMap(newestText).map((text) => text.length));
       picture.setAttribute("viewBox", `0 0 ${wide} ${HIGH}`);
       picture.replaceChildren();
       for (const mark of marks) picture.append(
-        svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
+        svg("line", { x1: LEFT, x2: wide - right, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
         svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, markText(mark, places, Math.max(...marks.map(Math.abs)) >= 10000)));
-      const middle = periods.every((period) => period.length === 4), every = Math.ceil((last - first) * 44 / (wide - LEFT - RIGHT));
+      const middle = periods.every((period) => period.length === 4), every = Math.ceil((last - first) * 44 / (wide - LEFT - right));
       for (let year = first; year < last - 0.2; year += every) picture.append(svg("text", { x: middle ? x(year + 0.5) : x(year), y: HIGH - 5, "text-anchor": "middle" }, String(year)));
       if (bars) {
-        const slot = (x(last) - x(first)) / ((last - first) * (periods[0].length === 4 ? 1 : periods[0].includes("Q") ? 4 : 12)), thick = Math.max(1, Math.min(24, slot - 2));
+        const slot = (x(last) - x(first)) / ((last - first) * (periods[0].length === 4 ? 1 : periods[0].includes("Q") ? 4 : 12));
+        thick = Math.max(1, Math.min(24, slot - 2));
         for (const [period, value] of graph.series[0].points) picture.append(svg("rect", { x: x(moment(period)) - thick / 2, width: thick, y: Math.min(y(value), y(0)),
           height: Math.max(1, Math.abs(y(value) - y(0))), rx: Math.min(3, thick / 3), fill: colors[0] }));
       } else graph.series.forEach((one, at) => {
@@ -90,17 +105,17 @@ window.insightGraphs = function (h, whenText, source, colors) {
         picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
         if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
       });
-      picture.append(guide, ...(bars ? [] : dots));
+      picture.append(guide, ...(bars ? [] : dots), ...endLabels());
       mark(at);
     }
 
-    /* The line above the graph gives the newest figure. A box beside the point gives the one under the pointer. */
+    /* The graph gives its newest figure at the end of the line. A box beside the point gives the one under the pointer. */
     const lookup = graph.series.map((one) => new Map(one.points)), newest = graph.forecast_from ? Math.max(0, periods.indexOf(graph.forecast_from)) : periods.length - 1;
     const dayOf = (period) => when(period) + (graph.forecast_from && period >= graph.forecast_from ? ", forecast" : "");
-    const figures = (tag, period) => graph.series.map((one, place) => h(tag, {},
-      graph.series.length > 1 ? [h("span", { class: "in-key", style: `background: ${colors[place]}` }), one.label + " "] : null,
+    const several = graph.series.length > 1, key = (place) => h("span", { class: "in-key", style: `background: ${colors[place]}` });
+    const figures = (period) => graph.series.map((one, place) => h("div", {}, several ? [key(place), one.label + " "] : null,
       h("strong", {}, lookup[place].has(period) ? amount(graph, lookup[place].get(period)) : "no figure")));
-    const read = h("div", { class: "in-graph-read" }, h("span", {}, dayOf(periods[newest])), ...figures("span", periods[newest]));
+    const keys = several ? h("div", { class: "in-graph-keys" }, ...graph.series.map((one, place) => h("span", {}, key(place), one.label))) : null;
     const guide = svg("line", { y1: TOP, y2: HIGH - BOTTOM, stroke: "var(--secondary)", "stroke-width": 1, visibility: "hidden" });
     const dots = graph.series.map((_, at) => svg("circle", { r: 4, fill: colors[at], stroke: "var(--surface)", "stroke-width": 2 }));
     const tip = h("div", { class: "in-tip", "aria-live": "polite", hidden: "" }), plot = h("div", { class: "in-plot" }, picture, tip);
@@ -122,7 +137,7 @@ window.insightGraphs = function (h, whenText, source, colors) {
       open = { picture, hide };
       const [left, top] = mark(index);
       guide.setAttribute("visibility", "visible");
-      tip.replaceChildren(dayOf(periods[index]), ...figures("div", periods[index]));
+      tip.replaceChildren(dayOf(periods[index]), ...figures(periods[index]));
       tip.hidden = false;
       const [across, high] = [tip.offsetWidth, tip.offsetHeight], beside = left + 12 + across <= wide ? left + 12 : left - 12 - across >= 0 ? left - 12 - across : null;
       tip.style.left = `${beside ?? Math.max(0, Math.min(wide - across, left - across / 2))}px`;
@@ -158,8 +173,8 @@ window.insightGraphs = function (h, whenText, source, colors) {
     }).observe(plot);
     const off = graph.series.flatMap((one) => one.points).filter(([, value]) => value !== inside(value)).sort((one, other) => one[1] - other[1]);
     const ends = off.length ? [off[0], off.at(-1)].filter((point, index, list) => list.indexOf(point) === index).map(([period, value]) => `${amount(graph, value)} ${atTime(period)}`).join(" and ") : "";
-    const note = [graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
-    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), read, plot,
+    const note = [graph.forecast_from ? null : `Newest: ${when(periods[newest])}.`, graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
+    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), keys, plot,
       h("div", { class: "in-graph-note" }, note ? note + " " : "", ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 
