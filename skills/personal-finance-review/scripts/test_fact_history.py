@@ -238,12 +238,13 @@ class ViewTests(unittest.TestCase):
         self.assertIn('scroller.addEventListener("scroll"', graphs)
         self.assertIn("within(times[at]) ? at + step : times.findLastIndex(within)", graphs)  # the arrow keys start in the years on show
         self.assertIn("earlier = big ? Math.max(0, last - first - length) : 0;", graphs)
-        self.assertIn("earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Zoom goes back to ${since}. `", graphs)
+        self.assertIn("earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Enlarged, it goes back to ${since}. `", graphs)
         self.assertNotIn("in-scroll", graphs, "that class is the wide table's, which scrolls on a phone")
 
     def test_a_button_opens_a_graph_in_a_popup_with_all_its_years_on_one_scale(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertIn("popup.showModal();", graphs)
+        self.assertIn('"aria-label": `Enlarge: ${name}`, title: "Enlarge" }', graphs, "the button is an icon, so it needs a name in words")
         self.assertIn("if (big) view.years ??= Infinity;", graphs)
         self.assertIn("RANGES = [5, 10, 25, 50]", graphs)
         self.assertIn("percent = length > graph.percent_from - 1 && Math.min(...shown) > 0;", graphs, "a percent scale has no zero")

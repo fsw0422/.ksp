@@ -28,8 +28,10 @@
   .insight .in-picks button .in-key { background: #c3c8cf; }
   .insight .in-graph-note button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
   .insight .in-graph-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-  .insight .in-graph-head button, .insight .in-ranges button, .insight .in-zoom-close { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
-  .insight .in-graph-head button { margin-left: auto; }
+  .insight .in-ranges button, .insight .in-zoom-close { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  /* The icon that opens a graph big: the four corners of a square. */
+  .insight .in-graph-head button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--secondary); cursor: pointer; }
+  .insight .in-graph-head button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .insight .in-graph-head button:hover, .insight .in-ranges button:hover, .insight .in-zoom-close:hover { border-color: var(--secondary); color: var(--ink); }
   /* The popup with one graph, big. Its buttons set how many years it shows, all of them on one scale. */
   .insight .in-zoom { box-sizing: border-box; width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); overscroll-behavior: contain; }
@@ -128,9 +130,10 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     again();
   }
 
-  /* The button that opens a graph in a popup, and the popup. again() draws the page's own graph once more after it closes, for the countries picked there. */
+  /* The icon that opens a graph in a popup, and the popup. again() draws the page's own graph once more after it closes, for the countries picked there. */
   const zoomButton = (name, make, again) => {
-    const button = h("button", { type: "button", "aria-haspopup": "dialog", "aria-label": `Zoom: ${name}` }, "Zoom");
+    const button = h("button", { type: "button", "aria-haspopup": "dialog", "aria-label": `Enlarge: ${name}`, title: "Enlarge" },
+      svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" })));
     button.addEventListener("click", () => {
       close();
       const shut = h("button", { type: "button", class: "in-zoom-close" }, "Close");
@@ -206,7 +209,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       const off = seen.flat().filter(({ value }) => value !== inside(value)).sort((one, other) => one.value - other.value);
       const ends = [...new Set([off[0], off.at(-1)])].filter(Boolean).map(({ period, value }) => `${amount(graph, value)} ${atTime(period)}`).join(" and ");
       beyond.textContent = off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}. ` : "";
-      far.textContent = [earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Zoom goes back to ${since}. ` : "", percent ? "The same height is the same change in percent, so each doubling looks as tall. " : ""].join("");
+      far.textContent = [earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Enlarged, it goes back to ${since}. ` : "", percent ? "The same height is the same change in percent, so each doubling looks as tall. " : ""].join("");
       if (graph.scaled) graph.scaled(top, to);
     }
     /* The points in the frame, with the next one on each side, so a line runs on to the edges. */

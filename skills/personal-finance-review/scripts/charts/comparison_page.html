@@ -559,9 +559,9 @@ let longYears = Infinity;
 function drawLongCard() {
   drawLongRun(document.getElementById("long-lines"), document.getElementById("long-legend"), longYears);
   const { subtitle, since } = longFrame(longYears);
-  document.getElementById("long-subtitle").textContent = subtitle + (longYears < Infinity ? ` Zoom shows them all, since ${since}.` : "");
+  document.getElementById("long-subtitle").textContent = subtitle + (longYears < Infinity ? ` Enlarged, it shows them all, since ${since}.` : "");
 }
-/* On the Insight tab, the graph follows the buttons for the years, and Zoom opens it in the same popup as the other graphs. */
+/* On the Insight tab, the graph follows the buttons for the years, and its icon opens it in the same popup as the other graphs. */
 function joinLongRun(graphs) {
   const back = () => { document.body.append(tip); clearLong(); drawLongCard(); };
   const make = () => {
