@@ -31,8 +31,8 @@
   /* The status since the outlook before. When something changed, it is a button that opens the list. */
   .insight .in-status { display: inline-block; font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: 999px;
                         padding: 3px 12px 3px 10px; margin-right: 6px; background: var(--page); }
-  .insight details.in-changed > summary { list-style: none; }
-  .insight details.in-changed > summary::-webkit-details-marker { display: none; }
+  .insight summary.in-status { list-style: none; }
+  .insight summary.in-status::-webkit-details-marker { display: none; }
   .insight summary.in-status { display: inline-flex; align-items: center; padding: 6px 14px 6px 12px; background: var(--surface);
                                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
   .insight summary.in-status::before, .insight summary.in-status::after { flex-shrink: 0; }
@@ -149,6 +149,8 @@
   .insight .in-overall { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .insight .in-tag[data-tone] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, var(--surface)); color: var(--ink); }
   .insight .in-tag[data-level="raised"] { border-color: #f2a600; color: var(--ink); }
+  .insight .in-method { margin: 10px 0 14px; }
+  .insight .in-method > summary::before { display: none; }  /* a button without a status dot */
   .insight .in-method p { font-size: 14px; line-height: 1.45; margin-top: 10px; }
 </style>
 <div class="insight">
@@ -163,6 +165,13 @@
   <details class="card in-fold" aria-label="Ranking" open>
     <summary><h2 id="in-ranking-title"></h2></summary>
     <p class="in-sub" id="in-ranking-sub"></p>
+    <details class="in-method">
+      <summary class="in-status">How the ranking works, and its limits</summary>
+      <p id="in-method-words"></p>
+      <p id="in-method-price"></p>
+      <p>A kind is marked "swings" when its rank moves by more than two places once any one scenario is made twice as likely. Its place then hangs on the odds.</p>
+      <ul class="in-list" id="in-notes"></ul>
+    </details>
     <div id="in-ranking"></div>
     <div class="in-axis" id="in-axis" aria-hidden="true"></div>
     <p class="in-note">Tap a kind to see how its score is built. A score measures how well a kind fits the scenarios, not what it will earn.</p>
@@ -203,13 +212,6 @@
     <div id="in-world"></div>
     <div class="in-area-top" id="in-area-top" hidden><div class="in-area-title" id="in-area-title" aria-live="polite"></div></div>
     <div id="in-areas"></div>
-  </details>
-  <details class="card in-fold in-method">
-    <summary><h2>How the ranking works, and its limits</h2></summary>
-    <p id="in-method-words"></p>
-    <p id="in-method-price"></p>
-    <p>A kind is marked "swings" when its rank moves by more than two places once any one scenario is made twice as likely. Its place then hangs on the odds.</p>
-    <ul class="in-list" id="in-notes"></ul>
   </details>
 </div>
 <script>

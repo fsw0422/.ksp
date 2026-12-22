@@ -55,8 +55,9 @@ class InsightPageTests(unittest.TestCase):
     def test_every_card_but_the_first_opens_and_closes_with_its_title(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
         cards = re.findall(r'<(section|details) class="card([^"]*)"([^>]*)>\s*(<summary><h2)?', view)
-        self.assertEqual([(tag, "in-fold" in names, bool(title)) for tag, names, _, title in cards], [("section", False, False)] + [("details", True, True)] * 7)
-        self.assertEqual([more.endswith(" open") for _, _, more, _ in cards[1:]], [True] * 6 + [False], "only the method starts closed")
+        self.assertEqual([(tag, "in-fold" in names, bool(title)) for tag, names, _, title in cards], [("section", False, False)] + [("details", True, True)] * 6)
+        self.assertTrue(all(more.endswith(" open") for _, _, more, _ in cards[1:]))
+        self.assertRegex(view, r'id="in-ranking-sub"></p>\s*<details class="in-method">\s*<summary class="in-status">How the ranking works')
         self.assertIn('<details class="card in-fold" id="long-run"', (CHARTS / "comparison_page.html").read_text(encoding="utf-8"))
 
     def test_a_valuation_words_tag_and_line_share_one_color(self):
