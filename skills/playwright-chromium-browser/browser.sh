@@ -4,7 +4,8 @@
 #   start  Open the shared browser, with its previous tabs, unless it is already running,
 #          and quit any copy of the browser that runs without the shared profile.
 #   stop   Quit the shared browser cleanly. Use it when Cmd+Q does not respond.
-#   hook   Claude Code PreToolUse hook: refuse tab closing, then make sure the browser runs.
+#   hook   Claude Code PreToolUse hook: refuse tab closing, make sure the browser runs, and
+#          refuse to act on a tab the session has not picked since it last connected.
 #   path   Print the browser program, for tools that start their own throwaway copy.
 #   tidy   Internal: close the startup blank tab once another page opens.
 # The browser is opened through launchd, so it keeps running after sessions end
@@ -17,6 +18,14 @@ profile="${root}/profile"
 port="${PW_BROWSER_PORT:-19222}"
 endpoint="http://127.0.0.1:${port}"
 startup_url="about:blank"
+# A session that stays connected can keep the display on for hours: Chromium turns its
+# "Capturing" display lock back on for any tab that once had a screenshot, as soon as
+# Playwright attaches to it, and holds it until Playwright disconnects. So serve
+# disconnects a session after this many quiet seconds. The browser and its tabs stay
+# open, and the next browser action connects again, but on whichever tab comes first.
+idle_seconds="${PW_BROWSER_IDLE_SECONDS:-300}"
+# Holds one file per session, with the time of its last action on a tab it picked.
+picked="${root}/picked-tab"
 missing="Chrome for Testing is not installed. Run: npx -y @playwright/mcp@latest install-browser chrome-for-testing"
 
 browser_up() {
@@ -100,6 +109,8 @@ start() {
 		return 1
 	fi
 	mkdir -p "${profile}"
+	# Every session has to connect again to a new browser, so none has a picked tab.
+	rm -rf "${picked}"
 	# The mock keychain and basic password store match Playwright's own launch, so the
 	# profile's saved sign-ins stay readable. The four flags after them also match it,
 	# so the profile's installed extensions (Claude in Chrome among them) and default
@@ -208,20 +219,39 @@ deny() {
 	exit 0
 }
 
+# Succeeds when the session picked a tab and used it recently enough to still be
+# connected. It gives up at 80% of the idle time, so an action that waits for the
+# user's approval does not reach the browser after the disconnect.
+has_picked_tab() {
+	local last
+	last=$(cat "${picked}/$1" 2>/dev/null) || return 1
+	(($(date +%s) - last < idle_seconds * 4 / 5))
+}
+
 hook() {
-	local input error
+	local input error tool action session
 	input=$(cat)
-	if [[ "$(jq -r '.tool_name // empty' <<< "${input}")" == *__browser_tabs &&
-		"$(jq -r '.tool_input.action // empty' <<< "${input}")" == close ]]; then
+	tool=$(jq -r '.tool_name // empty' <<< "${input}")
+	action=$(jq -r '.tool_input.action // empty' <<< "${input}")
+	session=$(jq -r '.session_id // "unknown"' <<< "${input}")
+	[[ "${tool}" == *__browser_tabs ]] || action=""
+	if [[ "${action}" == close ]]; then
 		deny "Closing tabs is turned off. Leave the tab open; the user closes tabs."
 	fi
 	if ! error=$(start 2>&1); then
 		deny "${error}"
 	fi
+	if [[ "${action}" != new && "${action}" != select ]] && ! has_picked_tab "${session}"; then
+		# Listing tabs is safe, but it does not pick one.
+		[[ "${action}" == list ]] && return 0
+		deny "The current tab may belong to the user or another session: this session has not picked a tab yet, or was disconnected after a quiet spell. Your tabs are still open. List the tabs, select your own by its new number or open a new one, take a fresh snapshot, then retry."
+	fi
+	mkdir -p "${picked}"
+	date +%s >"${picked}/${session}"
 }
 
 case "${1:-}" in
-	serve) exec npx -y @playwright/mcp@latest --cdp-endpoint "${endpoint}" --output-dir "${root}/output" ;;
+	serve) exec npx -y @playwright/mcp@latest --cdp-endpoint "${endpoint}" --idle-timeout "$((idle_seconds * 1000))" --output-dir "${root}/output" ;;
 	start) start ;;
 	stop) stop ;;
 	hook) hook ;;

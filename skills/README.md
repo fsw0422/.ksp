@@ -66,6 +66,14 @@ Claude Code settings deny `browser_close`, and a `PreToolUse` hook refuses
 closing tabs and opens the browser on the first browser action. Other tools
 open it with `browser.sh start` when a browser tool cannot connect.
 
+A session disconnects from the browser after 5 minutes without a browser
+action, and connects again on its next one. The browser and its tabs stay open.
+Without this, one idle session can keep your display on for hours: once a tab has
+had a screenshot, Chromium blocks display sleep for as long as a later session
+stays connected. `pmset -g assertions` then shows `Google Chrome for Testing`
+with `"Capturing"`. A session that connects again can start on another tab, so the
+same hook refuses its actions until it has opened or selected a tab.
+
 The browser opens with the windows and tabs it had when it last quit, also
 after a crash or a restart of the computer, plus one blank tab that it closes
 by itself once another page is open. It does not use `--no-startup-window`: a

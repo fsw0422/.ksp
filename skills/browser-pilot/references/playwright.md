@@ -12,6 +12,8 @@ Every session attaches to the same long-running Chromium on `127.0.0.1:19222` in
 
 - The tab list also shows tabs that the user and other sessions opened, and tabs that came back from before the browser last quit. Work only in the tabs you opened, and leave the others alone.
 - Start every task with the tabs tool's `new` action and the page address. A navigate as your first action reuses whichever tab is current, which can belong to the user or another session.
+- After about 4 minutes without a browser action, pick your tab again before anything else: list the tabs, select yours by its title and address, and take a fresh snapshot. The server disconnects a session after 5 quiet minutes, so an idle session can't keep the user's display on. The browser and every tab stay open, and the next action connects again, but the current tab can then be someone else's, the tab numbers can change, and references from older snapshots no longer work.
+- In Claude Code, a hook refuses every other browser action until the session has opened or selected a tab, both at the start and after such a quiet spell. Follow its message, then retry.
 - Never close tabs or the browser; the user closes them. In Claude Code, `browser_close` is denied and the tabs tool refuses `action: close`.
 - Only when the user explicitly asks you to quit the browser, for example because Cmd+Q does not respond, run `bash ~/.ksp/skills/playwright-chromium-browser/browser.sh stop`. It quits cleanly and keeps sign-ins.
 - In Claude Code, a hook opens the browser before each browser action when it is not running. Elsewhere, if a browser tool fails with `ECONNREFUSED 127.0.0.1:19222`, run `bash ~/.ksp/skills/playwright-chromium-browser/browser.sh start`, then retry.
