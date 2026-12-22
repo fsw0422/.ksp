@@ -268,7 +268,6 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertIn("svg .faded { opacity: 0.22; }", page)
         self.assertEqual(page.count('<p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>'), 2)
         self.assertIn("if (at !== null) front.before(groups[at]);", page, "the chosen line is drawn over the others")
-        self.assertIn("longView = at; chosen.long = null; showLongView();", page, "another view has other lines")
 
     def test_the_dialog_explains_a_forecast_only_when_there_is_one(self):
         def titles(result):

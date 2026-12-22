@@ -46,11 +46,7 @@ def saved_notes():
     return json.loads(NOTES.read_text(encoding="utf-8"))["notes"]
 
 
-def view_moves(months, lines, notes, rates=None):
-    """The moves of each of these lines, {id: values}, oldest first. With the euro's dollar rates, each also has its change in
-    dollars, so a reader sees how much of it was the euro."""
+def noted_moves(months, lines, notes):
+    """The moves of each line, {id: values}, with their notes, oldest first."""
     found = [noted(line, move, notes) for line, values in lines.items() for move in moves(months, values)]
-    if rates:
-        for move in found:
-            move["in_dollars"] = (1 + move["change"]) * rates[move["to"]] / rates[move["from"]] - 1
     return sorted(found, key=lambda move: (move["from"], move["line"]))

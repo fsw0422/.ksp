@@ -125,11 +125,6 @@
   dialog h3 { font-size: 14px; margin: 16px 0 4px; }
   dialog .body p { font-size: 14px; line-height: 1.45; margin: 0; }
   dialog .example { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--page); color: var(--secondary); font-size: 13px; }
-  /* Stocks and gold over the long run. A switch chooses where the graph starts, and a table has a column for each line. */
-  .long-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--page); border: 1px solid var(--border); margin-bottom: 14px; }
-  .long-switch[hidden] { display: none; }
-  .long-switch button { margin: 0; border: 0; background: none; border-radius: 8px; padding: 0 14px; min-height: 36px; font-size: 14px; color: var(--secondary); }
-  .long-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
   /* Wide tables scroll on a phone instead of squeezing their words. */
   .scroll { overflow-x: auto; margin-top: 14px; }
   .long-table { min-width: 620px; }
@@ -178,8 +173,7 @@
   </div>
   <div class="panel" id="investments" role="tabpanel" aria-labelledby="tab-investments">
   <p class="card empty" id="no-investments" hidden></p>
-  <section class="card" id="long-run" aria-label="Stocks and gold over the long run" hidden>
-    <div class="long-switch" id="long-views" role="group" aria-label="Where the graph starts" hidden></div>
+  <section class="card" id="long-run" aria-label="The S&amp;P 500 and gold over the long run" hidden>
     <h2 id="long-title"></h2>
     <p class="subtitle" id="long-subtitle"></p>
     <div class="legend" id="long-legend"></div>
@@ -448,17 +442,16 @@ function drawLines(period) {
   showChosen("lines", groups, dots, keys, guide);
 }
 
-/* Stocks and gold over the long run, from one start at a time: its lines on a log scale, so the same rise in percent looks the
+/* The S&P 500 and gold over the long run: their lines on a log scale, so the same rise in percent looks the
    same size at any height. Pointing at the chart shows that month's values; a tap keeps them until the next tap elsewhere. */
 let clearLong = () => {};
-let longView = 0;  /* the view on show, of data.long_run.views */
 document.addEventListener("pointerdown", (event) => { if (event.pointerType !== "mouse" && !event.target.closest("#long-lines")) clearLong(); });
 const monthName = (month) => new Date(month + "-01T00:00:00Z").toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 const STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 /* A level as times the start, which is 100: 12× or 0.6×. */
 const times = (level) => (level >= 1000 ? whole.format(level / 100) : String(Math.round(level / 10) / 10)) + "×";
 function drawLongRun() {
-  const run = data.long_run.views[longView], svg = document.getElementById("long-lines");
+  const run = data.long_run, svg = document.getElementById("long-lines");
   svg.replaceChildren();
   const W = Math.max(280, widthOf(svg) || 1040), H = Math.round(Math.min(320, Math.max(220, W * 0.6)));
   const LEFT = 56, RIGHT = 64, TOP = 12, BOTTOM = 28, last = run.months.length - 1;
@@ -585,33 +578,17 @@ function fillLongTable(id, head, rows) {
   table.replaceChildren(thead, body);
 }
 
-/* The card and, with more than one start, the switch between them. It is about markets, not the user's money, so on a page
-   with an Insight tab it goes there, after how each kind does in each scenario. */
+/* The card is about markets, not the user's money, so on a page with an Insight tab it goes there, after how each kind does
+   in each scenario. */
 function showLongRun() {
-  const views = data.long_run.views, box = document.getElementById("long-views"), card = document.getElementById("long-run");
+  const run = data.long_run, card = document.getElementById("long-run");
   if (data.insight) document.querySelector('#panel-insight [aria-label="Each kind in each scenario"]').after(card);
   card.hidden = false;
-  box.hidden = views.length < 2;
-  views.forEach((view, at) => {
-    const button = document.createElement("button");
-    button.type = "button"; button.textContent = view.tab;
-    button.addEventListener("click", () => { longView = at; chosen.long = null; showLongView(); });
-    box.appendChild(button);
-  });
-  showLongView();
-  redrawOnResize(document.getElementById("long-lines"), drawLongRun);
-}
-
-function showLongView() {
-  const run = data.long_run.views[longView];
-  clearLong();
-  [...document.getElementById("long-views").children].forEach((button, at) => button.setAttribute("aria-pressed", String(at === longView)));
   document.getElementById("long-title").textContent = run.title;
   document.getElementById("long-subtitle").textContent = run.subtitle;
   fillLongTable("long-table", run.head, run.rows);
   fillLongTable("long-spans", run.spans_head, run.spans);
   document.getElementById("long-ahead").textContent = run.ahead;
-  document.getElementById("long-notes").replaceChildren();
   notes("long-notes", run.notes);
   document.getElementById("long-sources-head").hidden = !run.sources.length;
   document.getElementById("long-sources").replaceChildren(...run.sources.map((item) => {
@@ -622,6 +599,7 @@ function showLongView() {
   }));
   document.getElementById("long-fetched").textContent = run.fetched;
   drawLongRun();
+  redrawOnResize(document.getElementById("long-lines"), drawLongRun);
 }
 
 /* Gain by kind: bars that can be below zero, then both totals. A click on a kind lists what is inside it. */

@@ -21,7 +21,7 @@ It needs matplotlib, which uv installs for the run. The result decides the chart
 - an outlook (macro_outlook.py): the page insight.html and no pictures: kinds of assets ranked across scenarios, with
   the odds, the lines the check watches and the facts. With --insight outlook.json, a comparison's page
   gets two tabs at the very top instead, Portfolio and Insight. With --long-run long-run.json, a comparison's page
-  shows world stocks, the S&P 500, gold and an 80/20 mix over the long run, on the Insight tab when it has one.
+  shows the S&P 500 and gold since 1970, on the Insight tab when it has one.
 Charts are drawn from the result only, so they can be drawn again at any time. See references/charts.md.
 """
 

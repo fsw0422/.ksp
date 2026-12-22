@@ -1,27 +1,16 @@
-"""How stocks and gold grew, month by month, before the investor's own tax and fund costs, from two starts: world stocks,
-the S&P 500, gold and a mix of 80% world stocks and 20% gold since 2001 in euros, and the S&P 500 and gold since 1970 in
-dollars. Every line starts at 100. The mix is set back to 80/20 each December. It describes the past in general, never what one person should buy
-or sell."""
+"""How the S&P 500 and gold grew since 1970, month by month, in dollars, before the investor's own tax and fund costs. Both
+lines start at 100. It describes the past in general, never what one person should buy or sell."""
 
 from statistics import median
 
 from finance_checks import InputError
-from .moves import saved_notes, view_moves
+from .moves import noted_moves, saved_notes
 
-MIX = 0.8  # world stocks' share of the mix
+FROM = "1969-12"
 SPAN = 120  # months in a 10-year span
 START = 100.0
-US_TAX = 0.3  # the US tax on dividends that MSCI takes off in its net indexes, for an investor without a tax treaty
-PARTS = ("stocks", "gold", "rates", "sp500", "prices")
-STOCKS = ("stocks", "sp500")  # the lines that gold is counted against
-MOVED = ("sp500", "gold")  # the lines whose strongest and weakest 12 months are marked
-WORLD, SP500, GOLD = ("stocks", "World stocks", {"stocks": 1.0}), ("sp500", "S&P 500", {"sp500": 1.0}), ("gold", "Gold", {"gold": 1.0})
-VIEWS = (  # a line is its id, its name, and the shares of what it holds
-    {"id": "world", "currency": "EUR", "needs": ("stocks", "sp500", "gold", "rates", "prices"), "dividends_kept": 1 - US_TAX,
-     "lines": (WORLD, SP500, GOLD, ("mix", "80% world stocks, 20% gold", {"stocks": MIX, "gold": 1 - MIX}))},
-    {"id": "sp500", "currency": "USD", "needs": ("sp500", "gold"), "from": "1969-12", "dividends_kept": 1.0,
-     "lines": (SP500, GOLD)},
-)
+PARTS = ("sp500", "gold")  # the sources, and the lines they become
+LABELS = {"sp500": "S&P 500", "gold": "Gold"}
 
 
 def next_month(month):
@@ -29,57 +18,32 @@ def next_month(month):
     return f"{year + number // 12}-{number % 12 + 1:02d}"
 
 
-def with_dividends(rows, kept=1.0):
-    """The S&P 500 with each month's dividend put back in, or the share of it kept after tax, as {month: level}. A row's
-    dividend is a year's, so a month gets a twelfth. A month whose dividend is not out yet takes the last one known."""
+def with_dividends(rows):
+    """The S&P 500 with each month's dividend put back in, as {month: level}. A row's dividend is a year's, so a month gets a
+    twelfth. A month whose dividend is not out yet takes the last one known."""
     levels, level, dividend = {}, START, 0.0
     for before, row in zip([None, *rows], rows):
         dividend = dividend if row["dividend"] is None else row["dividend"]
         if before:
-            level *= (row["price"] + kept * dividend / 12) / before["price"]
+            level *= (row["price"] + dividend / 12) / before["price"]
         levels[row["month"]] = level
     return levels
 
 
-def joined(series, view=VIEWS[0]):
-    """The months that all of a view's lines have, as (month, {what is held: its level in the view's currency}), oldest
-    first. A month missing in between is refused, since the lines would jump over it."""
-    for name in view["needs"]:
+def joined(series):
+    """The months that both lines have, oldest first, and each line's levels from 100. A month missing in between is refused,
+    since the lines would jump over it."""
+    for name in PARTS:
         if not (series.get(name) or {}).get("months"):
             raise InputError(f"{name}: no months; fetch again ({(series.get(name) or {}).get('failed', 'missing')})")
-    levels = {"gold": {row["month"]: row["usd"] for row in series["gold"]["months"]},
-              "sp500": with_dividends(series["sp500"]["months"], view["dividends_kept"])}
-    if view["currency"] == "EUR":
-        rates = {row["month"]: row["rate"] for row in series["rates"]["months"]}
-        levels = {name: {month: usd / rates[month] for month, usd in found.items() if month in rates} for name, found in levels.items()}
-        levels["stocks"] = {row["month"]: row["level"] for row in series["stocks"]["months"]}
-    months = sorted(month for month in set.intersection(*map(set, levels.values())) if month >= view.get("from", ""))
+    found = {"sp500": with_dividends(series["sp500"]["months"]), "gold": {row["month"]: row["usd"] for row in series["gold"]["months"]}}
+    months = sorted(month for month in found["sp500"].keys() & found["gold"].keys() if month >= FROM)
     if len(months) < SPAN + 1:
         raise InputError(f"Only {len(months)} months in common; a 10-year span needs {SPAN + 1}")
     for before, month in zip(months, months[1:]):
         if month != next_month(before):
             raise InputError(f"A month is missing between {before} and {month}")
-    return [(month, {name: found[month] for name, found in levels.items()}) for month in months]
-
-
-def consumer_prices(series, view):
-    """The price index that belongs to the view's currency, as {month: index}: the euro area's, or the US one in Shiller's file."""
-    if view["currency"] == "EUR":
-        return {row["month"]: row["index"] for row in series["prices"]["months"]}
-    return {row["month"]: row["cpi"] for row in series["sp500"]["months"] if row.get("cpi")}
-
-
-def growth(rows, shares):
-    """The level at each month's end, from 100, split into these shares, such as {"stocks": 0.8, "gold": 0.2}, and set back
-    to them each December."""
-    held, found = {name: START * share for name, share in shares.items()}, []
-    for at, (month, levels) in enumerate(rows):
-        if at:
-            held = {name: value * levels[name] / rows[at - 1][1][name] for name, value in held.items()}
-        found.append(sum(held.values()))
-        if month.endswith("-12"):
-            held = {name: share * found[-1] for name, share in shares.items()}
-    return found
+    return months, {name: [START * levels[month] / levels[months[0]] for month in months] for name, levels in found.items()}
 
 
 def per_year(ratio, months):
@@ -156,44 +120,26 @@ def table_spans(months, lines):
     starts = list(range(0, last - SPAN + 1, SPAN))
     starts += [] if last - SPAN in starts else [last - SPAN]
     return [{"label": span_label(months[at], months[at + SPAN]), "from": months[at], "to": months[at + SPAN],
-             "returns": {line["id"]: per_year(line["exact"][at + SPAN] / line["exact"][at], SPAN) for line in lines}} for at in starts]
-
-
-def view_result(series, view):
-    """One view's lines, each line's figures, the 10-year spans, how often gold came out ahead of each kind of stocks, and the
-    strongest and weakest 12 months with their notes."""
-    rows = joined(series, view)
-    months = [row[0] for row in rows]
-    rise = inflation(months, consumer_prices(series, view))
-    lines = [{"id": key, "label": label, "exact": growth(rows, shares)} for key, label, shares in view["lines"]]
-    tens = {line["id"]: spans(line["exact"]) for line in lines}
-    ahead = {key: sum(gold > stocks for gold, stocks in zip(tens["gold"], tens[key])) for key in STOCKS if key in tens}
-    rates = {row["month"]: row["rate"] for row in series["rates"]["months"]} if view["currency"] == "EUR" else None
-    marked = view_moves(months, {line["id"]: line["exact"] for line in lines if line["id"] in MOVED}, saved_notes(), rates)
-    guessed = [row["month"] for row in series["sp500"]["months"] if row["dividend"] is None and row["month"] in months]
-    return {
-        "id": view["id"], "currency": view["currency"], "start": months[0], "end": months[-1], "months": months,
-        "lines": [{"id": line["id"], "label": line["label"], "values": [round(value, 2) for value in line["exact"]]} for line in lines],
-        "stats": {line["id"]: stats(months, line["exact"], rise) for line in lines},
-        "inflation": rise,
-        "spans": table_spans(months, lines),
-        "ahead": {"spans": len(tens["gold"]), "gold_ahead": ahead, "years": round((len(months) - 1) / 12, 1)},
-        "moves": marked,
-        "dividends_guessed": guessed,
-        "sources": [{"what": series[name]["what"], "source": series[name]["source"], **({"file": series[name]["file"]} if series[name].get("file") else {}),
-                     "newest": series[name]["months"][-1]["month"]} for name in view["needs"]],
-        "stale": [{"what": series[name]["what"], "failed": series[name]["failed"]} for name in view["needs"] if series[name].get("failed")],
-    }
+             "returns": {name: per_year(values[at + SPAN] / values[at], SPAN) for name, values in lines.items()}} for at in starts]
 
 
 def build(series):
-    """Each view that its sources allow. A view whose source has no months is left out, with the reason; none at all is an error."""
-    views, left_out = [], []
-    for view in VIEWS:
-        try:
-            views.append(view_result(series, view))
-        except InputError as exc:
-            left_out.append({"id": view["id"], "why": str(exc)})
-    if not views:
-        raise InputError("; ".join(item["why"] for item in left_out))
-    return {"kind": "long_run", "fetched_on": series.get("fetched_on"), "views": views, "left_out": left_out}
+    """The lines, each line's figures, the 10-year spans, how often gold came out ahead, and the strongest and weakest 12
+    months with their notes."""
+    months, lines = joined(series)
+    rise = inflation(months, {row["month"]: row["cpi"] for row in series["sp500"]["months"] if row.get("cpi")})
+    tens = {name: spans(values) for name, values in lines.items()}
+    return {
+        "kind": "long_run", "fetched_on": series.get("fetched_on"), "currency": "USD", "start": months[0], "end": months[-1], "months": months,
+        "lines": [{"id": name, "label": LABELS[name], "values": [round(value, 2) for value in lines[name]]} for name in PARTS],
+        "stats": {name: stats(months, lines[name], rise) for name in PARTS},
+        "inflation": rise,
+        "spans": table_spans(months, lines),
+        "ahead": {"spans": len(tens["gold"]), "gold_ahead": sum(gold > stocks for gold, stocks in zip(tens["gold"], tens["sp500"])),
+                  "years": round((len(months) - 1) / 12, 1)},
+        "moves": noted_moves(months, lines, saved_notes()),
+        "dividends_guessed": [row["month"] for row in series["sp500"]["months"] if row["dividend"] is None and row["month"] in months],
+        "sources": [{"what": series[name]["what"], "source": series[name]["source"], **({"file": series[name]["file"]} if series[name].get("file") else {}),
+                     "newest": series[name]["months"][-1]["month"]} for name in PARTS],
+        "stale": [{"what": series[name]["what"], "failed": series[name]["failed"]} for name in PARTS if series[name].get("failed")],
+    }

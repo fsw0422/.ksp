@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Stocks and gold over the long run, from first-hand monthly histories: world stocks, the S&P 500, gold and a mix of 80%
-world stocks and 20% gold since 2001 in euros, and the S&P 500 and gold since 1970 in dollars.
+"""The S&P 500 and gold since 1970, month by month in dollars, from first-hand histories.
 
     uv run --with openpyxl --with truststore --with xlrd scripts/long_run.py fetch --output long-run-series.json --keep-current
     python3 scripts/long_run.py build long-run-series.json --output long-run.json
 
-fetch downloads MSCI ACWI with net dividends in euros, the World Bank's gold price, the ECB's euro rate and euro-area
-consumer prices, and Shiller's S&P 500 prices and dividends with US consumer prices. With --keep-current it fetches only
-the sources whose saved months do not reach last month, so a weekday run can call it every day. A source that fails keeps its saved months, marked with the reason, and the
-exit code is 3. build works out each view's lines, figures, and strongest and weakest 12 months with the notes in
+fetch downloads the World Bank's gold price, and Shiller's S&P 500 prices and dividends with US consumer prices. With
+--keep-current it fetches only the sources whose saved months do not reach last month, so a weekday run can call it every day. A source that fails keeps its saved months, marked with the reason, and the
+exit code is 3. build works out the lines, figures, and strongest and weakest 12 months with the notes in
 longrun/events.json. It never looks anything up, and names the periods that have no note yet. draw_charts.py --long-run
 shows them on the Insight tab, or above the gain lines of a page without one. It describes the past in general, never what one person should buy or sell. See
 references/long-run.md.
@@ -77,7 +75,7 @@ def main(argv=None):
             return fetch(args.output, date.fromisoformat(args.today) if args.today else date.today(), args.keep_current)
         result = build(json.loads(Path(args.series).expanduser().read_text(encoding="utf-8")))
         checks.emit(result, args.output)
-        bare = [f"{move['line']} {move['from']} to {move['to']}" for view in result["views"] for move in view["moves"] if not move["note"]]
+        bare = [f"{move['line']} {move['from']} to {move['to']}" for move in result["moves"] if not move["note"]]
         if bare:
             sys.stderr.write(json.dumps({"without_note": bare}) + "\n")
         return 0

@@ -12,7 +12,7 @@ Every number in the examples here is made up.
 | Every weekday | The lines that a figure decides, the valuation card, the price yardsticks | By script |
 | Every weekday | The facts whose official release came out | The publisher's calendar, or the newest date in its data or on its page, says which; one lookup each |
 | Every weekday | The lines that only news decides | One short search each |
-| Every weekday, going online only until the new month is out | Stocks and gold over the long run, by month | By script, as [long-run.md](long-run.md) says |
+| Every weekday, going online only until the new month is out | The S&P 500 and gold over the long run, by month | By script, as [long-run.md](long-run.md) says |
 | Monday, or 7 days after the last one, or when an alarm fired | The search for major things that no line covers; the facts with no release date | Searches |
 | On the first day of each quarter (`review.next_due`) | A full review of the odds | Judgment, with reasons |
 | When a tax document arrived | The Taxes tab | [tax-breakdown.md](tax-breakdown.md) |
@@ -145,9 +145,9 @@ Then fetch and rate the market valuation, as [market-valuation.md](market-valuat
 - **A fact that repeats a line's figure,** such as a country's extra yield, takes the line's newest reading and its source.
 - **A release day can slip,** such as in a government shutdown. The calendar only says when to expect a figure; the run always reads the source itself.
 
-### 4. Stocks and gold over the long run, once a month
+### 4. The S&P 500 and gold over the long run, once a month
 
-Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after the others, and the euro area's price index comes around the middle of the month; until then the graph ends at the last month all its lines have, and the figures after inflation at the last price index. Exit code 3 means a source failed and kept its saved months: go on, and report it. When `build` names a period as `without_note`, report it too, and write no note.
+Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after gold's; until then the graph ends at the last month both lines have. Exit code 3 means a source failed and kept its saved months: go on, and report it. When `build` names a period as `without_note`, report it too, and write no note.
 
 ### 5. Draw, update, report
 
@@ -249,7 +249,7 @@ Beside what [macro-outlook.md](macro-outlook.md) lists, a project with scheduled
 | --- | --- |
 | `comparisons/<name>/quotes-daily.json`, `model-input-daily.json`, `comparison-daily-after-tax.json` | The newest daily prices, input and result. Each run overwrites them; the dated results of each export stay |
 | `outlook/watch-series.json` | The newest fetched figures and release days |
-| `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of world stocks, gold, the euro's rate, the S&P 500 and consumer prices, and the lines and figures built from them |
+| `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of the S&P 500, gold and US consumer prices, and the lines and figures built from them |
 | `outlook/latest-saved.json` | Also `last_weekly_search`, the commands of this run in `check`, and `result_before`, the latest result of an earlier day |
 | `source-inventory.json` | The files that were handled |
 
