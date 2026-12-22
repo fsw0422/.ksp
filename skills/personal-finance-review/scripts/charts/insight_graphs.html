@@ -7,6 +7,8 @@
   .insight .in-tip { position: absolute; z-index: 2; pointer-events: none; padding: 5px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
                      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); font-size: 12px; line-height: 1.45; color: var(--secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .insight .in-tip div { color: var(--ink); }
+  .insight .in-tip .in-many { display: grid; grid-auto-flow: column; column-gap: 12px; }
+  @media (max-width: 600px) { .insight .in-tip:has(.in-many) { font-size: 11px; padding: 5px 7px; } }
   .insight .in-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
   .insight .in-graph svg { display: block; width: 100%; touch-action: pan-y; border-radius: 4px; }
   .insight .in-graph svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -16,6 +18,7 @@
   .insight .in-picks button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; }
   .insight .in-picks button[aria-pressed="true"] { border-color: var(--secondary); color: var(--ink); font-weight: 600; }
   .insight .in-picks button .in-key { background: #c3c8cf; }
+  .insight .in-graph-note button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
   .insight .in-pie { display: flex; align-items: center; gap: 16px; }
   .insight .in-pie svg { width: 112px; flex: none; }
   .insight .in-pie ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
@@ -32,6 +35,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     node.append(...children);
     return node;
   };
+  /* A line's color, as a small square. It is split in two for a dashed line. */
+  const swatch = (color, dashed) => `background: ${dashed ? `linear-gradient(90deg, ${color} 36%, transparent 36% 64%, ${color} 64%)` : color}`;
   const when = (period) => period.length === 4 ? period : whenText(period), atTime = (period) => (period.length === 10 ? "on " : "in ") + when(period);
   const amount = (graph, value, places = graph.places || 0) => (value < 0 ? MINUS : "") + (graph.prefix || "")
     + Math.abs(value).toLocaleString("en-GB", { minimumFractionDigits: places, maximumFractionDigits: places }) + (graph.suffix || "");
@@ -62,7 +67,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
   /* A graph with its title, unless that is the name of the row it stands in. */
   function draw(graph, topicName, only) {
     if (graph.kind === "pick") return pick(graph, topicName);
-    const tints = graph.tints || colors;
+    const tints = graph.tints || colors, dashes = graph.dashes || [], many = graph.series.length > 10;
     /* The only graph of a topic needs no title of its own: the topic's name is one, and the note says the rest. */
     const named = graph.title === topicName || (only && "measure" in graph);
     const high = graph.high || HIGH, bars = graph.kind === "bar", zero = bars || graph.from_zero, periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
@@ -98,7 +103,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
         graph.series.forEach((one, at) => {
         const path = (points) => points.map(([period, value], index) => (index ? (graph.kind === "step" ? `H${x(moment(period))}V` : `L${x(moment(period))} `) : `M${x(moment(period))} `) + y(value)).join("");
         const split = graph.forecast_from ? one.points.findIndex(([period]) => period >= graph.forecast_from) : -1;
-        const stroke = { fill: "none", stroke: tints[at], "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" };
+        const stroke = { fill: "none", stroke: tints[at], "stroke-width": 2, "stroke-linejoin": "round", ...(dashes[at] ? { "stroke-dasharray": "7 4" } : { "stroke-linecap": "round" }) };
         picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
         if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
         });
@@ -110,11 +115,14 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     /* A box beside the point gives the figures under the pointer, each with its series' color and name. */
     const lookup = graph.series.map((one) => new Map(one.points)), newest = graph.forecast_from ? Math.max(0, periods.indexOf(graph.forecast_from)) : periods.length - 1;
     const dayOf = (period) => when(period) + (graph.forecast_from && period >= graph.forecast_from ? ", forecast" : "");
-    const several = graph.series.length > 1, key = (place) => h("span", { class: "in-key", style: `background: ${tints[place]}` });
+    const several = graph.series.length > 1, key = (place) => h("span", { class: "in-key", style: swatch(tints[place], dashes[place]) });
     /* A line's point at a period. With `carry`, one that has none there gives its last one before it, and the box says of when. */
     const pointAt = (place, period) => lookup[place].has(period) ? [period, lookup[place].get(period)] : graph.carry ? graph.series[place].points.findLast(([earlier]) => earlier < period) : undefined;
     const figures = (period) => graph.series.map((one, place) => [place, one.label, pointAt(place, period)]).sort((one, other) => graph.carry ? (other[2]?.[1] ?? 0) - (one[2]?.[1] ?? 0) : 0)
-      .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(graph, point[1]) : "no figure"), point && point[0] !== period ? ` in ${when(point[0])}` : null));
+      .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(many ? { ...graph, suffix: "" } : graph, point[1]) : "no figure"), !many && point && point[0] !== period ? ` in ${when(point[0])}` : null));
+    /* More than ten figures stand in two columns, with their unit and any older months said once, above them. */
+    const rows = (period) => many ? [`${graph.series.some((_, place) => (pointAt(place, period) || [period])[0] !== period) ? " or the last report before it" : ""}, in${graph.suffix}`,
+      h("div", { class: "in-many", style: `grid-template-rows: repeat(${Math.ceil(graph.series.length / 2)}, auto)` }, ...figures(period))] : figures(period);
     const guide = svg("line", { y1: TOP, y2: high - BOTTOM, stroke: "var(--secondary)", "stroke-width": 1, visibility: "hidden" });
     const dots = graph.series.map((_, at) => svg("circle", { r: 4, fill: tints[at], stroke: "var(--surface)", "stroke-width": 2 }));
     const tip = h("div", { class: "in-tip", "aria-live": "polite", hidden: "" }), plot = h("div", { class: "in-plot" }, picture, tip);
@@ -136,7 +144,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
       open = { picture, hide };
       const [left, top] = mark(index);
       guide.setAttribute("visibility", "visible");
-      tip.replaceChildren(dayOf(periods[index]), ...figures(periods[index]));
+      tip.replaceChildren(dayOf(periods[index]), ...rows(periods[index]));
       tip.hidden = false;
       const [across, tall] = [tip.offsetWidth, tip.offsetHeight], beside = left + 12 + across <= wide ? left + 12 : left - 12 - across >= 0 ? left - 12 - across : null;
       tip.style.left = `${beside ?? Math.max(0, Math.min(wide - across, left - across / 2))}px`;
@@ -177,33 +185,30 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
       h("div", { class: "in-graph-note" }, note ? note + " " : "", ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 
-  /* One graph with a line for each country, light until it is picked with its button. The scale fits the picked lines, so a much bigger one
-     runs off the top until it is picked too. */
+  /* One graph with a line for each country, all picked at first. A line is light once its button is off. Each country keeps its color, and
+     the lines after the tenth repeat the colors, dashed. The scale fits the picked lines, so a much bigger one runs off the top once it is off. */
   function pick(graph, topicName) {
-    const { kind, start, note, sources, ...shared } = graph, all = graph.series, ends = all.map((one) => one.points.at(-1)[0]).sort(), picked = new Map();
-    const add = (label) => picked.set(label, pickColors.find((color) => ![...picked.values()].includes(color)));
+    const { kind, risers, note, sources, ...shared } = graph, all = graph.series, ends = all.map((one) => one.points.at(-1)[0]).sort(), names = all.map((one) => one.label);
+    const color = (at) => pickColors[at % pickColors.length], dashed = (at) => at >= pickColors.length;
+    let picked = new Set(names);
     const plot = h("div", {}), above = h("span", {});
-    const buttons = all.map((one) => {
-      const button = h("button", { type: "button" }, h("span", { class: "in-key" }), one.label);
-      button.addEventListener("click", () => { if (!picked.has(one.label)) add(one.label); else if (picked.size > 1) picked.delete(one.label); redraw(); });
-      return button;
-    });
+    const button = (action, ...content) => { const one = h("button", { type: "button" }, ...content); one.addEventListener("click", () => { action(); redraw(); }); return one; };
+    const buttons = names.map((name) => button(() => { if (!picked.has(name)) picked.add(name); else if (picked.size > 1) picked.delete(name); }, h("span", { class: "in-key" }), name));
     function redraw() {
       close();
-      const lines = all.filter((one) => picked.has(one.label)), light = all.filter((one) => !picked.has(one.label));
-      plot.replaceChildren(draw({ ...shared, kind: "line", title: topicName, series: lines, light, tints: lines.map((one) => picked.get(one.label)), sources: [], high: 320, from_zero: true,
+      const places = [...all.keys()].filter((at) => picked.has(names[at])), lines = places.map((at) => all[at]), light = all.filter((one) => !picked.has(one.label));
+      plot.replaceChildren(draw({ ...shared, kind: "line", title: topicName, series: lines, light, tints: places.map(color), dashes: places.map(dashed), sources: [], high: 400, from_zero: true,
         carry: true, since: all.map((one) => one.points[0][0]).sort()[0], until: ends.at(-1) }, topicName));
       const top = marksFor(0, Math.max(...lines.flatMap((one) => one.points.map((point) => point[1])))).marks.at(-1), over = light.filter((one) => one.points.at(-1)[1] > top);
       above.textContent = over.length ? `Above this scale: ${over.map((one) => one.label).join(", ")}. ` : "";
-      buttons.forEach((button, at) => {
-        const color = picked.get(all[at].label);
-        button.setAttribute("aria-pressed", String(Boolean(color)));
-        button.firstChild.style.background = color || "";
+      buttons.forEach((one, at) => {
+        one.setAttribute("aria-pressed", String(picked.has(names[at])));
+        one.firstChild.style.cssText = picked.has(names[at]) ? swatch(color(at), dashed(at)) : "";
       });
     }
-    start.forEach(add);
     redraw();
-    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Pick any of the countries. The scale fits the ones you pick."),
+    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Turn countries on or off. The scale fits the ones that are on. Or show ",
+        button(() => { picked = new Set(risers); }, `only the ${risers.length} that added the most`), " or ", button(() => { picked = new Set(names); }, `all ${names.length}`), "."),
       h("div", { class: "in-picks" }, ...buttons),
       h("div", { class: "in-graph-note" }, above, note + " ", ...sources.map(source)));  /* below the buttons, so they stay in place when it changes */
   }

@@ -5,8 +5,8 @@ from xml.etree import ElementTree
 from .read import MONTH_NAMES
 
 TONNES = 31.1034768 / 1e6  # in one troy ounce
-MOST = 10  # the countries that get a line, those that hold the most
-PICKED = 5  # the countries that added the most, picked at first
+MOST = 20  # the countries that get a line, those that hold the most
+RISERS = 5  # the countries that added the most, which one button picks alone
 LATE = 9  # months behind the newest report before the note says so
 GONE = 24  # months without a report before a country is left out
 NAMES = {"ARE": "United Arab Emirates", "AUS": "Australia", "AUT": "Austria", "BEL": "Belgium", "BLR": "Belarus", "BRA": "Brazil", "CHE": "Switzerland", "CHN": "China",
@@ -46,7 +46,7 @@ def holders(found):
 
 def risers(series):
     """The countries that added the most since the first report."""
-    return [name for name, rows in sorted(series, key=lambda item: item[1][0][1] - item[1][-1][1])[:PICKED]]
+    return [name for name, rows in sorted(series, key=lambda item: item[1][0][1] - item[1][-1][1])[:RISERS]]
 
 
 def late(series):

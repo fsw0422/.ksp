@@ -51,9 +51,9 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn(VIEW_SCRIPT, page)
         self.assertEqual(embedded(page), insight_data(self.result))
 
-    def test_the_horizon_buttons_go_shortest_first_and_the_main_horizon_opens(self):
+    def test_the_horizon_buttons_go_shortest_first_and_the_shortest_opens(self):
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
-        self.assertIn("let horizon = insight.horizons[0];", view)
+        self.assertIn("let horizon = shortestFirst[0];", view)
         self.assertIn("const shortestFirst = [...insight.horizons].sort((one, other) => one.years - other.years);", view)
         self.assertIn("shortestFirst.forEach((item) => {", view)
         self.assertIn('String(shortestFirst[index] === horizon)', view)

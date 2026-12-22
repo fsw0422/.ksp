@@ -23,7 +23,7 @@ The user asks for facts without bias, and an AI leans optimistic unless it check
 
 - **Worries, by region.** Example: "US debt is 120% of GDP", "war with Iran". Each gets a verdict: right, wrong, or better or worse than said.
 - **"What if" questions.** Example: "If the AI boom ends, does the state step in as in 2008?"
-- **Horizons.** By default 5 and 10 years, with 10 as the main one. The main horizon comes first in the outlook and is the one the Insight tab opens on; its buttons go shortest first, such as 5 years, then 10 years. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
+- **Horizons.** By default 5 and 10 years, with 10 as the main one. The main horizon comes first in the outlook. On the Insight tab, the buttons go shortest first, such as 5 years, then 10 years, and the tab opens on the shortest. Use a horizon under 3 years only when the user asks, with price weight 0, and say that such a ranking is mostly noise.
 - **The home currency and region,** such as euros and the euro area. Every kind is judged by its buying power there.
 - **The kinds to rank,** when they differ from the default list below.
 

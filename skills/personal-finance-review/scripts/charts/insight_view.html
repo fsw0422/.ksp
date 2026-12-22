@@ -257,8 +257,8 @@ window.drawInsight = function (insight) {
   /* One scale for every horizon, so a bar means the same after switching. */
   const reach = Math.max(0.5, Math.ceil(2 * Math.max(...insight.horizons.flatMap((horizon) => horizon.ranking.map((row) => Math.abs(row.score))))) / 2);
   const step = reach > 1.5 ? 1 : 0.5, place = (value) => 50 + 50 * value / reach;
-  let horizon = insight.horizons[0];  /* the main horizon, first in the outlook */
   const shortestFirst = [...insight.horizons].sort((one, other) => one.years - other.years);  /* the buttons' order, such as 5 then 10 years */
+  let horizon = shortestFirst[0];  /* the page opens on it, such as 5 years */
 
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `

@@ -47,7 +47,7 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `dollar_index` | The Fed's broad index at each month's end | Federal Reserve (H.10) |
 | `euro_dollar` | At each month's end | ECB |
 | `gold`, `gas` | An ounce, and a megawatt-hour of European gas, in euros | The World Bank's monthly dollar prices, at the ECB's average rate |
-| `gold_by_country` | The gold each central bank reports, in tonnes, at each quarter's end and in the newest month: a line for each of the 10 countries that hold the most | IMF (International Liquidity). `history/gold.py` holds the countries' names: a country without its name there gets no line |
+| `gold_by_country` | The gold each central bank reports, in tonnes, at each quarter's end and in the newest month: a line for each of the 20 countries that hold the most | IMF (International Liquidity). `history/gold.py` holds the countries' names: a country without its name there gets no line |
 | `bitcoin` | In euros, the last week of each month | Kraken, whose euro prices go back to 2013 |
 | `world` | World growth and inflation by year, with the forecast dotted | IMF |
 
@@ -75,6 +75,6 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 
 - A graph has no figures or color key around it. Moving over it, tapping it, or the arrow keys on it show a point's day and figures in a small box beside it, with each series' color and name.
 - **No title that repeats the topic's name.** The only graph of a topic shows no title. Its `measure` says what the name leaves out, such as "Against a year before.", and starts the note below. Without a `measure`, such as when the topic is "The big AI builders", the graph keeps its title. In a topic with several graphs, each has a short title that tells them apart, such as "Debt, in percent of GDP".
-- **Many countries share one graph** (`kind` `pick`). Every line is light until its country is picked with a button below. All can be picked at once, since `PICK_HUES` has a color for each. The scale fits the picked ones, so a much bigger holder is above it until it is picked too, and the note names it. At first, the five that added the most are picked.
+- **Many countries share one graph** (`kind` `pick`). All are on at first, and a line turns light once its country is turned off with its button. Each country keeps its look: the first ten have the colors of `PICK_HUES`, and the next ten the same colors, dashed. The scale fits the ones that are on, so a much bigger holder is above it once it is off, and the note names it. Two links show only the five that added the most, or all. With more than ten on, the box on hover has two columns.
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

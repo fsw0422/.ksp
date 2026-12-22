@@ -175,17 +175,18 @@ class ViewTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # a failed read of one source, which must not stop the others
             gold.reported('{"status": 500}')
 
-    def test_the_countries_that_added_the_most_are_picked_first(self):
+    def test_the_countries_that_added_the_most(self):
         series = [(f"Country {rise}", [["2029-03", 100], ["2030-03", 100 + rise]]) for rise in (0, 60, 10, 50, 20, 40, 30)]
         self.assertEqual(gold.risers(series), ["Country 60", "Country 50", "Country 40", "Country 30", "Country 20"])
 
-    def test_many_countries_share_one_graph_and_the_picked_ones_have_color(self):
+    def test_many_countries_share_one_graph_all_picked_at_first_and_each_looks_different(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertIn('if (graph.kind === "pick") return pick(graph, topicName);', graphs)
         self.assertIn("from_zero: true", graphs)
         self.assertIn("style: `height: ${high}px`", graphs)  # a new graph never pushes the buttons down for a moment
-        self.assertNotIn("button.disabled", graphs)  # every country can be picked at once,
-        self.assertEqual(len(set(PICK_HUES)), gold.MOST)  # each in its own color
+        self.assertIn("let picked = new Set(names);", graphs)
+        self.assertIn("dashed = (at) => at >= pickColors.length", graphs)
+        self.assertEqual(2 * len(set(PICK_HUES)), gold.MOST)  # a solid and a dashed line in each color are enough for all
         self.assertIn("maximumFractionDigits: big ? 1 : places", graphs)  # 2,500 is 2.5K, not 3K
 
     def test_a_facts_words_stand_below_its_graph(self):
@@ -215,7 +216,7 @@ class ViewTests(unittest.TestCase):
 
     def test_figures_and_the_color_key_show_only_in_the_box_beside_a_point(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
-        self.assertIn('tip.replaceChildren(dayOf(periods[index]), ...figures(periods[index]))', graphs)
+        self.assertIn('tip.replaceChildren(dayOf(periods[index]), ...rows(periods[index]))', graphs)
         self.assertIn('several ? [key(place), label + " "] : null', graphs)
         self.assertNotIn("in-graph-keys", graphs)
         self.assertIn('if (event.pointerType === "mouse") closeOwn();', graphs)  # a tap keeps the box open when the finger lifts

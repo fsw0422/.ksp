@@ -19,7 +19,7 @@ WORLD_MAP = Path(__file__).with_name("world_map.json")  # made by build_world_ma
 AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
 HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
 GRAPH_HUES = ("blue", "orange", "aqua", "yellow")  # the first series is always blue
-PICK_HUES = style.ANY_NEIGHBOURS + ("black", "brown", "violet", "orange", "magenta")  # picked lines may cross, so the hues easiest to tell apart come first
+PICK_HUES = style.ANY_NEIGHBOURS + ("black", "brown", "violet", "orange", "magenta")  # picked lines may cross, so the hues easiest to tell apart come first; the 11th to 20th line repeat them, dashed
 SCORES = ("scenario_score", "price_points", "score")
 # A new point starts after a semicolon, or after a full stop that ends a word or a figure and comes before a capital or a
 # figure, so "St. Louis" stays whole. Nothing in round brackets is split.

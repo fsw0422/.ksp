@@ -205,7 +205,7 @@ def gold_by_country(start, today):
     behind = gold.late(series)
     note = (f"The {gold.MOST} countries that hold the most, as each central bank reports it to the IMF, so gold bought in secret is missing. China's jump in 2015 is gold bought over six years and "
             "reported at once. Turkey's includes gold of its commercial banks." + (f" Last reports long ago: {behind}." if behind else ""))
-    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "pick", suffix=" tonnes", places=0, start=gold.risers(series), note=note)}
+    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "pick", suffix=" tonnes", places=0, risers=gold.risers(series), note=note)}
 
 
 # Which source gives which graphs.
