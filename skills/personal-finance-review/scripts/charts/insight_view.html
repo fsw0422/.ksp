@@ -365,6 +365,9 @@ window.drawInsight = function (insight) {
       priceLine(asset.price), h("p", { class: "in-note" }, range), asset.note ? h("p", { class: "in-note" }, asset.note) : null);
   }
 
+  /* A tag in the color of its word, such as yellow for "expensive". */
+  const rated = (word, tone) => h("span", { class: "in-tag", "data-tone": "", style: `--tone: ${tone}` }, word);
+
   function drawRanking() {
     $("in-ranking-title").textContent = `Ranking for the next ${horizon.years} years`;
     const weight = Number(horizon.price_weight);
@@ -378,7 +381,7 @@ window.drawInsight = function (insight) {
           h("span", { class: "in-row" },
             h("span", { class: "in-rank" }, row.rank),
             h("span", { class: "in-name" }, row.label,
-              row.price_label !== "fair" ? h("span", { class: "in-tag" }, `${row.price_label} today`) : null,
+              row.price_label !== "fair" ? rated(row.price_label, insight.tones[row.price_label]) : null,
               row.steady ? null : h("span", { class: "in-tag" }, "swings"),
               move ? h("span", { class: "in-tag" }, `${move > 0 ? "up" : "down"} ${Math.abs(move)}`) : null),
             h("span", { class: "in-score" }, signed(row.score)),
@@ -432,7 +435,6 @@ window.drawInsight = function (insight) {
       + (valuation.groups.some((group) => group.id === "currency") ? " The last gauge is the dollar's own price, which a euro investor pays on top." : "");
     $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal`;
     /* A tag with its word's color, which the bar beside it has too. */
-    const rated = (word, tone) => h("span", { class: "in-tag", "data-tone": "", style: `--tone: ${tone}` }, word);
     $("in-valuation-overall").append(rated(valuation.overall.rating, insight.tones[valuation.overall.rating]));
     /* The group's title says that its figures are estimates. Where only some are, each of those says so by its name. */
     const estimated = (group) => group.gauges.every((gauge) => gauge.estimate);

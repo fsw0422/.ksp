@@ -61,6 +61,13 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn("rated(gauge.rating, tone)", view)
         self.assertIn("background: ${tone}`", view)
 
+    def test_the_rankings_price_tags_are_one_word_in_the_valuations_colors(self):
+        for price, value in (("very expensive", "strongly overvalued"), ("expensive", "overvalued"), ("cheap", "undervalued"), ("very cheap", "strongly undervalued")):
+            self.assertEqual(TONES[price], TONES[value])
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn('row.price_label !== "fair" ? rated(row.price_label, insight.tones[row.price_label]) : null', view)
+        self.assertNotIn("price_label} today", view)
+
     def test_estimates_are_named_in_the_groups_title_and_not_by_a_tag(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
         self.assertIn('group.label + (estimated(group) ? " (estimates)" : "")', view)
