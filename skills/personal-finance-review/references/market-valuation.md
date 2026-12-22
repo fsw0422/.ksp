@@ -62,7 +62,7 @@ Every model says the day of its newest figure, its age in days, and how often it
   - The fund is the iShares Core S&P 500 in dollars, from justETF, as [price-sources.md](price-sources.md) describes. It is no first-hand source, so the note under each model names it.
   - When the fund's prices are missing, or lack 15 trading days of the last full month, the models stay on Shiller's monthly price and show its age.
 - **A running month counts from its first day.** Without a daily price, Shiller's price for the month in progress is of the day he updated his file, so the page does not call it today's.
-- **The Fed's quarter is moved forward.** The Z.1 accounts come about ten weeks after a quarter ends. The Buffett indicator is moved to the newest price with the S&P 500's change since, and marked `estimate`.
+- **The Fed's quarter is moved forward.** The Z.1 accounts come about ten weeks after a quarter ends. The Buffett indicator is moved to the newest price with the S&P 500's change since, and marked `estimate`. The page says so in the title, "Prices against their own history (estimates)", or by a model's name when only some are.
 - **Profits lag.** The profit yield uses the newest published year of profits, and its note says which month they run to.
 - **A stale price model still counts in the average.** The result says how many are stale, so say so when you report the average.
 

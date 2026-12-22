@@ -61,6 +61,15 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn("rated(gauge.rating, tone)", view)
         self.assertIn("background: ${tone}`", view)
 
+    def test_estimates_are_named_in_the_groups_title_and_not_by_a_tag(self):
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn('group.label + (estimated(group) ? " (estimates)" : "")', view)
+        self.assertIn('gauge.estimate && !told ? " (estimate)" : ""', view)
+        self.assertNotIn('"in-tag" }, "estimate"', view)
+
+    def test_only_a_figures_hyphen_becomes_a_minus(self):
+        self.assertIn(r"replace(/-(?=\d)/g, MINUS)", (CHARTS / "insight_view.html").read_text(encoding="utf-8"))
+
     def test_the_horizon_buttons_go_shortest_first_and_the_shortest_opens(self):
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
         self.assertIn("let horizon = shortestFirst[0];", view)

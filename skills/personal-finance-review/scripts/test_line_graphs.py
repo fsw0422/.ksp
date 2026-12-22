@@ -63,6 +63,7 @@ class LineGraphTests(unittest.TestCase):
         self.assertIn("...levels.map((level) => level.value)]", graphs)
         self.assertIn('"stroke-dasharray": "6 4"', graphs)
         self.assertIn("y(level.value) < TOP + 14 ?", graphs)  # its words stay inside the graph at the top edge
+        self.assertIn("own && on.current && own.in_a_row ? gap(own, own.recent.at(-1)) : null", view)  # a crossed line keeps its red label beside a graph
         self.assertLess(view.index("const graphs = window.insightGraphs("), view.index("  drawLines();"))
 
 
