@@ -269,6 +269,13 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertEqual(page.count('<p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>'), 2)
         self.assertIn("if (at !== null) front.before(groups[at]);", page, "the chosen line is drawn over the others")
 
+    def test_the_long_run_shows_the_insight_tabs_years_and_all_of_them_in_the_popup(self):
+        page = pages_for(self.result())[0]["html"]
+        self.assertIn("graphs.follow((years) => { longYears = years; clearLong(); drawLongCard(); });", page)
+        self.assertIn("graphs.zoomButton(data.long_run.title, make, back)", page)
+        self.assertIn("let longYears = Infinity;", page, "a page without an Insight tab has no buttons, so it shows all years")
+        self.assertIn("100 * value / item.values[from]", page, "each line starts at 1x where the years on show start")
+
     def test_the_dialog_explains_a_forecast_only_when_there_is_one(self):
         def titles(result):
             return [section["title"] for section in comparison_page_data(result)["explainer"]["sections"]]

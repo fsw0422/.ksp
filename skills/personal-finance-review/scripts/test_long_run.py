@@ -246,11 +246,11 @@ class CardTests(unittest.TestCase):
 
     def test_the_worst_fall_before_the_graph_is_one_sentence_or_nothing(self):
         fall = {"fall": -0.753, "from": "1911-02", "to": "1913-03", "back": "1921-06"}
-        self.assertEqual(before_text(fall), "Before this graph starts, US stocks fell 75% from 1911 to 1913, and took until 1921 to recover.")
-        self.assertEqual(before_text({**fall, "back": None}), "Before this graph starts, US stocks fell 75% from 1911 to 1913.")
+        self.assertEqual(before_text(fall, 1970), "Before 1970, US stocks fell 75% from 1911 to 1913, and took until 1921 to recover.")
+        self.assertEqual(before_text({**fall, "back": None}, 1970), "Before 1970, US stocks fell 75% from 1911 to 1913.")
         self.assertIsNone(long_run_data(build(series()))["before"])
         page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
-        self.assertIn('<svg id="long-lines" role="img"></svg>\n    <p class="note" id="long-before" hidden></p>', page, "right under the graph")
+        self.assertIn('<svg id="long-lines" class="long-lines" role="img"></svg>\n    <p class="note" id="long-before" hidden></p>', page, "right under the graph")
 
     def test_a_fall_is_written_with_a_minus_sign_and_its_months(self):
         falling = series(stocks_step=0.99)

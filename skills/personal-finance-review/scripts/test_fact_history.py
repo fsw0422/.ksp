@@ -227,9 +227,9 @@ class ViewTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # a failed read of one source, which must not stop the others
             gold.reported('{"status": 500}')
 
-    def test_the_pages_buttons_say_how_many_years_a_graph_shows_and_the_rest_is_scrolled_to(self):
+    def test_the_pages_buttons_say_how_many_years_a_graph_shows_and_only_the_popup_scrolls(self):
         graphs, view = ((self.charts / name).read_text(encoding="utf-8") for name in ("insight_graphs.html", "insight_view.html"))
-        self.assertIn("return { svg, draw: place, pie, years };", graphs)
+        self.assertIn("return { svg, draw: place, pie, years, follow, zoomButton, rangeButtons, bigHeight };", graphs)
         self.assertIn("horizon = item; drawHorizon(); graphs.years(horizon.years);", view)
         self.assertLess(view.index("  graphs.years(horizon.years);\n  drawHead();"), view.index("drawValuation(insight.valuation);"))
         self.assertIn("!graph.forecast_from || period < graph.forecast_from)", graphs, "a forecast stays beyond the past years")
@@ -237,7 +237,9 @@ class ViewTests(unittest.TestCase):
         self.assertIn("overflow-x: auto; overscroll-behavior-x: contain", graphs)
         self.assertIn('scroller.addEventListener("scroll"', graphs)
         self.assertIn("within(times[at]) ? at + step : times.findLastIndex(within)", graphs)  # the arrow keys start in the years on show
-        self.assertIn("`Scroll back to ${(graph.since || periods[0]).slice(0, 4)}. `", graphs)
+        self.assertIn("earlier = big ? Math.max(0, last - first - length) : 0;", graphs)
+        self.assertIn("earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Zoom goes back to ${since}. `", graphs)
+        self.assertNotIn("in-scroll", graphs, "that class is the wide table's, which scrolls on a phone")
 
     def test_a_button_opens_a_graph_in_a_popup_with_all_its_years_on_one_scale(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")

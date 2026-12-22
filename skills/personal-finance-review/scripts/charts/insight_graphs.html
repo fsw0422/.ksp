@@ -11,13 +11,13 @@
   @media (max-width: 600px) { .insight .in-tip:has(.in-many) { font-size: 11px; padding: 5px 7px; } }
   .insight .in-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
   .insight .in-graph svg { display: block; width: 100%; border-radius: 4px; user-select: none; -webkit-user-select: none; }
-  /* A graph with earlier years scrolls sideways: the picture stays in place, and is drawn again for the years the bar stands at. */
-  .insight .in-scroll { overflow: hidden; }
-  .insight .in-scroll.in-more { overflow-x: auto; overscroll-behavior-x: contain; cursor: grab; }
-  .insight .in-scroll svg { position: sticky; left: 0; }
-  .insight .in-scroll::-webkit-scrollbar { height: 7px; }
-  .insight .in-scroll::-webkit-scrollbar-track { background: var(--grid); border-radius: 4px; }
-  .insight .in-scroll::-webkit-scrollbar-thumb { min-width: 32px; background: #9aa1ab; border-radius: 4px; }
+  /* In the popup, a graph with earlier years scrolls sideways: the picture stays in place, and is drawn again for the years the bar stands at. */
+  .insight .in-frame { overflow: hidden; }
+  .insight .in-frame.in-more { overflow-x: auto; overscroll-behavior-x: contain; cursor: grab; }
+  .insight .in-frame svg { position: sticky; left: 0; }
+  .insight .in-frame::-webkit-scrollbar { height: 7px; }
+  .insight .in-frame::-webkit-scrollbar-track { background: var(--grid); border-radius: 4px; }
+  .insight .in-frame::-webkit-scrollbar-thumb { min-width: 32px; background: #9aa1ab; border-radius: 4px; }
   .insight .in-graph svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .insight .in-graph text { font-size: 11px; fill: var(--secondary); font-variant-numeric: tabular-nums; }
   .insight .in-graph text.in-level { fill: var(--ink); font-weight: 600; stroke: var(--surface); stroke-width: 3px; paint-order: stroke; }
@@ -98,9 +98,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
   const close = () => { if (open) open.hide(); open = null; };
   document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
 
-  /* A graph shows a frame of its last years, as many as the page's buttons say, and any forecast after them. Scrolling it sideways moves the
-     frame back, as far as its first figure. years() brings every graph back to its newest years, with another number of them. In the popup, a
-     graph shows as many years as its own buttons say, and all of them at first. */
+  /* On the page, a graph shows its last years, as many as the page's buttons say, and any forecast after them. years() sets another number of
+     them. In the popup, it shows as many as its own buttons say, and all of them at first. With fewer than all, it scrolls sideways to the
+     earlier ones. */
   let span = Infinity, clips = 0;
   const RANGES = [5, 10, 25, 50], placed = [], picks = new Map();  /* picks holds the countries that are on, so a redraw keeps them */
   function yearsShown(graph, periods, first, last, count) {
@@ -121,6 +121,13 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     placed.forEach((again) => again());
   }
 
+  /* Another graph of the page that shows as many years as these. */
+  function follow(redraw) {
+    const again = () => redraw(span);
+    placed.push(again);
+    again();
+  }
+
   /* The button that opens a graph in a popup, and the popup. again() draws the page's own graph once more after it closes, for the countries picked there. */
   const zoomButton = (name, make, again) => {
     const button = h("button", { type: "button", "aria-haspopup": "dialog", "aria-label": `Zoom: ${name}` }, "Zoom");
@@ -136,6 +143,14 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     });
     return button;
   };
+  /* The popup's buttons: 5, 10, 25 and 50 years, as far as the figures go, and all. The newest year stays at the right. */
+  function rangeButtons(reaches, since, set) {
+    const ranges = [...RANGES.filter(reaches), Infinity].map((count) => [count, h("button", { type: "button" }, count === Infinity ? `All, since ${since}` : `${count} years`)]);
+    const press = (chosen) => ranges.forEach(([count, button]) => button.setAttribute("aria-pressed", String(count === chosen)));
+    ranges.forEach(([count, button]) => button.addEventListener("click", () => { set(count); press(count); }));
+    press(Infinity);
+    return h("div", { class: "in-ranges", role: "group", "aria-label": "Years shown" }, ...ranges.map(([, button]) => button));
+  }
   const bigHeight = () => Math.max(260, Math.min(620, Math.round(window.innerHeight * 0.58)));
 
   const plainMinus = (words) => words.replace("-", MINUS);
@@ -156,10 +171,11 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     const zoneColor = (zone) => zone ? tones[zone.tone] : colors[0], zoned = (graph.levels || []).some((level) => level.side);
     /* The axis begins with the first figure, or half a year before it where a year's figure stands in the middle of its year. */
     const half = periods[0].length === 4 ? 0.5 : 0, first = moment(graph.since || periods[0]) - half, last = periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(graph.until || periods.at(-1));
-    let length, earlier;  /* the frame, and the years before it, in years */
+    const since = (graph.since || periods[0]).slice(0, 4);
+    let length, earlier;  /* the frame, and the years before it that the popup scrolls to, in years */
     function frame() {
       length = yearsShown(graph, periods, first, last, view.years ?? span) || 1;
-      earlier = Math.max(0, last - first - length);
+      earlier = big ? Math.max(0, last - first - length) : 0;
     }
     frame();
     let wide = 360;  /* in pixels, until the page gives the graph its room */
@@ -190,7 +206,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       const off = seen.flat().filter(({ value }) => value !== inside(value)).sort((one, other) => one.value - other.value);
       const ends = [...new Set([off[0], off.at(-1)])].filter(Boolean).map(({ period, value }) => `${amount(graph, value)} ${atTime(period)}`).join(" and ");
       beyond.textContent = off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}. ` : "";
-      far.textContent = [earlier ? `Scroll back to ${(graph.since || periods[0]).slice(0, 4)}. ` : "", percent ? "The same height is the same change in percent, so each doubling looks as tall. " : ""].join("");
+      far.textContent = [earlier ? `Scroll back to ${since}. ` : last - first - length > 0.5 ? `Zoom goes back to ${since}. ` : "", percent ? "The same height is the same change in percent, so each doubling looks as tall. " : ""].join("");
       if (graph.scaled) graph.scaled(top, to);
     }
     /* The points in the frame, with the next one on each side, so a line runs on to the edges. */
@@ -280,7 +296,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       h("div", { class: "in-many", style: `grid-template-rows: repeat(${Math.ceil(graph.series.length / 2)}, auto)` }, ...figures(period))] : figures(period);
     const guide = svg("line", { y1: TOP, y2: high - BOTTOM, stroke: "var(--secondary)", "stroke-width": 1, visibility: "hidden" });
     const dots = graph.series.map((_, at) => svg("circle", { r: 4, fill: tints[at], stroke: "var(--surface)", "stroke-width": 2 }));
-    const paper = h("div", {}, picture), scroller = h("div", { class: "in-scroll" }, paper);
+    const paper = h("div", {}, picture), scroller = h("div", { class: "in-frame" }, paper);
     const tip = h("div", { class: "in-tip", "aria-live": "polite", hidden: "" }), plot = h("div", { class: "in-plot" }, scroller, tip);
     let at = newest;
     function mark(index) {
@@ -339,6 +355,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       event.preventDefault();
       /* A graph that was scrolled away starts with the newest figure it shows. */
       const next = Math.max(0, Math.min(periods.length - 1, within(times[at]) ? at + step : times.findLastIndex(within)));
+      if (!within(times[next]) && !earlier) return;
       if (!within(times[next])) {  /* the frame follows the figure that is read */
         view.back = Math.max(0, Math.min(earlier, last - times[next] - length / 2));
         stand();
@@ -372,16 +389,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
       closeOwn();
       paint();
     }).observe(plot);
-    /* The popup's buttons: 5, 10, 25 and 50 years, as far as the figures go, and all. The newest year stays at the right. */
-    const ranges = [...RANGES.filter((count) => last - first - yearsShown(graph, periods, first, last, count) > 0.5), Infinity].map((count) => {
-      const button = h("button", { type: "button" }, count === Infinity ? `All, since ${(graph.since || periods[0]).slice(0, 4)}` : `${count} years`);
-      button.addEventListener("click", () => { Object.assign(view, { years: count, back: 0 }); closeOwn(); frame(); stand(); paint(); press(); });
-      return [count, button];
-    });
-    const press = () => ranges.forEach(([count, button]) => button.setAttribute("aria-pressed", String(count === view.years)));
-    press();
+    const setYears = (count) => { Object.assign(view, { years: count, back: 0 }); closeOwn(); frame(); stand(); paint(); };
     const note = [named ? graph.measure : null, graph.note].filter(Boolean).join(" "), name = named ? topicName : [topicName, graph.title].filter(Boolean).join(": ");
-    const head = big ? h("div", { class: "in-ranges", role: "group", "aria-label": "Years shown" }, ...ranges.map(([, button]) => button))
+    const head = big ? rangeButtons((count) => last - first - yearsShown(graph, periods, first, last, count) > 0.5, since, setYears)
       : graph.part ? null : h("div", { class: "in-graph-head" }, named ? null : h("div", { class: "in-graph-title" }, graph.title), zoomButton(name, () => draw(graph, topicName, only, true)));
     return h("div", { class: "in-graph" }, head, plot,
       h("div", { class: "in-graph-note" }, note ? note + " " : "", far, beyond, ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
@@ -444,6 +454,6 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     return h("div", { class: "in-graph" }, h("div", { class: "in-graph-title" }, whole.title), h("div", { class: "in-pie" }, picture,
       h("ul", {}, ...whole.parts.map((part, at) => h("li", {}, h("span", { class: "in-key", style: `background: ${colors[at]}` }), h("strong", {}, `${part.share.toFixed(1)}%`), ` ${part.label}, ${amount({ ...whole, places: 0 }, part.value)}`)))));
   }
-  return { svg, draw: place, pie, years };
+  return { svg, draw: place, pie, years, follow, zoomButton, rangeButtons, bigHeight };
 };
 </script>

@@ -50,7 +50,7 @@ These are this skill's own calculations. They can differ from a site's figures f
 
 Each model shows how its figure moved, in a graph under its name, and the card opens with the average of the four price models. They follow the tab's 5 and 10 years buttons, as [fact-graphs.md](fact-graphs.md#how-a-graph-reads) says.
 
-- **`rate` makes them** from the same series as the figures, so the newest point is what the row shows. It keeps every year, so the graph scrolls back to the first one: 1871 for the yield gap and 1881 for CAPE. The normal and the distance still count only the years since 1950, and the graph's note says so.
+- **`rate` makes them** from the same series as the figures, so the newest point is what the row shows. It keeps every year, so Zoom goes back to the first one: 1871 for the yield gap and 1881 for CAPE. The normal and the distance still count only the years since 1950, and the graph's note says so.
 - **Dashed lines show the normal and where each word begins,** such as "overvalued above 29.4". For the two with a trend, the S&P 500 and the Buffett indicator, they rise with the trend. A line for "undervalued" shows only when the graph reaches it, so it doesn't flatten the rest.
 - **The graph's line takes a word's color from the point where it crosses that word's line,** and the box at a point names the word. The newest point always has the word of the model's tag. Past points are judged by today's lines too.
 - **No bar beside it:** the distance in standard deviations stands in the details that open with a click on the model's name.

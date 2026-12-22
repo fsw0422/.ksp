@@ -179,8 +179,8 @@
     <summary><h2 id="long-title"></h2></summary>
     <p class="subtitle" id="long-subtitle"></p>
     <div class="legend" id="long-legend"></div>
-    <p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>
-    <svg id="long-lines" role="img"></svg>
+    <div class="in-graph-head" id="long-head"><p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p></div>
+    <svg id="long-lines" class="long-lines" role="img"></svg>
     <p class="note" id="long-before" hidden></p>
     <h3 class="long-sub">What was happening then</h3>
     <p class="note">The biggest rises and falls over 12 months, picked by a rule. The notes say what went on at the time. That isn't proof of the cause, and a similar event doesn't always move prices the same way.</p>
@@ -448,23 +448,40 @@ function drawLines(period) {
 /* The S&P 500 and gold over the long run: their lines on a log scale, so the same rise in percent looks the
    same size at any height. Pointing at the chart shows that month's values; a tap keeps them until the next tap elsewhere. */
 let clearLong = () => {};
-document.addEventListener("pointerdown", (event) => { if (event.pointerType !== "mouse" && !event.target.closest("#long-lines")) clearLong(); });
+document.addEventListener("pointerdown", (event) => { if (event.pointerType !== "mouse" && !event.target.closest(".long-lines")) clearLong(); });
 const monthName = (month) => new Date(month + "-01T00:00:00Z").toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 const STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 /* A level as times the start, which is 100: 12× or 0.6×. */
-const times = (level) => (level >= 1000 ? whole.format(level / 100) : String(Math.round(level / 10) / 10)) + "×";
-function drawLongRun() {
-  const run = data.long_run, svg = document.getElementById("long-lines");
+const times = (level, places = 1) => (level >= 1000 ? whole.format(level / 100) : String(Number((level / 100).toFixed(places)))) + "×";
+/* The levels with a line across the graph. Lines that stay close together get even steps, such as 1×, 1.5× and 2×. */
+function longTicks(low, high) {
+  const step = high / low <= 6 && [10, 20, 50, 100].find((size) => (high - low) / size <= 6);
+  if (step && step <= low) return Array.from({ length: Math.ceil(high / step) - Math.floor(low / step) + 1 }, (_, at) => (Math.floor(low / step) + at) * step);
+  const first = STEPS.findLastIndex((size) => size <= low), last = STEPS.findIndex((size) => size >= high);
+  return STEPS.slice(Math.max(0, first), last < 0 ? undefined : last + 1);
+}
+/* The last years of both lines, each against its own value where they start, with the numbered months that lie in them. */
+function longFrame(years) {
+  const run = data.long_run, from = Math.max(0, run.months.length - 1 - 12 * years), months = run.months.slice(from);
+  if (!from) return { ...run, places: 1 };
+  const series = run.series.map((item) => {
+    const values = item.values.slice(from).map((value) => 100 * value / item.values[from]), rise = 100 * ((values.at(-1) / 100) ** (1 / years) - 1);
+    return { ...item, values, legend: `${item.label}, ${rise.toFixed(1).replace("-", MINUS)}% a year` };
+  });
+  return { ...run, months, series, places: 2, moves: run.moves.filter((move) => move.from >= months[0]),
+           subtitle: run.subtitle.replace(monthName(run.months[0]), monthName(months[0])) };
+}
+function drawLongRun(svg, legend, years, tall) {
+  const run = longFrame(years);
   svg.replaceChildren();
-  const W = Math.max(280, widthOf(svg) || 1040), H = Math.round(Math.min(320, Math.max(220, W * 0.6)));
+  const W = Math.max(280, widthOf(svg) || 1040), H = tall || Math.round(Math.min(320, Math.max(220, W * 0.6)));
   const LEFT = 56, RIGHT = 64, TOP = 12, BOTTOM = 28, last = run.months.length - 1;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const all = run.series.flatMap((item) => item.values);
-  const low = [...STEPS].reverse().find((step) => step <= Math.min(...all)) ?? Math.min(...all);
-  const high = STEPS.find((step) => step >= Math.max(...all)) ?? Math.max(...all);
+  const marks = longTicks(Math.min(...all), Math.max(...all)), low = Math.min(marks[0], ...all), high = Math.max(marks.at(-1), ...all);
   const x = (at) => LEFT + (W - LEFT - RIGHT) * at / last;
   const y = (value) => TOP + (H - TOP - BOTTOM) * Math.log(high / value) / Math.log(high / low);
-  for (const tick of STEPS.filter((step) => step >= low && step <= high)) {
+  for (const tick of marks) {
     el("line", { x1: LEFT, x2: W - RIGHT, y1: y(tick), y2: y(tick), stroke: tick === 100 ? "var(--baseline)" : "var(--grid)", "stroke-width": 1 }, svg);
     el("text", { x: LEFT - 8, y: y(tick) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = times(tick);
   }
@@ -473,14 +490,13 @@ function drawLongRun() {
   const every = [1, 2, 5, 10].find((count) => januaries.length / count * 44 <= W - LEFT - RIGHT) || 10;
   januaries.filter(([month]) => Number(month.slice(0, 4)) % every === 0).forEach(([month, at]) =>
     el("text", { x: x(at), y: H - 8, "text-anchor": "middle", class: "tick" }, svg).textContent = month.slice(0, 4));
-  const legend = document.getElementById("long-legend");
   legend.replaceChildren();
   const ends = [], groups = [], keys = [];
   const show = () => {
     showChosen("long", groups, dots, keys, guide);
     numbers.forEach((group, place) => { group.classList.toggle("faded", chosen.long !== null && place !== chosen.long); guide.before(group); });
     if (chosen.long !== null) guide.before(numbers[chosen.long]);
-    showMoves(run);
+    showMoves(data.long_run);
   };
   const choose = (at) => { chosen.long = chosen.long === at ? null : at; show(); };
   run.series.forEach((item, place) => {
@@ -490,7 +506,7 @@ function drawLongRun() {
     el("path", { d: item.values.map((value, at) => `${at ? "L" : "M"}${x(at).toFixed(1)},${y(value).toFixed(1)}`).join(" "),
                  fill: "none", stroke: item.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, group);
     el("circle", { cx: x(last), cy: y(item.values[last]), r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2 }, group);
-    ends.push({ at: y(item.values[last]), text: times(item.values[last]), group });
+    ends.push({ at: y(item.values[last]), text: times(item.values[last], run.places), group });
   });
   /* The strongest and weakest 12 months: a thicker stretch of the line, with its number above a rise and below a fall, moved
      further out while it would cover another number. */
@@ -513,7 +529,7 @@ function drawLongRun() {
     if (index) end.at = Math.max(end.at, ends[index - 1].at + 14);
     el("text", { x: x(last) + 8, y: end.at + 4, class: "value" }, end.group).textContent = end.text;
   });
-  svg.setAttribute("aria-label", run.series.map((item) => `${item.label}: ${times(item.values[last])} its start at the end`).join("; "));
+  svg.setAttribute("aria-label", run.series.map((item) => `${item.label}: ${times(item.values[last], run.places)} its start at the end`).join("; "));
   const guide = el("line", { y1: TOP, y2: H - BOTTOM, stroke: "var(--baseline)", "stroke-width": 1, visibility: "hidden" }, svg);
   const dots = run.series.map((item) => el("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg));
   const hit = el("rect", { x: LEFT, y: TOP, width: W - LEFT - RIGHT, height: H - TOP - BOTTOM, fill: "transparent", style: "touch-action: pan-y" }, svg);
@@ -526,7 +542,7 @@ function drawLongRun() {
     guide.setAttribute("x1", x(index)); guide.setAttribute("x2", x(index)); guide.setAttribute("visibility", "visible");
     dots.forEach((dot, i) => { dot.setAttribute("cx", x(index)); dot.setAttribute("cy", y(run.series[i].values[index])); dot.setAttribute("visibility", "visible"); });
     showTip(event, `<strong>${escape(monthName(run.months[index]))}</strong><br>`
-      + run.series.map((item) => `${escape(item.label)}: ${times(item.values[index])}`).join("<br>")
+      + run.series.map((item) => `${escape(item.label)}: ${times(item.values[index], run.places)}`).join("<br>")
       + run.moves.filter((move) => run.months[index] >= move.from && run.months[index] <= move.to)
         .map((move) => `<br><strong>${move.number}</strong> ${escape(move.label)} ${escape(move.change)} in 12 months`).join(""));
   };
@@ -536,6 +552,31 @@ function drawLongRun() {
   hit.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") clearLong(); });
   chooseByMouse(hit, (event) => lineUnder(event, svg, H, run.series.map((item) => y(item.values[nearest(event)]))), choose);
   show();
+}
+
+/* The page's own graph: all years, or the last 5 or 10 where the Insight tab's buttons say so. */
+let longYears = Infinity;
+function drawLongCard() {
+  drawLongRun(document.getElementById("long-lines"), document.getElementById("long-legend"), longYears);
+  const { subtitle, since } = longFrame(longYears);
+  document.getElementById("long-subtitle").textContent = subtitle + (longYears < Infinity ? ` Zoom shows them all, since ${since}.` : "");
+}
+/* On the Insight tab, the graph follows the buttons for the years, and Zoom opens it in the same popup as the other graphs. */
+function joinLongRun(graphs) {
+  const back = () => { document.body.append(tip); clearLong(); drawLongCard(); };
+  const make = () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), legend = document.createElement("div"), words = document.createElement("p"), box = document.createElement("div");
+    let years = Infinity;
+    const draw = () => { clearLong(); drawLongRun(svg, legend, years, graphs.bigHeight()); words.textContent = longFrame(years).subtitle; };
+    svg.setAttribute("class", "long-lines"); svg.setAttribute("role", "img"); legend.className = "legend"; words.className = "note";
+    const reaches = (count) => 12 * count < data.long_run.months.length - 1;
+    box.append(graphs.rangeButtons(reaches, data.long_run.since, (count) => { years = count; draw(); }), legend, svg, words, tip);  /* a popup covers all that stands outside it */
+    draw();
+    redrawOnResize(svg, draw);
+    return box;
+  };
+  document.getElementById("long-head").append(graphs.zoomButton(data.long_run.title, make, back));
+  graphs.follow((years) => { longYears = years; clearLong(); drawLongCard(); });
 }
 
 /* The rows below the graph, one for each number on it. With a line chosen that has numbers, only its rows show. */
@@ -587,7 +628,6 @@ function showLongRun() {
   if (data.insight) document.querySelector('#panel-insight [aria-label="Scenarios"]').after(card);
   card.hidden = false;
   document.getElementById("long-title").textContent = run.title;
-  document.getElementById("long-subtitle").textContent = run.subtitle;
   document.getElementById("long-before").textContent = run.before ?? "";
   document.getElementById("long-before").hidden = !run.before;
   fillLongTable("long-table", run.head, run.rows);
@@ -602,8 +642,8 @@ function showLongRun() {
     return entry;
   }));
   document.getElementById("long-fetched").textContent = run.fetched;
-  drawLongRun();
-  redrawOnResize(document.getElementById("long-lines"), drawLongRun);
+  drawLongCard();
+  redrawOnResize(document.getElementById("long-lines"), drawLongCard);
 }
 
 /* Gain by kind: bars that can be below zero, then both totals. A click on a kind lists what is inside it. */
@@ -885,7 +925,8 @@ function showView(name) {
 }
 if (data.insight) {
   document.getElementById("views").hidden = false;
-  drawInsight(data.insight);
+  const graphs = drawInsight(data.insight);
+  if (data.long_run) joinLongRun(graphs);
   const fromAddress = () => showView(location.hash === "#insight" ? "insight" : "portfolio");
   for (const view of ["portfolio", "insight"]) {
     document.getElementById("view-" + view).addEventListener("click", () => {

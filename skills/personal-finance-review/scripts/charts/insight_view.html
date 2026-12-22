@@ -273,7 +273,7 @@ window.drawInsight = function (insight) {
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
       + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`
-      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years a graph shows at once. Scroll or drag a graph sideways for its earlier years, or press Zoom to see all its years at once, on one scale." : "");
+      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years a graph shows at once. Press Zoom on a graph to see all its years at once, on one scale." : "");
     drawWhen();
     drawChanged();
     $("in-review-title").textContent = `Why the odds were last reviewed, on ${dayText(insight.review.date)}`;
@@ -622,5 +622,6 @@ window.drawInsight = function (insight) {
     + "The score adds up each scenario's odds times its word's points, divided by 100.";
   for (const note of insight.notes) $("in-notes").append(h("li", {}, note));
   drawHorizon();
+  return graphs;
 };
 </script>
