@@ -42,6 +42,9 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `us_deficit` | Deficit and net interest of each fiscal year | Monthly Treasury Statement of September |
 | `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end | Federal Reserve (H.15), Treasury |
 | `us_inflation`, `us_jobs`, `us_unemployment` | By month | BLS. It has no prices or unemployment for October 2025, so that month is missing, and so is inflation in October 2026 |
+| `us_productivity` | Output for each hour worked, against a year before, by quarter. For a watched line | BLS |
+| `world_stocks_from_record` | How far an MSCI ACWI fund, in dollars, closed below its highest close until then: each month's lowest day, and the newest. For a watched line | justETF |
+| `vix` | Expected swings of US stocks: each month's highest close, and the newest. For an alarm | Cboe |
 | `us_growth` | By quarter, at a yearly rate | BEA |
 | `ai_spending` | Spending on buildings and equipment by Amazon, Alphabet, Microsoft, Meta and Oracle | Their yearly reports to the SEC |
 | `dollar_index` | The Fed's broad index at each month's end | Federal Reserve (H.10) |
@@ -52,6 +55,21 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `world` | World growth and inflation by year, with the forecast dotted | IMF |
 
 **No graph, because no public series goes back ten years:** a war, crossings of a strait (the IMF's PortWatch starts in 2019), a private company's results, lease promises, and what markets expect for inflation. Leave the fact without one, and never draw figures that were not read.
+
+## The graph of a watched line
+
+Under "What the check watches", a line or an alarm with a figure shows how that figure moved, with its level as a dashed line. `outlook/line_graphs.py` picks the graph.
+
+**Why:** "3.7%, the line is above 5%" doesn't say whether the figure is moving toward the level, or how often it crossed it before.
+
+- **By name:** a check whose `series` has a graph of the same name here gets it, such as `us_inflation`. Nothing to set.
+- **A line that a search decides** can name one with its level: `"graph": {"name": "fed_rate", "at_least": "5"}`.
+- **One graph for one figure:** two lines about US inflation share the graph under the first of them, with both levels, and the second says "In the graph above".
+- **Only the first check of a line is drawn.** A second one, such as inflation below 3% beside productivity, stays in words.
+- **The reading's words go,** except how often in a row. They stay while the graph is older than the check's newest reading.
+- **The furthest day of each month,** not its last, for daily figures: a fall of 34% that recovered by the month's end must show.
+- **France's extra yield has two sources.** The check reads daily yields of the Banque de France and the Bundesbank, and the graph is the ECB's monthly average, 6 to 10 points higher in 2024 to 2026. So the check's newest day is a dot of its own.
+- **No graph for a change over a week,** such as oil's: it jumps up and down every week, so a graph shows only noise.
 
 ## Figures read by hand
 

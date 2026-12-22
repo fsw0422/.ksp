@@ -33,6 +33,11 @@ class ReadTests(unittest.TestCase):
     def test_a_daily_series_keeps_each_months_last_day_and_the_newest(self):
         self.assertEqual(read.month_ends([["2028-12-31", 1], ["2029-01-02", 2], ["2029-01-31", 3], ["2029-02-05", 4]], 2029), [["2029-01-31", 3], ["2029-02-05", 4]])
 
+    def test_a_watched_series_keeps_each_months_furthest_day_and_the_newest(self):
+        rows = [{"date": day, "value": value} for day, value in (("2029-12-31", "-50"), ("2030-02-01", "-3"), ("2030-02-11", "-31.5"), ("2030-02-28", "-9"), ("2030-03-01", "-12"), ("2030-03-04", "-8"))]
+        self.assertEqual(read.furthest(rows, 2030, min), [["2030-02-11", -31.5], ["2030-03-01", -12.0], ["2030-03-04", -8.0]])
+        self.assertEqual(read.furthest(rows, 2030, max)[-1], ["2030-03-04", -8.0])  # the newest day is not there twice
+
     def test_the_feds_tables(self):
         text = '"Series Description","US 10-year, yield"\n"Unit:","Percent"\n"Time Period","Y10"\n2030-01-02,4.1\n2030-01-03,ND\n'
         self.assertEqual(read.fed_csv(text, "Y10"), [["2030-01-02", 4.1]])

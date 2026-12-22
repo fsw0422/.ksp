@@ -2,6 +2,7 @@
 
 from .changes import compare
 from .graphs import drawn, graphs_for, pie
+from .line_graphs import line_graphs, named_graph
 from .lines import odds_with_moves
 from .ranking import rank
 from .reading import WORDS, InputError, read
@@ -34,6 +35,11 @@ def outlook(model, previous=None, valuation=None, history=None):
     for fact in result["facts"]:
         if "graphed" in fact:
             fact["on_graph"] = drawn(fact, result["graphs"])
+    named = {raw["id"]: named_graph(raw.get("graph"), f"events[{index}].graph") for index, raw in enumerate(model["events"])}
+    result["line_graphs"], graph_of = line_graphs(result["events"], result["alarms"], named, history)
+    for line in [*result["events"], *result["alarms"]]:
+        if line["id"] in graph_of:
+            line["graph"] = graph_of[line["id"]]
     result["changes"] = compare(result, previous)
     if valuation is not None:
         result["valuation"] = valuation

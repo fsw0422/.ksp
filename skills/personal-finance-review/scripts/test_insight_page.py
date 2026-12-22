@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 import draw_charts
-from charts.insight import AREA_LABELS, bullets, VIEW_PLACEHOLDER, WORLD_MAP, insight_data
+from charts.insight import AREA_LABELS, TONES, bullets, VIEW_PLACEHOLDER, WORLD_MAP, insight_data
 from charts.pages import PLACEHOLDER, comparison_page_data, pages_for
 from charts.specs import charts_for
 from charts.style import HUES
@@ -23,6 +23,7 @@ from portfolio.compare import compare
 from portfolio_fixtures import deposit, model, trade
 from test_chart_pages import embedded
 from test_macro_outlook import MODEL
+from valuation.models import rating
 
 CHARTS = Path(__file__).parent / "charts"
 VIEW_SCRIPT = "window.drawInsight = function"
@@ -50,6 +51,15 @@ class InsightPageTests(unittest.TestCase):
         self.assertNotIn(VIEW_PLACEHOLDER, page)
         self.assertIn(VIEW_SCRIPT, page)
         self.assertEqual(embedded(page), insight_data(self.result))
+
+    def test_a_valuation_words_tag_and_bar_share_one_color(self):
+        words = [rating(value) for value in (2.5, 1.5, 0, -1.5, -2.5)]
+        self.assertEqual(len({TONES[word] for word in words}), 5)
+        self.assertEqual(insight_data(self.result)["tones"]["overvalued"], HUES["yellow"])
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn("tone = insight.tones[gauge.level || gauge.rating]", view)
+        self.assertIn("rated(gauge.rating, tone)", view)
+        self.assertIn("background: ${tone}`", view)
 
     def test_the_horizon_buttons_go_shortest_first_and_the_shortest_opens(self):
         view = (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8")
@@ -145,8 +155,8 @@ class InsightPageTests(unittest.TestCase):
 
     def test_every_row_ends_with_its_source(self):
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
-        self.assertEqual(view.count("foot("), 3)  # a line, an alarm and a fact
-        self.assertLess(view.index("event.note ?"), view.index("foot(checkedBefore(event"))  # the note comes above the last line
+        self.assertEqual((view.count("lineFoot("), view.count(" foot(")), (2, 2))  # a line and an alarm; those without a graph, and a fact
+        self.assertLess(view.index("event.note ?"), view.index("lineFoot(checkedBefore(event"))  # the note comes above the last line
         self.assertEqual(view.count("source(url)"), 2)  # no other place shows a source for these rows
         self.assertIn('...topic.facts.map((fact) =>', view)  # several sources: each is a part with its own last line
         found = copy.deepcopy(MODEL)

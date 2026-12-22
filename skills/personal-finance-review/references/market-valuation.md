@@ -33,6 +33,7 @@ The words follow the distance:
 | −2 to −1 | Undervalued |
 | Below −2 | Strongly undervalued |
 
+- **Each word has one color,** on its tag and its bar: red for strongly overvalued, yellow for overvalued, gray for fairly valued, aqua for undervalued, and green for strongly undervalued. Recession risk and the VIX use red for high, yellow for raised, and gray for normal.
 - **The average** is the mean distance of the four price models. Example: +2.05, +1.61, +1.33 and +0.69 give +1.42, "overvalued".
 - **The profit yield counts the other way:** a gap below normal means stocks pay little extra over bonds, so it counts as expensive.
 - **The yield curve** is "high recession risk" while inverted, "raised" when it was inverted on any trading day of the last year, and "normal" otherwise. Recessions have often started after the curve turned back.
@@ -41,7 +42,7 @@ The words follow the distance:
   - **Parity is Germany's.** The World Bank gives none for the euro area, so the gauge uses the largest euro-area economy's. France's gives a higher parity, so a larger gap.
   - **Parity comes once a year,** so today's gap uses the newest year's. A parity figure more than two years older than today is marked `stale`.
   - **A poor timer.** The euro has been below parity every year since 2015, so a gap can last a decade or more. Part of it may last for good, such as from faster US productivity.
-- **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. It has no bar color, since neither end is good.
+- **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. Its bar is gray while neutral and yellow at either end, since neither end is good.
 
 These are this skill's own calculations. They can differ from a site's figures for the same model, because the series and the trend differ. Example: the Buffett indicator here counts all US companies' shares from the Fed's accounts, listed or not, where others use a stock index.
 

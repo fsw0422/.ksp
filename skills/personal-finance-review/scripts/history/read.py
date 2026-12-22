@@ -64,6 +64,18 @@ def month_ends(rows, start):
     return [last[month] for month in sorted(last)]
 
 
+def furthest(rows, start, worst):
+    """A daily series of {"date", "value"} thinned to each month's furthest day, by `worst` (min or max), and the newest day.
+    A month's last day would hide a fall and rise within the month, which is what a watched level is about."""
+    months = {}
+    for row in rows:
+        if row["date"] >= str(start):
+            months.setdefault(row["date"][:7], []).append([row["date"], float(row["value"])])
+    found = [worst(days, key=lambda day: day[1]) for _, days in sorted(months.items())]
+    newest = months[max(months)][-1] if months else None
+    return found + ([newest] if newest and newest != found[-1] else [])
+
+
 def fed_csv(text, code):
     """One daily series of the Fed's data download by its code, such as RIFLGFCY10_N.B. A holiday has no figure."""
     rows = table(text[text.index('"Time Period"'):] if '"Time Period"' in text else text)

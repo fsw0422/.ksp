@@ -22,13 +22,17 @@ def closes(answer):
     return [(point["date"], float(point["value"]["raw"])) for point in answer["series"] if date.fromisoformat(point["date"]).weekday() < 5]
 
 
-def from_record(prices):
+def every_from_record(prices):
     """How far each close is below the highest close up to that day, in percent: 0 at a record, -30 in a deep fall."""
     rows, record = [], 0
     for day, close in prices:
         record = max(record, close)
         rows.append({"date": day, "value": rounded((close / record - 1) * 100)})
-    return rows[-KEPT:]
+    return rows
+
+
+def from_record(prices):
+    return every_from_record(prices)[-KEPT:]
 
 
 def over_a_week(prices):
@@ -36,12 +40,16 @@ def over_a_week(prices):
     return [{"date": day, "value": rounded((close / prices[index][1] - 1) * 100)} for index, (day, close) in enumerate(prices[WEEK:])][-KEPT:]
 
 
-def vix_closes(text):
+def every_vix_close(text):
     rows = []
     for row in table(text):
         month, day, year = row["DATE"].split("/")
         rows.append({"date": f"{year}-{month}-{day}", "value": rounded(float(row["CLOSE"]), 2)})
-    return rows[-KEPT:]
+    return rows
+
+
+def vix_closes(text):
+    return every_vix_close(text)[-KEPT:]
 
 
 def cells(row):

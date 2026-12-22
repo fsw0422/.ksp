@@ -13,6 +13,7 @@
   .insight .in-graph svg { display: block; width: 100%; touch-action: pan-y; border-radius: 4px; }
   .insight .in-graph svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .insight .in-graph text { font-size: 11px; fill: var(--secondary); font-variant-numeric: tabular-nums; }
+  .insight .in-graph text.in-level { fill: var(--ink); font-weight: 600; stroke: var(--surface); stroke-width: 3px; paint-order: stroke; }
   .insight .in-graph-note { font-size: 11px; line-height: 1.4; color: var(--secondary); }
   .insight .in-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .insight .in-picks button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; }
@@ -64,6 +65,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
   const close = () => { if (open) open.hide(); open = null; };
   document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
 
+  const plainMinus = (words) => words.replace("-", MINUS);
   /* A graph with its title, unless that is the name of the row it stands in. */
   function draw(graph, topicName, only) {
     if (graph.kind === "pick") return pick(graph, topicName);
@@ -71,8 +73,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     /* The only graph of a topic needs no title of its own: the topic's name is one, and the note says the rest. */
     const named = graph.title === topicName || (only && "measure" in graph);
     const high = graph.high || HIGH, bars = graph.kind === "bar", zero = bars || graph.from_zero, periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
-    const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity];
-    const shown = values.map((value) => Math.max(limits[0], Math.min(limits[1], value)));
+    const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity], levels = graph.levels || [];
+    const shown = [...values.map((value) => Math.max(limits[0], Math.min(limits[1], value))), ...levels.map((level) => level.value)];
     const { marks, places } = marksFor(zero ? Math.min(0, ...shown) : Math.min(...shown), zero ? Math.max(0, ...shown) : Math.max(...shown));
     const [bottom, top] = [marks[0], marks.at(-1)], inside = (value) => Math.max(bottom, Math.min(top, value));  /* a figure beyond the limits stops at the edge */
     const first = Math.floor(moment(graph.since || periods[0])), last = bars || periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(graph.until || periods.at(-1));
@@ -80,7 +82,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (high - TOP - BOTTOM);
     const picture = svg("svg", { style: `height: ${high}px`, tabindex: 0, role: "img",  /* fixed in the style, so what stands below never jumps while the width is not known yet */
-      "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
+      "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. ${levels.length ? `Watched: ${levels.map((level) => plainMinus(level.label)).join(", ")}. ` : ""}The arrow keys read each figure.` });
     /* Draws everything at the width the graph has, so its text keeps its size. */
     function paint() {
       picture.setAttribute("viewBox", `0 0 ${wide} ${high}`);
@@ -108,6 +110,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
         if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
         });
       }
+      for (const level of levels) picture.append(  /* what the check watches: a dashed line with its words on it, or under it at the top edge */
+        svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(level.value), y2: y(level.value), stroke: "var(--ink)", "stroke-width": 1.25, "stroke-dasharray": "6 4" }),
+        svg("text", { class: "in-level", x: LEFT + 6, y: y(level.value) < TOP + 14 ? y(level.value) + 14 : y(level.value) - 5 }, plainMinus(level.label)));
       picture.append(guide, ...(bars ? [] : dots));
       mark(at);
     }
@@ -116,9 +121,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     const lookup = graph.series.map((one) => new Map(one.points)), newest = graph.forecast_from ? Math.max(0, periods.indexOf(graph.forecast_from)) : periods.length - 1;
     const dayOf = (period) => when(period) + (graph.forecast_from && period >= graph.forecast_from ? ", forecast" : "");
     const several = graph.series.length > 1, key = (place) => h("span", { class: "in-key", style: swatch(tints[place], dashes[place]) });
-    /* A line's point at a period. With `carry`, one that has none there gives its last one before it, and the box says of when. */
+    /* A line's point at a period. With `carry`, one that has none there gives its last one before it, and the box says of when. A line of one point shows only there. */
     const pointAt = (place, period) => lookup[place].has(period) ? [period, lookup[place].get(period)] : graph.carry ? graph.series[place].points.findLast(([earlier]) => earlier < period) : undefined;
-    const figures = (period) => graph.series.map((one, place) => [place, one.label, pointAt(place, period)]).sort((one, other) => graph.carry ? (other[2]?.[1] ?? 0) - (one[2]?.[1] ?? 0) : 0)
+    const figures = (period) => graph.series.map((one, place) => [place, one.label, pointAt(place, period)]).filter(([place, , point]) => point || graph.series[place].points.length > 1).sort((one, other) => graph.carry ? (other[2]?.[1] ?? 0) - (one[2]?.[1] ?? 0) : 0)
       .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(many ? { ...graph, suffix: "" } : graph, point[1]) : "no figure"), !many && point && point[0] !== period ? ` in ${when(point[0])}` : null));
     /* More than ten figures stand in two columns, with their unit and any older months said once, above them. */
     const rows = (period) => many ? [`${graph.series.some((_, place) => (pointAt(place, period) || [period])[0] !== period) ? " or the last report before it" : ""}, in${graph.suffix}`,

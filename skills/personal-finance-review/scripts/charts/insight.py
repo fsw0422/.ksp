@@ -20,6 +20,9 @@ AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
 HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
 GRAPH_HUES = ("blue", "orange", "aqua", "yellow")  # the first series is always blue
 PICK_HUES = style.ANY_NEIGHBOURS + ("black", "brown", "violet", "orange", "magenta")  # picked lines may cross, so the hues easiest to tell apart come first; the 11th to 20th line repeat them, dashed
+# One color for each word or level of the valuation card, on its tag and its bar: dear is yellow, then red; cheap is aqua, then green.
+TONES = {"strongly overvalued": "red", "overvalued": "yellow", "fairly valued": "other", "undervalued": "aqua", "strongly undervalued": "green",
+         "high": "red", "raised": "yellow", "normal": "other"}
 SCORES = ("scenario_score", "price_points", "score")
 # A new point starts after a semicolon, or after a full stop that ends a word or a figure and comes before a capital or a
 # figure, so "St. Louis" stays whole. Nothing in round brackets is split.
@@ -66,8 +69,9 @@ def insight_data(result):
         "events": [event for event in result["events"] if not event["proposed"]], "alarms": result.get("alarms") or [], "moves": result.get("moves") or {"applied": [], "refused": None},
         "fact_areas": areas, "map": json.loads(WORLD_MAP.read_text(encoding="utf-8")) if any(area["id"] != "world" for area in areas) else None,
         "notes": result["notes"], "review": result["review"], "changes": {"reviewed": [], **result["changes"]}, "schedule": result.get("schedule"),
-        "valuation": result.get("valuation"), "graphs": result.get("graphs") or {}, "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
+        "valuation": result.get("valuation"), "graphs": result.get("graphs") or {}, "line_graphs": result.get("line_graphs") or {}, "colors": {"up": style.HUES["aqua"], "down": style.HUES["red"]},
         "graph_colors": [style.HUES[hue] for hue in GRAPH_HUES], "pick_colors": [style.HUES[hue] for hue in PICK_HUES],
+        "tones": {word: style.HUES[hue] for word, hue in TONES.items()},
     }
 
 

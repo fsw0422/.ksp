@@ -143,8 +143,8 @@
   .insight .in-gauge .in-detail { padding-left: 4px; }
   .insight .in-gauge-axis { margin-left: 4px; }
   .insight .in-overall { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .insight .in-tag[data-tone] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, var(--surface)); color: var(--ink); }
   .insight .in-tag[data-level="raised"] { border-color: #f2a600; color: var(--ink); }
-  .insight .in-tag[data-level="high"] { border-color: #ec4647; color: var(--ink); }
   .insight .in-method > summary { font-weight: 600; }
   .insight .in-method p { font-size: 14px; line-height: 1.45; margin-top: 10px; }
 </style>
@@ -249,6 +249,8 @@ window.drawInsight = function (insight) {
   const checkedBefore = (row, day) => row.checked_on && row.checked_on < day ? `Last checked on ${dayText(row.checked_on)}. ` : "";
   /* The last line of a row: what is special about its date, and its sources. */
   const foot = (words, urls) => h("span", { class: "in-small in-foot" }, words, urls.some(Boolean) ? [...new Set(urls)].filter(Boolean).flatMap((url, index) => index ? [" · ", source(url)] : [source(url)]) : "No source to link.");
+  /* A graph names its own sources, so a line with one needs a last line only for what is left. */
+  const lineFoot = (words, urls, graphed) => graphed && !urls.some(Boolean) ? (words ? h("span", { class: "in-small in-foot" }, words) : null) : foot(words, urls);
   const [coin, coins] = { EUR: ["euro", "euros"], USD: ["dollar", "dollars"], GBP: ["pound", "pounds"], CHF: ["franc", "francs"] }[insight.investor.currency]
     || [insight.investor.currency, insight.investor.currency];
   const scenarioName = Object.fromEntries(insight.scenarios.map((scenario) => [scenario.id, scenario.label]));
@@ -424,18 +426,21 @@ window.drawInsight = function (insight) {
     const deviations = (text) => `${signed(Number(text))} standard deviations`;
     $("in-valuation-card").hidden = false;
     $("in-valuation-sub").textContent = `Each model compares today's value with its own history, in standard deviations: within 1 either way counts as normal, `
-      + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. A model marked \"estimate\" uses a figure brought up to date, as its details say. `
+      + `beyond 2 as strongly out of line. Worked out on ${dayText(valuation.as_of)} from first-hand figures, and each model says how old its newest figure is. Marked \"estimate\": the official figures come out only monthly or quarterly, so today's is worked out from the daily price of an S&P 500 fund. `
       + "The price models cover US stocks only, the largest part of a world stock fund."
       + (valuation.groups.some((group) => group.id === "currency") ? " The last gauge is the dollar's own price, which a euro investor pays on top." : "");
-    $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal, ${valuation.overall.rating}.`;
-    const row = (gauge, prices) => {
-      const value = gauge.deviation === undefined ? null : Number(gauge.deviation);
+    $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal`;
+    /* A tag with its word's color, which the bar beside it has too. */
+    const rated = (word, tone) => h("span", { class: "in-tag", "data-tone": "", style: `--tone: ${tone}` }, word);
+    $("in-valuation-overall").append(rated(valuation.overall.rating, insight.tones[valuation.overall.rating]));
+    const row = (gauge) => {
+      const value = gauge.deviation === undefined ? null : Number(gauge.deviation), tone = insight.tones[gauge.level || gauge.rating];
       const bar = value === null ? null : h("span", { class: "in-track", style: `--step: ${50 / REACH}%` }, h("span", { class: "in-zero" }),
-        h("span", { class: "in-bar", style: `left: ${at(Math.min(0, value))}%; width: ${Math.abs(at(value) - 50)}%; background: ${!prices ? "var(--baseline)" : value > 0 ? insight.colors.down : insight.colors.up}` }));
+        h("span", { class: "in-bar", style: `left: ${at(Math.min(0, value))}%; width: ${Math.abs(at(value) - 50)}%; background: ${tone}` }));
       return h("details", { class: "in-kind in-gauge", name: "in-gauge" },
         h("summary", { "aria-label": `${gauge.label}: ${gauge.shown}, ${gauge.rating}. Show how it is worked out.` },
           h("span", { class: "in-row" },
-            h("span", { class: "in-name" }, gauge.label, h("span", { class: "in-tag", "data-level": gauge.level }, gauge.rating),
+            h("span", { class: "in-name" }, gauge.label, rated(gauge.rating, tone),
               gauge.estimate ? h("span", { class: "in-tag" }, "estimate") : null, gauge.stale ? h("span", { class: "in-tag", "data-level": "raised" }, "stale") : null),
             h("span", { class: "in-score" }, plain(gauge.shown)), bar)),
         h("div", { class: "in-detail" },
@@ -446,7 +451,7 @@ window.drawInsight = function (insight) {
             gauge.stale ? ", so it is overdue. " : ". ", source(gauge.source),
             gauge.also ? [" · ", h("a", { href: gauge.also.url, target: "_blank", rel: "noopener noreferrer" }, gauge.also.label)] : null)));
     };
-    $("in-valuation").replaceChildren(...valuation.groups.flatMap((group) => [h("h3", {}, group.label), ...group.gauges.map((gauge) => row(gauge, group.id === "prices")),
+    $("in-valuation").replaceChildren(...valuation.groups.flatMap((group) => [h("h3", {}, group.label), ...group.gauges.map(row),
       group.id === "prices" ? h("div", { class: "in-axis in-gauge-axis", "aria-hidden": "true" },
         [-3, -2, -1, 0, 1, 2, 3].map((mark) => h("span", { style: `left: ${at(mark)}%` }, mark ? signed(mark).replace(/\.?0+$/, "") : "0"))) : null]).filter(Boolean));
     $("in-valuation-advice").textContent = valuation.not_advice;
@@ -477,27 +482,38 @@ window.drawInsight = function (insight) {
       check.times > 1 ? `, ${check.times} times in a row; now ${check.in_a_row} in a row.` : ".", h("br"), gap(check, newest));
   }
 
+  /* A line's graph, drawn by the first line that has it, with the levels of all of them. Its figure then needs no words but how often in a row. */
+  function drawnLine(line) {
+    const [own, ...others] = line.checks, on = line.graph;
+    if (!on) return { figures: line.checks.map(reading), sources: line.checks.map((check) => check.source) };
+    const each = own && own.recent.length ? own.recent[0].date.includes("Q") ? "quarters " : own.recent[0].date.length === 7 ? "months " : "days " : "";
+    const counted = own && own.times > 1 ? `${own.in_a_row} of the ${own.times} ${each}in a row so far.` : "";
+    return { figures: [on.first ? h("div", { class: "in-graphs" }, graphs.draw({ ...insight.line_graphs[on.name], high: 150 }, line.label, true)) : null,
+      own && !on.current ? reading(own) : on.first ? counted && h("span", { class: "in-small" }, counted) : h("span", { class: "in-small" }, `In the graph above. ${counted}`), ...others.map(reading)],
+      sources: others.map((check) => check.source) };
+  }
+
   const lineDay = newestCheck(insight.events);
 
   function line(event) {
-    const effect = event.move ? `the odds move by ${moveText(event.move)}` : "the odds are reviewed";
+    const drawn = drawnLine(event), effect = event.move ? `the odds move by ${moveText(event.move)}` : "the odds are reviewed";
     const state = event.happened ? `Crossed${event.since ? ` since the check of ${dayText(event.since)}` : ""}; ${event.move && insight.moves.applied.some((item) => item.id === event.id) ? `its move is in the odds: ${moveText(event.move)}` : "a review is due"}`
       : `Not crossed. If it is, ${effect}`;
     return h("li", {}, h("span", { class: "in-dot", "data-happened": String(event.happened) }), h("strong", {}, event.label),
       event.unread ? h("span", { class: "in-tag", "data-level": "raised" }, "not read at this check") : null,
-      (event.checks || []).map(reading),
+      drawn.figures,
       h("span", { class: "in-small" }, `${state}. Would move: ${event.moves}.`),
       event.note ? h("span", { class: "in-small" }, event.note) : null,
-      foot(checkedBefore(event, lineDay), [event.source, ...(event.checks || []).map((check) => check.source)]));
+      lineFoot(checkedBefore(event, lineDay), [event.source, ...drawn.sources], event.graph));
   }
 
   function drawLines() {
     $("in-lines-checked").textContent = capital(checkDays(lineDay, checkDay)) + ".";
     const retired = insight.events.filter((event) => event.retired);
     $("in-events").replaceChildren(...insight.events.filter((event) => !event.retired).map(line));
-    $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
-      h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, alarm.checks.map(reading),
-      foot(alarm.unread ? "Not read at this check. " : "", alarm.checks.map((check) => check.source)))));
+    $("in-alarm-list").replaceChildren(...insight.alarms.map((alarm) => [alarm, drawnLine(alarm)]).map(([alarm, drawn]) => h("li", {}, h("span", { class: "in-dot", "data-happened": String(alarm.fired) }),
+      h("strong", {}, alarm.label), alarm.fired ? h("span", { class: "in-tag", "data-level": "raised" }, "fired") : null, drawn.figures,
+      lineFoot(alarm.unread ? "Not read at this check. " : "", drawn.sources, alarm.graph))));
     $("in-alarms").hidden = !insight.alarms.length;
     $("in-retired-title").textContent = `Retired lines (${retired.length})`;
     $("in-retired").replaceChildren(...retired.map((event) => h("li", {}, h("strong", {}, event.label),
@@ -510,10 +526,10 @@ window.drawInsight = function (insight) {
     $("in-moves").hidden = !$("in-moves").textContent;
   }
 
+  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors, insight.pick_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
   drawHead();
   if (insight.valuation) drawValuation(insight.valuation);
   drawLines();
-  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors, insight.pick_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
   /* A figure with a release day is checked every weekday, the others at the weekly search. */
   const facts = insight.fact_areas.flatMap((area) => area.groups.flatMap((group) => group.topics.flatMap((topic) => topic.facts)));
   const [released, others] = [facts.filter((fact) => fact.release), facts.filter((fact) => !fact.release)], [releaseDay, otherDay] = [released, others].map(newestCheck);
