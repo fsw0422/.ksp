@@ -7,7 +7,7 @@ import re
 import unittest
 from unittest import mock
 
-from charts.insight import insight_data
+from charts.insight import PICK_HUES, insight_data
 from finance_checks import InputError
 from history import gold, read, sources
 from outlook import outlook
@@ -183,6 +183,9 @@ class ViewTests(unittest.TestCase):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertIn('if (graph.kind === "pick") return pick(graph, topicName);', graphs)
         self.assertIn("from_zero: true", graphs)
+        self.assertIn("style: `height: ${high}px`", graphs)  # a new graph never pushes the buttons down for a moment
+        self.assertNotIn("button.disabled", graphs)  # every country can be picked at once,
+        self.assertEqual(len(set(PICK_HUES)), gold.MOST)  # each in its own color
         self.assertIn("maximumFractionDigits: big ? 1 : places", graphs)  # 2,500 is 2.5K, not 3K
 
     def test_a_facts_words_stand_below_its_graph(self):

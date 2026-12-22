@@ -5,7 +5,8 @@ too alike for colour-blind readers or for everyone. Parts that can touch must ne
 """
 
 HUES = {"blue": "#257de0", "orange": "#f47230", "aqua": "#00b894", "yellow": "#f2a600", "magenta": "#ee7fac",
-        "green": "#008a17", "violet": "#6a4ce2", "red": "#ec4647", "other": "#9c9c9c"}
+        "green": "#008a17", "violet": "#6a4ce2", "red": "#ec4647", "other": "#9c9c9c",
+        "black": "#191919", "brown": "#6b3a12"}  # these two only for the ninth and tenth line of one graph
 CLASHES = {frozenset(pair) for pair in (
     ("blue", "violet"), ("orange", "yellow"), ("orange", "magenta"), ("orange", "green"), ("orange", "red"),
     ("aqua", "magenta"), ("magenta", "red"))}

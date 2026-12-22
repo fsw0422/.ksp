@@ -15,7 +15,6 @@
   .insight .in-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .insight .in-picks button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; }
   .insight .in-picks button[aria-pressed="true"] { border-color: var(--secondary); color: var(--ink); font-weight: 600; }
-  .insight .in-picks button:disabled { opacity: 0.5; cursor: default; }
   .insight .in-picks button .in-key { background: #c3c8cf; }
   .insight .in-pie { display: flex; align-items: center; gap: 16px; }
   .insight .in-pie svg { width: 112px; flex: none; }
@@ -75,7 +74,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     let wide = 360;  /* in pixels, until the page gives the graph its room */
     const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (high - TOP - BOTTOM);
-    const picture = svg("svg", { height: high, tabindex: 0, role: "img",
+    const picture = svg("svg", { style: `height: ${high}px`, tabindex: 0, role: "img",  /* fixed in the style, so what stands below never jumps while the width is not known yet */
       "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
     /* Draws everything at the width the graph has, so its text keeps its size. */
     function paint() {
@@ -200,12 +199,11 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
         const color = picked.get(all[at].label);
         button.setAttribute("aria-pressed", String(Boolean(color)));
         button.firstChild.style.background = color || "";
-        button.disabled = !color && picked.size === pickColors.length;
       });
     }
     start.forEach(add);
     redraw();
-    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, `Pick up to ${pickColors.length} countries. The scale fits the ones you pick.`),
+    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Pick any of the countries. The scale fits the ones you pick."),
       h("div", { class: "in-picks" }, ...buttons),
       h("div", { class: "in-graph-note" }, above, note + " ", ...sources.map(source)));  /* below the buttons, so they stay in place when it changes */
   }
