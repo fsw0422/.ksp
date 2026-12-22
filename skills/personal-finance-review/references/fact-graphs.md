@@ -1,6 +1,6 @@
 # Graphs of the outlook's facts
 
-A fact with a number shows how that number moved over more than ten years, in a small graph under it on the Insight tab. `scripts/fact_history.py` fetches the figures, each from the office or company that publishes it.
+A fact with a number shows how that number moved over more than ten years, in a graph under its name on the Insight tab, above its words. `scripts/fact_history.py` fetches the figures, each from the office or company that publishes it.
 
 **Why:** one figure says little alone. "152 points" means something once the graph shows 30 to 80 for the ten years before.
 
@@ -17,7 +17,7 @@ python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --history fact-hi
 
 ## No words for what a graph shows
 
-The page doesn't say again in words what the graph under them shows. So split the fact's words in two:
+The page doesn't say again in words what the graph above them shows. So split the fact's words in two:
 
 ```json
 {"label": "Euro-area inflation", "graphs": ["euro_inflation"],

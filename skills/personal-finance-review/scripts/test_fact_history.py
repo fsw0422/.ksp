@@ -157,6 +157,10 @@ class ViewTests(unittest.TestCase):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
         self.assertIn('h("details", { class: "in-world", open: "" }, h("summary", {}', view)
 
+    def test_a_facts_words_stand_below_its_graph(self):
+        view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
+        self.assertIn("drawnFor(fact), ...factWords(fact,", view)
+
     def test_the_check_days_stand_once_under_a_cards_title(self):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
         for card, name in (("What the check watches", "in-lines-checked"), ("The facts behind it", "in-facts-checked")):

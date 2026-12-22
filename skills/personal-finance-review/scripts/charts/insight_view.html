@@ -540,7 +540,7 @@ window.drawInsight = function (insight) {
   };
   const onlyGraph = (fact) => !fact.bullets.length && (fact.graphs || []).length === 1;
   const topicRow = (topic) => h("div", { class: "in-fact" }, topicName(topic), h("div", { class: "in-parts" }, ...topic.facts.map((fact) =>
-    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, ...factWords(fact, topic.facts.length === 1), drawnFor(fact)))));
+    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact), ...factWords(fact, topic.facts.length === 1)))));
   const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 
