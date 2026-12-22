@@ -137,6 +137,8 @@
   .long-sub { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; margin: 22px 0 0; }
   .note a, .long-moves a { color: #257de0; }
   /* The strongest and weakest 12 months: a numbered mark on the graph, and a row with the same number below it. */
+  #long-run > summary { cursor: pointer; }  /* the Insight view styles it further when the card stands there */
+  #long-run > summary h2 { display: inline; }
   #long-run .note { margin-top: 8px; }
   #long-run .legend { margin-top: 10px; }
   #long-run .hint { margin: 6px 0 8px; }
@@ -173,8 +175,8 @@
   </div>
   <div class="panel" id="investments" role="tabpanel" aria-labelledby="tab-investments">
   <p class="card empty" id="no-investments" hidden></p>
-  <section class="card" id="long-run" aria-label="The S&amp;P 500 and gold over the long run" hidden>
-    <h2 id="long-title"></h2>
+  <details class="card in-fold" id="long-run" aria-label="The S&amp;P 500 and gold over the long run" hidden open>
+    <summary><h2 id="long-title"></h2></summary>
     <p class="subtitle" id="long-subtitle"></p>
     <div class="legend" id="long-legend"></div>
     <p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>
@@ -191,7 +193,7 @@
     <p class="note" id="long-sources-head">Sources:</p>
     <ul class="note long-sources" id="long-sources"></ul>
     <p class="note" id="long-fetched"></p>
-  </section>
+  </details>
   <section class="card" aria-label="Gain over time">
     <div class="head"><h1 id="title"></h1><button type="button" class="help" data-help>How gains are counted</button></div>
     <p class="subtitle" id="line-subtitle"></p>

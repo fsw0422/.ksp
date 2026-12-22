@@ -228,7 +228,7 @@ class ViewTests(unittest.TestCase):
     def test_the_check_days_stand_once_under_a_cards_title(self):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
         for card, name in (("What the check watches", "in-lines-checked"), ("The facts behind it", "in-facts-checked")):
-            self.assertRegex(view, rf'<h2>{card}</h2>\s*<p class="in-checked" id="{name}">')
+            self.assertRegex(view, rf'<h2>{card}</h2></summary>\s*<p class="in-checked" id="{name}">')
         self.assertEqual(view.count("next check on"), 1)
         self.assertNotIn("Checked by", view)
 

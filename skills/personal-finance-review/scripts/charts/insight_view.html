@@ -125,12 +125,17 @@
                             border: 1px solid #257de0; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
   .insight .in-map button[aria-pressed="true"] { background: #1c63b5; border-color: #1c63b5; color: #ffffff; }
   .insight .in-world { background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 6px; margin-bottom: 22px; }
-  .insight .in-world > summary { list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin: -14px -16px -6px; padding: 14px 16px; border-radius: 10px; }
-  .insight .in-world > summary::-webkit-details-marker { display: none; }
-  .insight .in-world > summary:hover { background: rgba(11, 11, 11, 0.04); }
-  .insight .in-world > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-  .insight .in-world > summary::after { content: ""; grid-row: 1; grid-column: 2; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-  .insight .in-world[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+  /* A card and the worldwide facts open and close with a click on their title, which has an arrow at its right end. */
+  .insight .in-fold > summary, .insight .in-world > summary { list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+  .insight .in-fold > summary::-webkit-details-marker, .insight .in-world > summary::-webkit-details-marker { display: none; }
+  .insight .in-fold > summary { margin: -10px -12px 0; padding: 10px 12px 4px; border-radius: 8px; }
+  .insight .in-fold > summary h2 { margin: 0; }
+  .insight .in-fold:not([open]) > summary { margin-bottom: -10px; padding-bottom: 10px; }
+  .insight .in-world > summary { margin: -14px -16px -6px; padding: 14px 16px; border-radius: 10px; }
+  .insight .in-fold > summary:hover, .insight .in-world > summary:hover { background: rgba(11, 11, 11, 0.04); }
+  .insight .in-fold > summary:focus-visible, .insight .in-world > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .insight .in-fold > summary::after, .insight .in-world > summary::after { content: ""; grid-row: 1; grid-column: 2; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  .insight .in-fold[open] > summary::after, .insight .in-world[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
   .insight .in-world > summary .in-small { grid-column: 1 / 3; }  /* what is inside, for when it is closed */
   .insight .in-world[open] > summary .in-small { display: none; }
   .insight .in-world > .in-area { margin-top: 10px; }
@@ -144,7 +149,6 @@
   .insight .in-overall { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .insight .in-tag[data-tone] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, var(--surface)); color: var(--ink); }
   .insight .in-tag[data-level="raised"] { border-color: #f2a600; color: var(--ink); }
-  .insight .in-method > summary { font-weight: 600; }
   .insight .in-method p { font-size: 14px; line-height: 1.45; margin-top: 10px; }
 </style>
 <div class="insight">
@@ -156,52 +160,52 @@
     <details class="in-review" id="in-how-box" hidden><summary>How the updates work</summary><ul class="in-list" id="in-how"></ul></details>
     <details class="in-review"><summary id="in-review-title"></summary><ul class="in-list" id="in-review"></ul></details>
   </section>
-  <section class="card" aria-label="Ranking">
-    <h2 id="in-ranking-title"></h2>
+  <details class="card in-fold" aria-label="Ranking" open>
+    <summary><h2 id="in-ranking-title"></h2></summary>
     <p class="in-sub" id="in-ranking-sub"></p>
     <div id="in-ranking"></div>
     <div class="in-axis" id="in-axis" aria-hidden="true"></div>
     <p class="in-note">Tap a kind to see how its score is built. A score measures how well a kind fits the scenarios, not what it will earn.</p>
-  </section>
-  <section class="card" aria-label="Scenarios">
-    <h2 id="in-scenarios-title"></h2>
+  </details>
+  <details class="card in-fold" aria-label="Scenarios" open>
+    <summary><h2 id="in-scenarios-title"></h2></summary>
     <p class="in-sub">The odds are judgment, not measurement. They add up to 100. They change only in a review, or by the agreed move of a crossed line.</p>
     <p class="in-note" id="in-moves" hidden></p>
     <div id="in-scenarios"></div>
-  </section>
-  <section class="card" aria-label="Each kind in each scenario">
-    <h2>How each kind does in each scenario</h2>
+  </details>
+  <details class="card in-fold" aria-label="Each kind in each scenario" open>
+    <summary><h2>How each kind does in each scenario</h2></summary>
     <p class="in-sub" id="in-grid-sub"></p>
     <div class="in-scroll"><table class="in-grid" id="in-grid"></table></div>
-  </section>
-  <section class="card" aria-label="How far US stocks are from normal" id="in-valuation-card" hidden>
-    <h2>How far US stocks are from normal</h2>
+  </details>
+  <details class="card in-fold" aria-label="How far US stocks are from normal" id="in-valuation-card" hidden open>
+    <summary><h2>How far US stocks are from normal</h2></summary>
     <p class="in-sub" id="in-valuation-sub"></p>
     <p class="in-overall" id="in-valuation-overall"></p>
     <div class="in-graphs" id="in-valuation-graph"></div>
     <div id="in-valuation"></div>
     <p class="in-note" id="in-valuation-advice"></p>
     <details class="in-review"><summary>Models left out, and why</summary><ul class="in-list" id="in-valuation-left-out"></ul></details>
-  </section>
-  <section class="card" aria-label="What the check watches">
-    <h2>What the check watches</h2>
+  </details>
+  <details class="card in-fold" aria-label="What the check watches" open>
+    <summary><h2>What the check watches</h2></summary>
     <p class="in-checked" id="in-lines-checked"></p>
     <p class="in-sub">Each line is checked on a schedule: a figure every weekday or on its release day, and news by a search. A crossed line moves the odds by the move agreed for it beforehand, and the move comes off when the line is no longer crossed. A line without an agreed move makes a review due.</p>
     <ul class="in-list in-events" id="in-events"></ul>
     <div class="in-events" id="in-alarms" hidden><h3>Alarms that bring the weekly search forward</h3><ul class="in-list in-events" id="in-alarm-list"></ul></div>
     <details class="in-review" id="in-retired-box" hidden><summary id="in-retired-title"></summary><ul class="in-list" id="in-retired"></ul></details>
-  </section>
-  <section class="card" aria-label="Facts">
-    <h2>The facts behind it</h2>
+  </details>
+  <details class="card in-fold" aria-label="Facts" open>
+    <summary><h2>The facts behind it</h2></summary>
     <p class="in-checked" id="in-facts-checked"></p>
     <p class="in-sub"><span id="in-map-words" hidden>Click an area on the map to see its facts. What concerns the whole world stays on top; click "Worldwide" to close or open it. </span>Move over a graph, or tap it, to read a figure of the past. Each fact has its date and source, below it or in its graph.</p>
     <div class="in-map" id="in-map" hidden></div>
     <div id="in-world"></div>
     <div class="in-area-top" id="in-area-top" hidden><div class="in-area-title" id="in-area-title" aria-live="polite"></div></div>
     <div id="in-areas"></div>
-  </section>
-  <details class="card in-method">
-    <summary>How the ranking works, and its limits</summary>
+  </details>
+  <details class="card in-fold in-method">
+    <summary><h2>How the ranking works, and its limits</h2></summary>
     <p id="in-method-words"></p>
     <p id="in-method-price"></p>
     <p>A kind is marked "swings" when its rank moves by more than two places once any one scenario is made twice as likely. Its place then hangs on the odds.</p>

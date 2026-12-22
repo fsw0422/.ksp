@@ -52,6 +52,13 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn(VIEW_SCRIPT, page)
         self.assertEqual(embedded(page), insight_data(self.result))
 
+    def test_every_card_but_the_first_opens_and_closes_with_its_title(self):
+        view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<(section|details) class="card([^"]*)"([^>]*)>\s*(<summary><h2)?', view)
+        self.assertEqual([(tag, "in-fold" in names, bool(title)) for tag, names, _, title in cards], [("section", False, False)] + [("details", True, True)] * 7)
+        self.assertEqual([more.endswith(" open") for _, _, more, _ in cards[1:]], [True] * 6 + [False], "only the method starts closed")
+        self.assertIn('<details class="card in-fold" id="long-run"', (CHARTS / "comparison_page.html").read_text(encoding="utf-8"))
+
     def test_a_valuation_words_tag_and_line_share_one_color(self):
         words = [rating(value) for value in (2.5, 1.5, 0, -1.5, -2.5)]
         self.assertEqual(len({TONES[word] for word in words}), 5)
