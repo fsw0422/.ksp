@@ -110,7 +110,7 @@
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
   .insight .in-foot { margin-top: 3px; }  /* the last line of a row, or of a source's bullet in a topic with several */
-  .insight .in-fact li + li:has(> .in-foot) { margin-top: 6px; }
+  .insight .in-part + .in-part { margin-top: 8px; }  /* the next source of a topic */
   /* The facts' map. An area is a button, on the map and beside its own heading. Worldwide facts stay in a panel above. */
   .insight .in-map { position: relative; max-width: 760px; margin: 4px auto 16px; }
   .insight .in-map svg { display: block; width: 100%; height: auto; }
@@ -191,7 +191,7 @@
   <section class="card" aria-label="Facts">
     <h2>The facts behind it</h2>
     <p class="in-checked" id="in-facts-checked"></p>
-    <p class="in-sub"><span id="in-map-words" hidden>Click an area on the map to see its facts. What concerns the whole world stays on top; click "Worldwide" to close or open it. </span>Move over a graph, or tap it, to read a figure of the past. Each fact has its date and source.</p>
+    <p class="in-sub"><span id="in-map-words" hidden>Click an area on the map to see its facts. What concerns the whole world stays on top; click "Worldwide" to close or open it. </span>Move over a graph, or tap it, to read a figure of the past. Each fact has its date and source, beside it or in its graph.</p>
     <div class="in-map" id="in-map" hidden></div>
     <div id="in-world"></div>
     <div class="in-area-top" id="in-area-top" hidden><div class="in-area-title" id="in-area-title" aria-live="polite"></div><div class="in-switch" id="in-area-switch" role="group" aria-label="Area"></div></div>
@@ -515,21 +515,29 @@ window.drawInsight = function (insight) {
   const facts = insight.fact_areas.flatMap((area) => area.groups.flatMap((group) => group.topics.flatMap((topic) => topic.facts)));
   const [released, others] = [facts.filter((fact) => fact.release), facts.filter((fact) => !fact.release)], [releaseDay, otherDay] = [released, others].map(newestCheck);
   $("in-facts-checked").textContent = [released.length ? `Figures with a release day: ${checkDays(releaseDay, checkDay)}.` : "", others.length ? `${released.length ? "The others: " + checkDays(otherDay, searchDay) : capital(checkDays(otherDay, searchDay))}.` : ""].join(" ").trim();
-  const factFoot = (fact) => foot(`As of ${dayText(fact.as_of)}${fact.stale ? ", not found again at this update" : ""}. `
+  const factNews = (fact) => (fact.stale ? "Not found again at this update. " : "")
     + checkedBefore(fact, fact.release ? releaseDay : otherDay)
     + (fact.overdue ? `A newer figure came out ${fact.release_latest.length === 10 ? "on" : "for"} ${whenText(fact.release_latest)} and is not read yet. ` : "")
-    + (fact.next_release ? `New figure expected on ${dayText(fact.next_release)}. ` : ""), [fact.source]);
+    + (fact.next_release ? `New figure expected on ${dayText(fact.next_release)}. ` : "");
+  /* A graph has its own date and source, so a fact without words of its own gives only its news. */
+  const factFoot = (fact) => fact.bullets.length ? foot(`As of ${dayText(fact.as_of)}. ${factNews(fact)}`, [fact.source])
+    : factNews(fact) ? h("span", { class: "in-small in-foot" }, factNews(fact).trim()) : null;
   const items = (list) => list.map((point) => h("li", {}, point));
   /* A fact's words, down to its source, with its pie and its graphs of the past years beside them when it has any. */
   const withGraphs = (fact, ...words) => {
-    const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map(graphs.draw)];
+    const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map((graph) => graphs.draw(graph, fact.label))];
     return drawn.length ? [h("div", { class: "in-fact-body" }, h("div", {}, ...words), h("div", { class: "in-graphs" }, ...drawn))] : words;
   };
-  /* A topic with one source has its check at the bottom. With several, each source is one bullet with its own check under it. */
-  const part = (fact) => h("li", {}, ...withGraphs(fact, fact.bullets[0], fact.bullets.length > 1 ? h("ul", {}, ...items(fact.bullets.slice(1))) : null, factFoot(fact)));
   const topicName = (topic) => h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null);
-  const topicRow = (topic) => h("div", { class: "in-fact" }, ...(topic.facts.length > 1 ? [topicName(topic), h("ul", {}, ...topic.facts.map(part))]
-    : withGraphs(topic.facts[0], topicName(topic), h("ul", {}, ...items(topic.facts[0].bullets)), factFoot(topic.facts[0]))));
+  /* A topic with one source has its last line at the bottom. With several, each source has it under its own points: the first point says what the part is, unless a graph does. */
+  const factWords = (fact, alone) => {
+    const [first, ...others] = fact.bullets, last = factFoot(fact);
+    if (alone || !fact.bullets.length) return [fact.bullets.length ? h("ul", {}, ...items(fact.bullets)) : null, last];
+    if (fact.on_graph) return [h("ul", {}, ...items(fact.bullets.slice(0, -1)), h("li", {}, fact.bullets.at(-1), last))];
+    return [h("ul", {}, h("li", {}, first, others.length ? h("ul", {}, ...items(others)) : null, last))];
+  };
+  const topicRow = (topic) => h("div", { class: "in-fact" }, ...topic.facts.map((fact, index) =>
+    h("div", { class: "in-part" }, ...withGraphs(fact, index ? null : topicName(topic), ...factWords(fact, topic.facts.length === 1)))));
   const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 

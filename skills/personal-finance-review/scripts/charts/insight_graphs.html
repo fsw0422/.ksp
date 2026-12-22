@@ -50,7 +50,8 @@ window.insightGraphs = function (h, whenText, source, colors) {
     return { marks, places: Math.max(0, Math.min(4, Math.ceil(-Math.log10(step) - 1e-9) + (step / power === 2.5 && power <= 1 ? 1 : 0))) };
   }
 
-  function draw(graph) {
+  /* A graph with its title, unless that is the name of the row it stands in. */
+  function draw(graph, rowName) {
     const bars = graph.kind === "bar", periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
     const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity];
     const shown = values.map((value) => Math.max(limits[0], Math.min(limits[1], value)));
@@ -116,7 +117,7 @@ window.insightGraphs = function (h, whenText, source, colors) {
     const off = graph.series.flatMap((one) => one.points).filter(([, value]) => value !== inside(value)).sort((one, other) => one[1] - other[1]);
     const ends = off.length ? [off[0], off.at(-1)].filter((point, index, list) => list.indexOf(point) === index).map(([period, value]) => `${amount(graph, value)} ${atTime(period)}`).join(" and ") : "";
     const note = [graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
-    return h("div", { class: "in-graph" }, h("div", { class: "in-graph-title" }, graph.title), read, picture,
+    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), read, picture,
       h("div", { class: "in-graph-note" }, note ? note + " " : "", ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 

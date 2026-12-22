@@ -13,7 +13,20 @@ python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --history fact-hi
 - **Fetch starts 11 years back,** at January, and takes about ten seconds. Two big files, the BEA's (35 MB) and the World Bank's, are fetched again only once the saved copy is 5 days old.
 - **A source that fails** keeps its saved graphs, `failed` says why, and the exit code is 3. Go on and report it.
 - **A fact names its graphs:** `"graphs": ["us_inflation"]`, or two names for two graphs. A name without figures is listed in the result's `graphs_missing`, and the fact shows without it.
-- **The newest point must agree with the fact.** Compare them after each fetch. When a graph's newest figure is of a later day than the fact, such as a yield or the euro's rate, update the fact's value, `as_of` and `checked_on` from the same source.
+- **The newest point must agree with the fact.** Compare them after each fetch. When a graph's newest figure is of a later day than the fact, such as a yield or the euro's rate, update the fact's words, `as_of` and `checked_on` from the same source.
+
+## No words for what a graph shows
+
+The page doesn't say again in words what the graph beside them shows. So split the fact's words in two:
+
+```json
+{"label": "Euro-area inflation", "graphs": ["euro_inflation"],
+ "graphed": "3.7% in February, after 4.0% in January; 2.4% without energy and food", "value": "energy alone +17.9%"}
+```
+
+- **`graphed`** holds what the graph or the pie shows: its newest figures and how they compare with earlier ones. The page leaves it out.
+- **`value`** holds the rest: a forecast, a reason, a part that isn't drawn, or a figure newer than the graph's last. Leave it out when nothing is left. The row is then the topic's name with its graph, which has its own date and source.
+- **Keep both up to date.** When a graph is missing, or was fetched before the fact's `as_of`, such as when its source failed on a release day, the page shows both.
 
 ## What it fetches
 

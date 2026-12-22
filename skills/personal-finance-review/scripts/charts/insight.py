@@ -36,12 +36,18 @@ def bullets(value):
     return [point[:1].upper() + point[1:] for point in (point.strip().rstrip(".") for point in points) if point]
 
 
+def words(fact):
+    """A fact's points. What its graph shows is said in words only when the graph is missing or older than the fact."""
+    said = [fact["value"]] if fact.get("on_graph") else [fact.get("graphed", ""), fact["value"]]
+    return [point for value in said for point in bullets(value)]
+
+
 def by_area(facts, currency):
     """The facts by area and group: worldwide first, then the investor's own area, then the others. An area with no fact is left out."""
     areas = {"world": {}, HOME_AREAS.get(currency, "eu"): {}, **{area: {} for area in AREA_LABELS}}
     for fact in facts:
         topics = areas[fact.get("area") or "world"].setdefault(fact["group"], {})
-        topics.setdefault(fact["label"], []).append({**fact, "bullets": bullets(fact["value"])})  # facts of one name are one topic, each part with its own date and source
+        topics.setdefault(fact["label"], []).append({**fact, "bullets": words(fact)})  # facts of one name are one topic, each part with its own date and source
     return [{"id": area, "label": AREA_LABELS[area], "groups": [{"label": group, "topics": [{"label": topic, "facts": parts} for topic, parts in topics.items()]}
                                                                 for group, topics in groups.items()]} for area, groups in areas.items() if groups]
 

@@ -233,14 +233,20 @@ def names(raw, label):
 
 
 def fact(raw, index, as_of):
-    """A fact with its area, date and source. One with a `release` also says which release its figure is from, so a newer one shows."""
+    """A fact with its area, date and source. One with a `release` also says which release its figure is from, so a newer one shows.
+
+    `graphed` holds the words that its graph or pie shows too, and `value` the rest, which may then be empty."""
     label = f"facts[{index}]"
     found = {"group": checks.required_text(raw.get("group"), f"{label}.group"), "label": checks.required_text(raw.get("label"), f"{label}.label"),
-             "value": checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
+             "value": "" if raw.get("graphed") and not raw.get("value") else checks.required_text(raw.get("value"), f"{label}.value"), "as_of": str(day(raw.get("as_of"), f"{label}.as_of", as_of)),
              "source": web_source(raw.get("source"), f"{label}.source"), "stale": raw.get("stale") is True,
              "area": raw.get("area") or AREAS[0]}
     if raw.get("graphs"):
         found["graphs"] = names(raw["graphs"], f"{label}.graphs")
+    if raw.get("graphed"):
+        if not raw.get("graphs") and not raw.get("pie"):
+            raise InputError(f"{label}.graphed: only for a fact with graphs or a pie")
+        found["graphed"] = checks.required_text(raw["graphed"], f"{label}.graphed")
     if found["area"] not in AREAS:
         raise InputError(f"{label}.area: use one of {', '.join(AREAS)}")
     if raw.get("checked_on"):

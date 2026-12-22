@@ -1,7 +1,7 @@
 """Kinds of assets ranked across scenarios of the coming years, split by responsibility. The command line is macro_outlook.py."""
 
 from .changes import compare
-from .graphs import graphs_for, pie
+from .graphs import drawn, graphs_for, pie
 from .lines import odds_with_moves
 from .ranking import rank
 from .reading import WORDS, InputError, read
@@ -31,6 +31,9 @@ def outlook(model, previous=None, valuation=None, history=None):
         if raw.get("pie"):
             result["facts"][index]["pie"] = pie(raw["pie"], f"facts[{index}].pie")
     result["graphs"], result["graphs_missing"] = graphs_for(result["facts"], model.get("own_graphs"), history)
+    for fact in result["facts"]:
+        if "graphed" in fact:
+            fact["on_graph"] = drawn(fact, result["graphs"])
     result["changes"] = compare(result, previous)
     if valuation is not None:
         result["valuation"] = valuation

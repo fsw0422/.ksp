@@ -116,6 +116,23 @@ class OutlookGraphTests(unittest.TestCase):
         self.assertEqual((data["graphs"], data["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["graphs"]), (result["graphs"], ["oil", "share", "gone"]))
         self.assertEqual(outlook(self.model(graphs=["oil"]))["graphs_missing"], ["oil"])  # without a history the outlook still runs
 
+    def test_words_that_the_graph_shows_are_left_out_only_while_it_is_as_new_as_the_fact(self):
+        def points(fetched_on, **fact):
+            model = self.model(graphs=["oil"], graphed="90 a barrel, after 80", **fact)
+            history = {"graphs": {"oil": {**GRAPH, "fetched_on": fetched_on}}} if fetched_on else None
+            return insight_data(outlook(model, history=history))["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["bullets"]
+        as_of, more = self.model()["facts"][0]["as_of"], "the producers expect 95"
+        self.assertEqual(points(as_of, value=more), ["The producers expect 95"])
+        self.assertEqual(points(as_of, value=""), [])
+        for older in ("2029-01-01", None):
+            self.assertEqual(points(older, value=more), ["90 a barrel, after 80", "The producers expect 95"])
+
+    def test_words_for_a_graph_need_a_graph_and_a_fact_needs_words(self):
+        with self.assertRaisesRegex(InputError, "only for a fact with graphs or a pie"):
+            outlook(self.model(graphed="90 a barrel"))
+        with self.assertRaisesRegex(InputError, "value"):
+            outlook(self.model(graphs=["oil"], value=""))
+
     def test_a_pie_gets_each_parts_share(self):
         parts = [{"label": "Stocks", "value": 30}, {"label": "Cash", "value": 90}]
         fact = outlook(self.model(pie={"title": "In June 2030", "parts": parts}))["facts"][0]

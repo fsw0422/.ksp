@@ -39,6 +39,11 @@ def graphs_for(facts, own, history=None):
     return {name: known[name] for name in wanted if name in known}, [name for name in wanted if name not in known]
 
 
+def drawn(fact, graphs):
+    """Whether the fact's graphs are all there and none was fetched before the fact's day. Only then may they stand in for its words."""
+    return all(name in graphs and graphs[name].get("fetched_on", fact["as_of"]) >= fact["as_of"] for name in fact.get("graphs", []))
+
+
 def pie(raw, label):
     """A whole split into two or more parts, with each part's share in percent."""
     if raw is None:
