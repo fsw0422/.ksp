@@ -30,7 +30,7 @@ The page doesn't say again in words what the graph above them shows. So split th
 
 ## Lasting background under a graph
 
-`scripts/history/background.json` holds words that explain a graph's past, by the graph's name. The page shows them right under that graph: titles with bullet points, then the sources. `us_debt` has one, on what brought the debt down after World War II and who paid for it.
+`scripts/history/background.json` holds words that explain a graph's past, by the graph's name. The page shows them below that graph, over the card's whole width: titles with bullet points, then the sources. When two graphs share a row, they stand below both. `us_debt` has one, on what brought the debt down after World War II and who paid for it.
 
 - **Only history that no update changes.** News, forecasts and new figures go in the fact's `value`. So a scheduled run never edits this file, and needs nothing in the outlook to show it.
 - **Public facts only,** each read in its source first, never from memory. Say it when the source measures something else than the graph. Example: the study counts debt held outside the government, and the graph counts all of it.

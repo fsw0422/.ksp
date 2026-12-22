@@ -184,7 +184,7 @@ class InsightPageTests(unittest.TestCase):
         self.assertEqual((view.count("lineFoot("), view.count(" foot(")), (2, 2))  # a line and an alarm; those without a graph, and a fact
         self.assertLess(view.index("event.note ?"), view.index("lineFoot(checkedBefore(event"))  # the note comes above the last line
         self.assertEqual(view.count("source(url)"), 2)  # no other place shows a source for these rows
-        self.assertIn('...topic.facts.map((fact) =>', view)  # several sources: each is a part with its own last line
+        self.assertIn('...topic.facts.flatMap((fact) => [', view)  # several sources: each is a part with its own last line
         found = copy.deepcopy(MODEL)
         found["facts"][0]["checked_on"] = "2030-03-02"
         self.assertEqual(insight_data(outlook(found))["fact_areas"][0]["groups"][0]["topics"][0]["facts"][0]["checked_on"], "2030-03-02")
@@ -205,7 +205,7 @@ class InsightPageTests(unittest.TestCase):
             self.assertRegex(one["checked_on"], r"^\d{4}-\d\d-\d\d$")
             self.assertTrue(one["sections"] and all(section["title"] and section["points"] for section in one["sections"]))
             self.assertTrue(one["sources"] and all(item["label"] and item["url"].startswith("https://") for item in one["sources"]))
-        self.assertIn("...factWords(fact, topic.facts.length === 1), ...backgroundOf(fact)", (CHARTS / "insight_view.html").read_text(encoding="utf-8"))
+        self.assertIn("...factWords(fact, topic.facts.length === 1)), ...backgroundOf(fact)]", (CHARTS / "insight_view.html").read_text(encoding="utf-8"))
 
     def test_bars_have_the_colors_of_gains_and_losses(self):
         self.assertEqual(insight_data(self.result)["colors"], {"up": HUES["aqua"], "down": HUES["red"]})

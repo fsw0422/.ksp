@@ -111,8 +111,10 @@
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
   .insight .in-foot { margin-top: 3px; }  /* the last line of a row, or of a source's bullet in a topic with several */
-  .insight .in-background { max-width: 760px; margin-top: 10px; }  /* lasting background under a graph */
-  .insight .in-background h4 { margin: 10px 0 0; font-size: 14px; font-weight: 700; }
+  /* Lasting background takes the card's whole width: below the graphs that share a row, or right under its own where they stack. */
+  .insight .in-background { flex: 1 0 100%; min-width: 0; order: 1; }
+  @media (max-width: 1040px) { .insight .in-background { order: 0; } }
+  .insight .in-background h4 { margin: 6px 0 0; font-size: 14px; font-weight: 700; }
   .insight .in-parts { display: flex; flex-wrap: wrap; gap: 8px 32px; }  /* one part for each source of a topic */
   .insight .in-part { width: 100%; min-width: 0; }
   .insight .in-part[data-only="graph"] { flex: 1 1 min(440px, 100%); width: auto; }  /* two parts without words share a row where there is room */
@@ -571,8 +573,8 @@ window.drawInsight = function (insight) {
   };
   const onlyGraph = (fact) => !fact.bullets.length && (fact.graphs || []).length === 1;
   const drawings = (topic) => topic.facts.reduce((count, fact) => count + (fact.pie ? 1 : 0) + graphsOf(fact).length, 0);
-  const topicRow = (topic) => h("div", { class: "in-fact" }, topicName(topic), h("div", { class: "in-parts" }, ...topic.facts.map((fact) =>
-    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact, drawings(topic) === 1), ...factWords(fact, topic.facts.length === 1), ...backgroundOf(fact)))));
+  const topicRow = (topic) => h("div", { class: "in-fact" }, topicName(topic), h("div", { class: "in-parts" }, ...topic.facts.flatMap((fact) => [
+    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact, drawings(topic) === 1), ...factWords(fact, topic.facts.length === 1)), ...backgroundOf(fact)])));
   const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 
