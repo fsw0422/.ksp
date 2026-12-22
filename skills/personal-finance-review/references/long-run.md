@@ -2,7 +2,7 @@
 
 Show how the S&P 500 and gold grew since 1970, month by month in dollars, and what was happening in their strongest and weakest 12 months, with `scripts/long_run.py`. Use it for requests such as "compare gold with the S&P 500 since 1970", "which events moved gold" or "add the long-run chart to the page".
 
-- **What it is:** background on markets, not on the user's money. So on a page with an Insight tab the card stands there, after how each kind does in each scenario, and on a page without one above the gain lines. It shows no made-up investment, such as what €100 became: the axis says how many times its value at the start each line reached, so 2× is doubled.
+- **What it is:** background on markets, not on the user's money. So on a page with an Insight tab the card stands there, after the scenarios, and on a page without one above the gain lines. It shows no made-up investment, such as what €100 became: the axis says how many times its value at the start each line reached, so 2× is doubled.
 - **One start only.** The user had a second start, 2001 in euros with world stocks and an 80/20 mix, taken out on 22 Dec 2026. Don't add it back unasked. World stocks can't join the start of 1970: MSCI gives their monthly history for free only from the end of 2000, and refuses scripts on the pages that go further.
 - **Not advice:** it describes the past in general, never what one person should buy, sell or hold. The page says it is not a forecast.
 - **In dollars:** there was no euro before 1999. The page says that an investor in euros also gains or loses on the dollar.

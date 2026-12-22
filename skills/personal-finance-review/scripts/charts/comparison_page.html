@@ -580,11 +580,10 @@ function fillLongTable(id, head, rows) {
   table.replaceChildren(thead, body);
 }
 
-/* The card is about markets, not the user's money, so on a page with an Insight tab it goes there, after how each kind does
-   in each scenario. */
+/* The card is about markets, not the user's money, so on a page with an Insight tab it goes there, after the scenarios. */
 function showLongRun() {
   const run = data.long_run, card = document.getElementById("long-run");
-  if (data.insight) document.querySelector('#panel-insight [aria-label="Each kind in each scenario"]').after(card);
+  if (data.insight) document.querySelector('#panel-insight [aria-label="Scenarios"]').after(card);
   card.hidden = false;
   document.getElementById("long-title").textContent = run.title;
   document.getElementById("long-subtitle").textContent = run.subtitle;

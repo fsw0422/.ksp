@@ -257,7 +257,7 @@ class CardTests(unittest.TestCase):
         self.assertNotIn("long-views", html, "one start, so no switch")
         self.assertNotIn("long-monthly", html, "no made-up investment, only the lines")
         self.assertIn('<ol class="long-moves" id="long-moves"></ol>', html)
-        self.assertIn('aria-label="Each kind in each scenario"', (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8"), "the card goes after this one on a page with an Insight tab")
+        self.assertIn('aria-label="Scenarios"', (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8"), "the card goes after this one on a page with an Insight tab")
         self.assertIn(".long-table th:first-child, .long-table td:first-child { position: sticky; left: 0;", html, "the figures' names stay in place on a phone")
 
     def test_the_page_script_names_each_function_once(self):
