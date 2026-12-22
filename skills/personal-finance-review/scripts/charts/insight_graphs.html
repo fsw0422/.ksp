@@ -26,8 +26,8 @@
   .insight .in-pie li { margin: 4px 0; }
 </style>
 <script>
-/* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. today is the day the page is of. All text goes in as text. */
-window.insightGraphs = function (h, whenText, source, colors, pickColors, today) {
+/* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. today is the day the page is of, and tones holds the color of each word. All text goes in as text. */
+window.insightGraphs = function (h, whenText, source, colors, pickColors, today, tones) {
   "use strict";
   const MINUS = "−", DOUBLE = 400 /* milliseconds between the clicks of a double click */, HIGH = 168, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
   const svg = (tag, attributes, ...children) => {
@@ -100,8 +100,15 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today)
     /* The only graph of a topic needs no title of its own: the topic's name is one, and the note says the rest. */
     const named = graph.title === topicName || (only && "measure" in graph);
     const high = graph.high || HIGH, bars = graph.kind === "bar", zero = bars || graph.from_zero, periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
-    const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity], levels = graph.levels || [];
-    const shown = [...values.map((value) => Math.max(limits[0], Math.min(limits[1], value))), ...levels.map((level) => level.value)];
+    const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity];
+    /* Where a line stands at a period: one height, or a curve's own point. The last one the figure is past gives its word and color. */
+    const curves = new Map((graph.levels || []).filter((level) => level.points).map((level) => [level, new Map(level.points)])), heightOf = (level, period) => curves.has(level) ? curves.get(level).get(period) : level.value;
+    const past = (level, value, height) => level.side === "above" ? value >= height : level.side === "below" && value < height;
+    const reached = (level) => graph.series.some((one) => one.points.some(([period, value]) => past(level, value, heightOf(level, period))));
+    const levels = (graph.levels || []).filter((level) => !level.rare || reached(level)), zoned = levels.some((level) => level.side);
+    const zoneAt = (value, height) => levels.findLast((level) => past(level, value, height(level))), zoneOf = ([period, value]) => zoneAt(value, (level) => heightOf(level, period));
+    const zoneColor = (zone) => zone ? tones[zone.tone] : colors[0];
+    const shown = [...values.map((value) => Math.max(limits[0], Math.min(limits[1], value))), ...levels.flatMap((level) => curves.has(level) ? periods.map((period) => heightOf(level, period)) : level.value)];
     const { marks, places } = marksFor(zero ? Math.min(0, ...shown) : Math.min(...shown), zero ? Math.max(0, ...shown) : Math.max(...shown));
     const [bottom, top] = [marks[0], marks.at(-1)], inside = (value) => Math.max(bottom, Math.min(top, value));  /* a figure beyond the limits stops at the edge */
     /* The axis begins with the first figure, or half a period before it where a bar or a year's figure needs the room. */
@@ -110,7 +117,24 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today)
     const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (high - TOP - BOTTOM);
     const picture = svg("svg", { style: `height: ${high}px`, tabindex: 0, role: "img",  /* fixed in the style, so what stands below never jumps while the width is not known yet */
-      "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. ${levels.length ? `Watched: ${levels.map((level) => plainMinus(level.label)).join(", ")}. ` : ""}The arrow keys read each figure.` });
+      "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. ${levels.length ? `Lines: ${levels.map((level) => plainMinus(level.label)).join(", ")}. ` : ""}The arrow keys read each figure.` });
+    /* The line in pieces of one color each. The color changes where the line crosses a threshold, also between two figures. */
+    function pieces(points) {
+      const found = [];
+      points.slice(1).forEach((point, index) => {
+        const before = points[index], ends = [before, point].map(([period, value]) => ({ time: moment(period), value: inside(value), period }));
+        const between = (part, one, other) => one + part * (other - one), height = (part) => (level) => between(part, heightOf(level, before[0]), heightOf(level, point[0]));
+        const stop = (part) => [between(part, ends[0].time, ends[1].time), between(part, ends[0].value, ends[1].value)];
+        const crossings = levels.filter((level) => level.side).map((level) => [ends[0].value - height(0)(level), ends[1].value - height(1)(level)]).filter(([one, other]) => one * other < 0).map(([one, other]) => one / (one - other));
+        const parts = [0, ...crossings.sort((one, other) => one - other), 1];
+        parts.slice(1).forEach((end, at) => {
+          const start = parts[at], middle = (start + end) / 2, color = zoneColor(zoneAt(stop(middle)[1], height(middle)));
+          if (!found.length || found.at(-1).color !== color) found.push({ color, stops: [stop(start)] });
+          found.at(-1).stops.push(stop(end));
+        });
+      });
+      return found;
+    }
     /* Draws everything at the width the graph has, so its text keeps its size. */
     function paint() {
       picture.setAttribute("viewBox", `0 0 ${wide} ${high}`);
@@ -134,13 +158,19 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today)
         const path = (points) => points.map(([period, value], index) => (index ? (graph.kind === "step" ? `H${x(moment(period))}V` : `L${x(moment(period))} `) : `M${x(moment(period))} `) + y(value)).join("");
         const split = graph.forecast_from ? one.points.findIndex(([period]) => period >= graph.forecast_from) : -1;
         const stroke = { fill: "none", stroke: tints[at], "stroke-width": 2, "stroke-linejoin": "round", ...(dashes[at] ? { "stroke-dasharray": "7 4" } : { "stroke-linecap": "round" }) };
-        picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
+        if (zoned) for (const { color, stops } of pieces(one.points)) picture.append(svg("path", { d: "M" + stops.map(([time, value]) => `${x(time)} ${y(value)}`).join("L"), ...stroke, stroke: color }));
+        else picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
         if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
         });
       }
-      for (const level of levels) picture.append(  /* what the check watches: a dashed line with its words on it, or under it at the top edge */
-        svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(level.value), y2: y(level.value), stroke: "var(--ink)", "stroke-width": 1.25, "stroke-dasharray": "6 4" }),
-        svg("text", { class: "in-level", x: LEFT + 6, y: y(level.value) < TOP + 14 ? y(level.value) + 14 : y(level.value) - 5 }, plainMinus(level.label)));
+      /* The thresholds: a dashed line each, in its word's color, with its words on it, or under it at the top edge and where another line is close above. */
+      const starts = levels.map((level) => y(heightOf(level, periods[0])));
+      levels.forEach((level, index) => {
+        const start = starts[index], crowded = start < TOP + 14 || starts.some((other) => other < start && start - other < 16);
+        const d = curves.has(level) ? "M" + periods.map((period) => `${x(moment(period))} ${y(heightOf(level, period))}`).join("L") : `M${LEFT} ${start}H${wide - RIGHT}`;
+        picture.append(svg("path", { d, fill: "none", stroke: level.tone ? tones[level.tone] : "var(--ink)", "stroke-width": level.tone ? 1.5 : 1.25, "stroke-dasharray": "6 4" }),
+          svg("text", { class: "in-level", x: LEFT + 6, y: crowded ? start + 14 : start - 5 }, plainMinus(level.label)));
+      });
       picture.append(guide, ...(bars ? [] : dots));
       mark(at);
     }
@@ -152,7 +182,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today)
     /* A line's point at a period. With `carry`, one that has none there gives its last one before it, and the box says of when. A line of one point shows only there. */
     const pointAt = (place, period) => lookup[place].has(period) ? [period, lookup[place].get(period)] : graph.carry ? graph.series[place].points.findLast(([earlier]) => earlier < period) : undefined;
     const figures = (period) => graph.series.map((one, place) => [place, one.label, pointAt(place, period)]).filter(([place, , point]) => point || graph.series[place].points.length > 1).sort((one, other) => graph.carry ? (other[2]?.[1] ?? 0) - (one[2]?.[1] ?? 0) : 0)
-      .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(many ? { ...graph, suffix: "" } : graph, point[1]) : "no figure"), !many && point && point[0] !== period ? ` in ${when(point[0])}` : null));
+      .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(many ? { ...graph, suffix: "" } : graph, point[1]) : "no figure"),
+        zoned && point && zoneOf(point) ? [" ", h("span", { class: "in-key", style: swatch(zoneColor(zoneOf(point))) }), zoneOf(point).word] : null, !many && point && point[0] !== period ? ` in ${when(point[0])}` : null));
     /* More than ten figures stand in two columns, with their unit and any older months said once, above them. */
     const rows = (period) => many ? [`${graph.series.some((_, place) => (pointAt(place, period) || [period])[0] !== period) ? " or the last report before it" : ""}, in${graph.suffix}`,
       h("div", { class: "in-many", style: `grid-template-rows: repeat(${Math.ceil(graph.series.length / 2)}, auto)` }, ...figures(period))] : figures(period);
@@ -167,7 +198,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today)
       dots.forEach((dot, place) => {
         const [period, value] = pointAt(place, periods[index]) || [];
         dot.setAttribute("visibility", value === undefined ? "hidden" : "visible");
-        if (value !== undefined) { dot.setAttribute("cx", x(moment(period))); dot.setAttribute("cy", y(value)); heights.push(y(value)); }
+        if (value !== undefined) { dot.setAttribute("cx", x(moment(period))); dot.setAttribute("cy", y(value)); heights.push(y(value)); if (zoned) dot.setAttribute("fill", zoneColor(zoneOf([period, value]))); }
       });
       return [time, heights.reduce((sum, height) => sum + height, 0) / heights.length];
     }

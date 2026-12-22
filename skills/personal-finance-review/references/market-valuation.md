@@ -33,7 +33,7 @@ The words follow the distance:
 | −2 to −1 | Undervalued |
 | Below −2 | Strongly undervalued |
 
-- **Each word has one color,** on its tag and its bar: red for strongly overvalued, yellow for overvalued, gray for fairly valued, aqua for undervalued, and green for strongly undervalued. Recession risk and the VIX use red for high, yellow for raised, and gray for normal.
+- **Each word has one color,** on its tag, on the dashed line where it begins, and on the graph's own line past it: red for strongly overvalued, yellow for overvalued, gray for fairly valued, aqua for undervalued, and green for strongly undervalued. The graph's line stays blue while fairly valued. Recession risk and the VIX use red for high, yellow for raised, and gray for normal.
 - **The average** is the mean distance of the four price models. Example: +2.02, +1.59, +1.46 and +0.68 give +1.44, "overvalued".
 - **The profit yield counts the other way:** a gap below normal means stocks pay little extra over bonds, so it counts as expensive.
 - **The yield curve** is "high recession risk" while inverted, "raised" when it was inverted on any trading day of the last year, and "normal" otherwise. Recessions have often started after the curve turned back.
@@ -42,16 +42,18 @@ The words follow the distance:
   - **Parity is Germany's.** The World Bank gives none for the eurozone, so the gauge uses the largest eurozone economy's. France's gives a higher parity, so a larger gap.
   - **Parity comes once a year,** so today's gap uses the newest year's. A parity figure more than two years older than today is marked `stale`.
   - **A poor timer.** The euro has been below parity every year since 2015, so a gap can last a decade or more. Part of it may last for good, such as from faster US productivity.
-- **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. Its bar is gray while neutral and yellow at either end, since neither end is good.
+- **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. Both ends are yellow, since neither is good.
 
 These are this skill's own calculations. They can differ from a site's figures for the same model, because the series and the trend differ. Example: the Buffett indicator here counts all US companies' shares from the Fed's accounts, listed or not, where others use a stock index.
 
 ## The graphs
 
-Each model shows how its figure moved, in a graph under its bar, and the card opens with the average of the four price models. They follow the tab's 5 and 10 years buttons, as [fact-graphs.md](fact-graphs.md#how-a-graph-reads) says.
+Each model shows how its figure moved, in a graph under its name, and the card opens with the average of the four price models. They follow the tab's 5 and 10 years buttons, as [fact-graphs.md](fact-graphs.md#how-a-graph-reads) says.
 
 - **`rate` makes them** from the same series as the figures, so the newest point is what the row shows. It keeps the last 11 years. The normal and the distance still count the whole history.
-- **The normal is a dashed line.** Models with an average also show where "overvalued" and "strongly overvalued" begin. The two with a trend, the S&P 500 and the Buffett indicator, show the trend itself, dashed.
+- **Dashed lines show the normal and where each word begins,** such as "overvalued above 29.4". For the two with a trend, the S&P 500 and the Buffett indicator, they rise with the trend. A line for "undervalued" shows only when the graph reaches it, so it doesn't flatten the rest.
+- **The graph's line takes a word's color from the point where it crosses that word's line,** and the box at a point names the word. The newest point always has the word of the model's tag. Past points are judged by today's lines too.
+- **No bar beside it:** the distance in standard deviations stands in the details that open with a click on the model's name.
 - **The average** is of each quarter's end, when the Fed's figures are of, and of the newest day. Every reading is against today's normal, so it is not what the models would have said back then, and the note says so.
 - **The yield curve and the Sahm rule** get theirs from `fact_history.py` (`yield_curve` and `us_sahm`), since the valuation fetches only their last two years. Without that file they show no graph.
 

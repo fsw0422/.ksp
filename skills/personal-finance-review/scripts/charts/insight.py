@@ -20,7 +20,7 @@ AREA_LABELS = {"world": "Worldwide", "eu": "EU", "us": "US"}
 HOME_AREAS = {"USD": "us"}  # the area that shows first, by the investor's currency; the EU for any other
 GRAPH_HUES = ("blue", "orange", "aqua", "yellow")  # the first series is always blue
 PICK_HUES = style.ANY_NEIGHBOURS + ("black", "brown", "violet", "orange", "magenta")  # picked lines may cross, so the hues easiest to tell apart come first; the 11th to 20th line repeat them, dashed
-# One color for each word or level of the valuation card, on its tag and its bar, and for the ranking's price tags: dear is yellow, then red; cheap is aqua, then green.
+# One color for each word or level of the valuation card, on its tag and its graph's line, and for the ranking's price tags: dear is yellow, then red; cheap is aqua, then green.
 TONES = {"strongly overvalued": "red", "overvalued": "yellow", "fairly valued": "other", "undervalued": "aqua", "strongly undervalued": "green",
          "high": "red", "raised": "yellow", "normal": "other",
          "very expensive": "red", "expensive": "yellow", "cheap": "aqua", "very cheap": "green"}

@@ -7,7 +7,8 @@ from datetime import date
 import json
 
 from longrun.sources import WORLD_BANK_PAGE, sheet_rows, world_bank_file
-from valuation.models import rises
+from valuation.graphs import threshold
+from valuation.models import SAHM_HIGH, SAHM_RAISED, rises
 from valuation.sources import BLS, VIX, get
 from watch.fetch import FUND_PAGE, PRODUCTIVITY, WORLD, fund
 from watch.series import bls_series, every_from_record, every_vix_close, over_a_year
@@ -129,7 +130,7 @@ def us_yield(start, today):
     curve = read.month_ends([[day, round(rate - short[day], 2)] for day, rate in long if day in short], start)
     rows = read.month_ends(long, start)
     return {"yield_curve": graph("Yield curve: 10-year minus 3-month Treasury", [FED_YIELDS_PAGE], [("Gap", curve)], suffix=" points", places=2,
-                                 levels=[{"value": 0, "label": "inverted below 0"}], measure="In percentage points, on the last day of each month."),
+                                 levels=[threshold(0, "inverted", "high", "below", "inverted below 0")], measure="In percentage points, on the last day of each month."),
             "us_yield": graph("US 10-year government bond yield", [FED_YIELDS_PAGE], [("Yield", rows)], suffix="%", places=2, note="The last day of each month.")}
 
 
@@ -168,7 +169,8 @@ def sahm_graph(rows):
     """The Sahm rule's figure by month, from the 15th month of unemployment rates on."""
     return graph("Unemployment's rise (Sahm rule)", ["https://www.bls.gov/news.release/empsit.nr0.htm"],
                  [("Rise", [[month, round(rise, 2)] for (month, _), rise in zip(rows[14:], rises([rate for _, rate in rows]))])], suffix=" points", places=2, limits=[-1, 2],
-                 levels=[{"value": 0.5, "label": "recession signal from 0.50"}], measure="By month, in percentage points.")
+                 levels=[threshold(SAHM_RAISED, "raised risk", "raised", "above", f"raised risk from {SAHM_RAISED:.2f}"),
+                         threshold(SAHM_HIGH, "recession signal", "high", "above", f"recession signal from {SAHM_HIGH:.2f}")], measure="By month, in percentage points.")
 
 
 def us_prices_and_jobs(start, today):

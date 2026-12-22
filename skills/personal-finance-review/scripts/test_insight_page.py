@@ -52,14 +52,15 @@ class InsightPageTests(unittest.TestCase):
         self.assertIn(VIEW_SCRIPT, page)
         self.assertEqual(embedded(page), insight_data(self.result))
 
-    def test_a_valuation_words_tag_and_bar_share_one_color(self):
+    def test_a_valuation_words_tag_and_line_share_one_color(self):
         words = [rating(value) for value in (2.5, 1.5, 0, -1.5, -2.5)]
         self.assertEqual(len({TONES[word] for word in words}), 5)
         self.assertEqual(insight_data(self.result)["tones"]["overvalued"], HUES["yellow"])
         view = (CHARTS / "insight_view.html").read_text(encoding="utf-8")
         self.assertIn("tone = insight.tones[gauge.level || gauge.rating]", view)
         self.assertIn("rated(gauge.rating, tone)", view)
-        self.assertIn("background: ${tone}`", view)
+        self.assertIn("insight.as_of, insight.tones)", view)
+        self.assertIn("zone ? tones[zone.tone] : colors[0]", (CHARTS / "insight_graphs.html").read_text(encoding="utf-8"))
 
     def test_the_rankings_price_tags_are_one_word_in_the_valuations_colors(self):
         for price, value in (("very expensive", "strongly overvalued"), ("expensive", "overvalued"), ("cheap", "undervalued"), ("very cheap", "strongly undervalued")):

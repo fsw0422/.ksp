@@ -83,7 +83,7 @@ class DerivedTests(unittest.TestCase):
     def test_the_sahm_graph_starts_with_the_15th_month(self):
         months = [f"{2030 + at // 12}-{at % 12 + 1:02d}" for at in range(16)]
         found = sources.sahm_graph([[month, 4.0] for month in months[:-1]] + [[months[-1], 4.6]])
-        self.assertEqual((found["series"][0]["points"], found["levels"][0]["value"]), ([["2031-03", 0.0], ["2031-04", 0.2]], 0.5))
+        self.assertEqual((found["series"][0]["points"], [(level["value"], level["tone"]) for level in found["levels"]]), ([["2031-03", 0.0], ["2031-04", 0.2]], [(0.3, "raised"), (0.5, "high")]))
 
     def test_the_yield_curve_comes_with_the_10_year_yield(self):
         text = '"Time Period","RIFLGFCM03_N.B","RIFLGFCY10_N.B"\n2030-01-30,4.5,4.0\n2030-01-31,ND,4.1\n'

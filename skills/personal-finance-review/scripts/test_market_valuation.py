@@ -68,10 +68,11 @@ class DistanceTests(unittest.TestCase):
         self.assertEqual((round(distances[0], 4), round(distances[-1], 4), mean, round(spread, 4)), (-1.4142, 1.4142, 3.0, 1.4142))
 
     def test_distance_from_a_trend_ignores_steady_growth(self):
-        distances, trend = from_trend([0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0, 8.0, 11.0])
+        distances, trend, spread = from_trend([0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0, 8.0, 11.0])
         self.assertGreater(distances[-1], 1.0)
         self.assertLess(trend[-1], 11.0)
         self.assertEqual((len(distances), len(trend)), (10, 10), "one for each value, for the graph")
+        self.assertAlmostEqual(distances[-1] * spread, 11.0 - trend[-1])
         self.assertRaises(InputError, from_trend, [1.0, 2.0, 3.0])
         self.assertRaises(InputError, from_mean, [2.0, 2.0])
 
@@ -105,18 +106,35 @@ class GraphTests(unittest.TestCase):
         return {line["label"]: line["points"] for line in self.gauges[name]["graph"]["series"]}
 
     def test_the_newest_point_is_what_the_model_shows(self):
-        for name in ("cape", "yield_gap", "vix"):
-            [points] = self.lines(name).values()
-            self.assertEqual((points[-1][0], points[-1][1]), ("1952-12-19", float(self.gauges[name]["shown"].split()[0])), name)
-        for name, value, trend in (("mean_reversion", "S&P 500", "Its trend"), ("buffett", "All US shares", "Its trend")):
-            number = lambda text: float(text.split("%")[0].replace(",", ""))
-            self.assertEqual((self.lines(name)[value][-1][1], self.lines(name)[trend][-1][1]), (number(self.gauges[name]["shown"]), number(self.gauges[name]["normal"])), name)
+        number = lambda text: float(text.split("%")[0].split()[0].replace(",", ""))
+        for name in ("cape", "yield_gap", "vix", "mean_reversion", "buffett"):
+            [points], places = self.lines(name).values(), self.gauges[name]["graph"]["places"]
+            self.assertEqual((points[-1][0], f"{points[-1][1]:.{places}f}"), ("1952-12-19", f"{number(self.gauges[name]['shown']):.{places}f}"), name)
 
-    def test_the_normal_and_the_words_are_dashed_lines(self):
-        self.assertEqual([level["label"] for level in self.gauges["yield_gap"]["graph"]["levels"]][0].split()[0], "average")
-        self.assertEqual([level["label"].rsplit(" ", 1)[0] for level in self.gauges["yield_gap"]["graph"]["levels"]][1:], ["overvalued below", "strongly overvalued below"])
-        self.assertEqual([level["label"].rsplit(" ", 1)[0] for level in self.gauges["cape"]["graph"]["levels"]], ["average", "overvalued above", "strongly overvalued above"])
-        self.assertEqual(self.gauges["mean_reversion"]["graph"]["dashes"], [False, True])
+    def test_the_newest_points_zone_is_the_models_word(self):
+        """The page colors the line by the last threshold it is past, so that must say what the tag says."""
+        checked = [*self.result["groups"][0]["gauges"], *rate(with_currency(), "1952-12-20")["groups"][-1]["gauges"], {**self.result["overall"]}, self.gauges["vix"]]
+        for gauge in checked:
+            [line], levels = gauge["graph"]["series"], gauge["graph"]["levels"]
+            value = line["points"][-1][1]
+            past = [level["word"] for level in levels if level.get("side") and (value >= level["value"] if level["side"] == "above" else value < level["value"])]
+            self.assertEqual(past[-1] if past else None, gauge["rating"] if gauge["rating"] not in ("fairly valued", "neutral") else None, gauge.get("id"))
+
+    def test_the_normal_and_the_words_are_lines_with_a_tone_each(self):
+        words = lambda name: [(level.get("word"), level.get("tone"), level.get("side")) for level in self.gauges[name]["graph"]["levels"]]
+        self.assertEqual(words("cape"), [(None, None, None), ("overvalued", "overvalued", "above"), ("strongly overvalued", "strongly overvalued", "above"),
+                                         ("undervalued", "undervalued", "below"), ("strongly undervalued", "strongly undervalued", "below")])
+        self.assertEqual([side for _, _, side in words("yield_gap")], [None, "below", "below", "above", "above"], "a low gap is dear")
+        self.assertEqual(words("vix")[1:], [("fearful", "raised", "above"), ("complacent", "raised", "below")])
+        self.assertEqual([level.get("rare", False) for level in self.gauges["cape"]["graph"]["levels"]], [False, False, False, True, True])
+
+    def test_a_trends_lines_are_curves(self):
+        levels = self.gauges["mean_reversion"]["graph"]["levels"]
+        periods = [period for period, _ in self.lines("mean_reversion")["S&P 500"]]
+        for level in levels:
+            self.assertEqual(([period for period, _ in level["points"]], level["points"][-1][1]), (periods, level["value"]))
+        self.assertEqual(levels[0]["label"], f"trend {self.gauges['mean_reversion']['normal']} today")
+        self.assertAlmostEqual(levels[2]["value"] / levels[1]["value"], levels[1]["value"] / levels[0]["value"], places=3)
 
     def test_the_average_goes_by_quarter_and_ends_with_todays(self):
         graph = self.result["overall"]["graph"]

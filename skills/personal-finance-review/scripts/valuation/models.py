@@ -10,12 +10,13 @@ import math
 from statistics import fmean, pstdev
 
 from finance_checks import InputError
-from .graphs import average_graph, bands, graph
+from .graphs import average_graph, graph, thresholds
 
 START = "1950-01"  # the history each normal is taken from
 BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
 FULL_MONTH = 15  # trading days of a month a fund needs, for its ratio to the index to count
 MAX_AGE = {"daily": 7, "monthly": 45, "quarterly": 190}  # days, after which a model's newest figure counts as stale
+SAHM_RAISED, SAHM_HIGH = 0.3, 0.5  # points of rise from which the Sahm rule shows a raised and a high risk of recession
 PPP_LAG = 2  # years that the newest purchasing-power figure may lag today's, before it counts as stale
 DOLLAR = "The dollar against its purchasing-power value"
 LEFT_OUT = [
@@ -51,14 +52,19 @@ def from_mean(values):
 
 
 def from_trend(values):
-    """The same against a straight line through evenly spaced values, and the line's values."""
+    """The same against a straight line through evenly spaced values, the line's values, and the standard deviation."""
     count, middle, mean = len(values), (len(values) - 1) / 2, fmean(values)
     slope = sum((index - middle) * (value - mean) for index, value in enumerate(values)) / sum((index - middle) ** 2 for index in range(count))
     gaps = [value - (mean + slope * (index - middle)) for index, value in enumerate(values)]
     spread = pstdev(gaps)
     if not spread:
         raise InputError("A series that sits on its trend has no normal range")
-    return [gap / spread for gap in gaps], [value - gap for value, gap in zip(values, gaps)]
+    return [gap / spread for gap in gaps], [value - gap for value, gap in zip(values, gaps)], spread
+
+
+def around_trend(logs, spread, scale=1):
+    """The figures a number of standard deviations from a trend that was fitted to logarithms."""
+    return lambda count: [scale * math.exp(value + count * spread) for value in logs]
 
 
 def following(month):
@@ -121,19 +127,18 @@ def cape(shiller, today):
     distances, mean, spread = from_mean(values)
     return priced("cape", label, dict(zip(periods, distances)), f"{values[-1]:.1f}", shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
                   how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
-                  graph=graph(label, shiller["source"], [("CAPE", periods, values)], levels=bands(mean, spread), measure="By month, and the newest day."),
+                  graph=graph(label, shiller["source"], [("CAPE", periods, values)], levels=thresholds(lambda count: mean + count * spread), measure="By month, and the newest day."),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
 def mean_reversion(shiller, today):
     rows, latest_prices = shiller["rows"], shiller["rows"][-1]["cpi"]
     periods, values, label = [period(row) for row in rows], [row["price"] * latest_prices / row["cpi"] for row in rows], "S&P 500 against its long-term trend"
-    distances, logs = from_trend([math.log(value) for value in values])
-    trend = [math.exp(value) for value in logs]
-    return priced("mean_reversion", label, dict(zip(periods, distances)), f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{trend[-1]:,.0f}",
+    distances, logs, spread = from_trend([math.log(value) for value in values])
+    return priced("mean_reversion", label, dict(zip(periods, distances)), f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(logs[-1]):,.0f}",
                   how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
-                  graph=graph(label, shiller["source"], [("S&P 500", periods, values), ("Its trend", periods, trend)], 0, dashes=[False, True],
-                              measure="The S&P 500 in today's money, by month and on the newest day.", note="The dashed line is its trend."),
+                  graph=graph(label, shiller["source"], [("S&P 500", periods, values)], 0, levels=thresholds(around_trend(logs, spread), 0, normal="trend", periods=periods),
+                              measure="The S&P 500 in today's money, by month and on the newest day."),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
@@ -150,7 +155,7 @@ def yield_gap(shiller, treasury, today):
                   how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
                       "Below normal means stocks pay little extra over bonds.",
                   graph=graph(label, shiller["source"], [("Gap", periods, gaps)], 2, suffix=" points",
-                              levels=bands(mean, spread, words=((-1, "overvalued below"), (-2, "strongly overvalued below"))),
+                              levels=thresholds(lambda count: mean + count * spread, sign=-1),
                               measure="In percentage points, by month and on the newest day.", note="Low means stocks are dear against bonds."),
                   source=shiller["source"], today=today, **dated(latest, today),
                   **noted(f"Profits are those of the year to {known[-1]['month']}, the newest published.", latest.get("note")))
@@ -180,16 +185,16 @@ def buffett(equities, shiller, today):
     if moved:  # bring the last quarter's share values to the newest month with the S&P 500's move since
         ratios.append(ratios[-1] * now["price"] / then)
         periods.append(period(now))
-    distances, logs = from_trend([math.log(ratio) for ratio in ratios])
-    trend = [math.exp(value) for value in logs]
+    distances, logs, spread = from_trend([math.log(ratio) for ratio in ratios])
     quarter = rows[-1]["quarter"].replace("-", " ")
     when = {**dated(now, today), "estimate": True, **noted(f"The Fed's figures end with {quarter}; moved to {now.get('day', now['month'])} "
                                                            "with the S&P 500's change since.", now.get("note"))} if moved else \
            {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
     return priced("buffett", label, dict(zip(periods, distances)), f"{ratios[-1] * 100:.0f}", shown=f"{ratios[-1]:.0%} of GDP",
-                  normal=f"{trend[-1]:.0%} of GDP", how=buffett.__doc__,
-                  graph=graph(label, equities["source"], [("All US shares", periods, [100 * ratio for ratio in ratios]), ("Its trend", periods, [100 * ratio for ratio in trend])], 0,
-                              suffix="%", dashes=[False, True], measure="In percent of a year of US output, by quarter and on the newest day.", note="The dashed line is its trend."),
+                  normal=f"{math.exp(logs[-1]):.0%} of GDP", how=buffett.__doc__,
+                  graph=graph(label, equities["source"], [("All US shares", periods, [100 * ratio for ratio in ratios])], 0,
+                              suffix="%", levels=thresholds(around_trend(logs, spread, 100), 0, "%", normal="trend", periods=periods),
+                              measure="In percent of a year of US output, by quarter and on the newest day."),
                   source=equities["source"], today=today, **when)
 
 
@@ -218,8 +223,8 @@ def sahm(unemployment, today):
     rates = [row["rate"] for row in unemployment["rows"]]
     if len(rates) < 15:
         raise InputError("The Sahm rule needs 15 months of unemployment rates")
-    rise = rises(rates)[-1]
-    level = "high" if rise >= 0.5 else "raised" if rise >= 0.3 else "normal"
+    rise = round(rises(rates)[-1], 2)
+    level = "high" if rise >= SAHM_HIGH else "raised" if rise >= SAHM_RAISED else "normal"
     return gauge("sahm", "Unemployment's rise (Sahm rule)", f"{rise:+.2f} points", "below 0.50", sahm.__doc__, month_end(unemployment["rows"][-1]["month"], today),
                  "monthly", unemployment["source"], today, rating=f"{level} recession risk", level=level,
                  note=f"US unemployment was {rates[-1]:.1f}% in {unemployment['rows'][-1]['month']}.")
@@ -234,7 +239,7 @@ def vix(fear, today):
     return gauge("vix", label, f"{closes[-1]:.1f}", f"{mean:.1f}", vix.__doc__, date.fromisoformat(fear["latest"]["day"]), "daily", fear["source"], today,
                  deviation=f"{deviation:.2f}", rating=mood, level={"fearful": "raised", "complacent": "raised"}.get(mood, "normal"),
                  graph=graph(label, fear["source"], [("VIX", [*(row["month"] for row in fear["rows"]), fear["latest"]["day"]], closes)],
-                             levels=bands(mean, spread, words=((1, "fearful above"), (-1, "complacent below"))), measure="The last close of each month, and the newest."))
+                             levels=thresholds(lambda count: mean + count * spread, words=((1, "fearful", "raised"), (-1, "complacent", "raised"))), measure="The last close of each month, and the newest."))
 
 
 def dollar(currency, today):
@@ -253,7 +258,7 @@ def dollar(currency, today):
     found = priced("dollar", DOLLAR, dict(zip([*full, latest["day"]], distances)), f"{gaps[-1]:.1f}", shown=f"{gaps[-1]:+.0f}%", normal=f"{mean:+.0f}%", how=dollar.__doc__,
                    as_of=date.fromisoformat(latest["day"]), cadence="daily", source=currency["source"], today=today,
                    graph=graph(DOLLAR, currency["source"], [("Dollar", [*(row["month"] for row in currency["months"]), latest["day"]], [*by_month, gaps[-1]])], 0,
-                               suffix="%", levels=bands(mean, spread, 0, "%"), measure="How far the dollar is above that value, by month and on the newest day."),
+                               suffix="%", levels=thresholds(lambda count: mean + count * spread, 0, "%"), measure="How far the dollar is above that value, by month and on the newest day."),
                    also={"label": "Purchasing-power parity: World Bank", "url": currency["ppp_source"]},
                    note=f"One euro bought {latest['rate']:.4f} dollars on {latest['day']}; at purchasing-power parity it would buy {parity[newest]:.3f}, "
                         f"by the World Bank's figure for Germany of {newest}, its newest, since it gives none for the eurozone. "
