@@ -14,6 +14,7 @@ Every number in the examples here is made up.
 | Every weekday | The lines that only news decides | One short search each |
 | Every weekday, going online only until the new month is out | The S&P 500 and gold over the long run, by month | By script, as [long-run.md](long-run.md) says |
 | Monday, or 7 days after the last one, or when an alarm fired | The search for major things that no line covers; the facts with no release date | Searches |
+| Every weekday | New letters from the tax office | The emails that the tax portal sends, as [elster.md](platforms/elster.md) says |
 | On the first day of each quarter (`review.next_due`) | A full review of the odds | Judgment, with reasons |
 | When a tax document arrived | The Taxes tab | [tax-breakdown.md](tax-breakdown.md) |
 | Once a year | The price lines and middle values | A review, as [macro-outlook.md](macro-outlook.md) says |
@@ -24,6 +25,7 @@ Every number in the examples here is made up.
 
 - **Read only.** The run never trades, moves money, sends a message or changes a setting. At a broker it only reads what the screen shows.
 - **It never opens the broker's app.** The holdings and cash of the last export are taken as unchanged. After a trade, the user says so and signs in for a new export, in a session; a run never signs in or asks for a password or a code.
+- **It never signs in to the tax portal.** It reads only the emails that the portal sends, and no other mail. It opens no link in them, and changes, answers and deletes none.
 - **Each part stands alone.** A part that fails keeps its last saved result on the page, and the other parts go on. The report says which part failed and why.
 - **Nothing personal goes out.** A fetch or a search names public things only, such as a fund's ISIN or "eurozone inflation", never a name, a holding's size or an amount.
 - **Only a private page.** Update the artifact only while it is visible to its owner alone, with its live version as the base. If it is shared with anyone else, do not update it; say so and ask.
@@ -52,7 +54,11 @@ flowchart TD
     Due -->|No| Long{A new month out for the long run?}
     Long -->|Yes| History[Fetch and build world stocks and gold]
     Long -->|No| Page
-    History --> Page[Draw the page, update it, report]
+    History --> Page[Draw the page and update it]
+    Page --> Mail{New email from the tax office?}
+    Mail -->|Yes| Deadline[Work out the last safe day]
+    Deadline --> Report[Report]
+    Mail -->|No| Report
 ```
 
 ### 1. New files
@@ -149,12 +155,21 @@ Then fetch and rate the market valuation, as [market-valuation.md](market-valuat
 
 Run `long_run.py fetch` with `--keep-current`, then `build`, as [long-run.md](long-run.md) says. Fetch asks only for the sources that do not reach last month yet, and goes nowhere once all do. The S&P 500's file can come some days after gold's; until then the graph ends at the last month both lines have. Exit code 3 means a source failed and kept its saved months: go on, and report it. When `build` names a period as `without_note`, report it too, and write no note.
 
-### 5. Draw, update, report
+### 5. Draw and update
 
 Draw the page from the daily comparison, the saved tax breakdown, today's outlook and the long-run result, with the project's saved command. Update the private artifact, and save what `latest-saved.json` names.
 
+### 6. The tax office's letters
+
+Search the user's mail for the tax portal's emails, as [elster.md](platforms/elster.md) says, and save `tax-office-mail.json`. A project with no such file has not asked for this: skip it.
+
+It comes after the page, so a mail connector that is missing or asks for permission can't hold the page up. If the search fails, say so in the report: the user then has to look into the postbox themselves.
+
+### 7. Report
+
 The report leads with what changed and stays short:
 
+- **A letter from the tax office,** first of all, while one is waiting: what the email's subject says, the day it came and the last safe day to object. Also a certificate that runs out. With nothing waiting, leave it out.
 - **Portfolio:** the value and the day, and what it stands on, such as "holdings and cash of the export of 14 Dec, taken as unchanged, at prices of 18 Dec".
 - **Insight:** each line that crossed or came off, with its agreed move; each fact that changed; a fired alarm; a review, with its reasons.
 - **Questions for the user,** last: a yes-or-no question for each proposed line, with what it would watch and which way it would move the odds, and each line proposed to retire. Then a new export or a tax document that needs a decision.
@@ -252,6 +267,7 @@ Beside what [macro-outlook.md](macro-outlook.md) lists, a project with scheduled
 | `long-run/long-run-series.json`, `long-run/long-run.json` | The monthly histories of the S&P 500, gold and US consumer prices, and the lines and figures built from them |
 | `outlook/latest-saved.json` | Also `last_weekly_search`, the commands of this run in `check`, and `result_before`, the latest result of an earlier day |
 | `source-inventory.json` | The files that were handled |
+| `tax-office-mail.json` | How far the tax portal's emails were read, and the letters still waiting |
 
 A second run on the same day replaces that day's files. It compares with `result_before`, not with the day's own earlier result, so what changed since the day before still shows.
 
