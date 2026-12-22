@@ -513,7 +513,7 @@ window.drawInsight = function (insight) {
   drawHead();
   if (insight.valuation) drawValuation(insight.valuation);
   drawLines();
-  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
+  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors, insight.pick_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
   /* A figure with a release day is checked every weekday, the others at the weekly search. */
   const facts = insight.fact_areas.flatMap((area) => area.groups.flatMap((group) => group.topics.flatMap((topic) => topic.facts)));
   const [released, others] = [facts.filter((fact) => fact.release), facts.filter((fact) => !fact.release)], [releaseDay, otherDay] = [released, others].map(newestCheck);

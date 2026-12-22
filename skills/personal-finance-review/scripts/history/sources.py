@@ -203,9 +203,9 @@ def bitcoin(start, today):
 def gold_by_country(start, today):
     series = gold.holders(gold.reported(text(IMF_GOLD.format(start), accept="application/xml")))
     behind = gold.late(series)
-    note = ("As each central bank reports it to the IMF, so gold bought in secret is missing. Each graph has its own scale, from zero. China's jump in 2015 is gold bought over six years and "
+    note = ("As each central bank reports it to the IMF, so gold bought in secret is missing. China's jump in 2015 is gold bought over six years and "
             "reported at once. Turkey's includes gold of its commercial banks." + (f" Last reports long ago: {behind}." if behind else ""))
-    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "panels", suffix=" tonnes", places=0, shown=gold.SHOWN, note=note)}
+    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "pick", suffix=" tonnes", places=0, shown=gold.SHOWN, start=gold.risers(series), note=note)}
 
 
 # Which source gives which graphs.
