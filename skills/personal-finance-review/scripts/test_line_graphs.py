@@ -57,6 +57,11 @@ class LineGraphTests(unittest.TestCase):
         self.assertIn("as the check reads it", found["line_graphs"]["france_spread"]["note"])
         self.assertTrue(found["line_graphs"]["france_spread"]["carry"])  # the box on that day also gives the last month's average
 
+    def test_a_figure_that_alarms_watch_both_ways_keeps_its_highest_and_its_lowest(self):
+        oil = {**SPREAD, "checks": [{**SPREAD["checks"][0], "series": "oil_week"}]}
+        found = outlook(watching(oil), history={"graphs": {"oil_week": GRAPH}})
+        self.assertEqual([one["label"] for one in found["line_graphs"]["oil_week"]["series"]], ["All", "Part"])
+
     def test_the_level_is_a_dashed_line_that_the_scale_covers(self):
         charts = Path(__file__).parent / "charts"
         graphs, view = ((charts / name).read_text(encoding="utf-8") for name in ("insight_graphs.html", "insight_view.html"))

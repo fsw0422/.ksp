@@ -10,8 +10,8 @@ from longrun.sources import WORLD_BANK_PAGE, sheet_rows, world_bank_file
 from valuation.graphs import threshold
 from valuation.models import SAHM_HIGH, SAHM_RAISED, rises
 from valuation.sources import BLS, VIX, get
-from watch.fetch import FUND_PAGE, PRODUCTIVITY, WORLD, fund
-from watch.series import bls_series, every_from_record, every_vix_close, over_a_year
+from watch.fetch import FUND_PAGE, OIL, PRODUCTIVITY, WORLD, fund
+from watch.series import bls_series, every_from_record, every_over_a_week, every_vix_close, over_a_year
 
 from . import gold, read
 
@@ -192,11 +192,21 @@ def us_prices_and_jobs(start, today):
                                      measure="Output for each hour worked, against a year before.")}
 
 
-def world_from_record(start, today):
+def world_stocks(start, today):
     """The fund began in October 2011, so its record before `start` counts too."""
-    rows = read.furthest(every_from_record(fund(WORLD, today, today.year - 2011)), start, min)
-    return {"world_stocks_from_record": graph("World stocks against their record", [FUND_PAGE.format(isin=WORLD)], [("Below the record", rows)], suffix="%", places=1,
-                                              measure="How far an MSCI ACWI fund, in dollars, closed below its highest close until then.", note="The lowest close of each month, and the newest.")}
+    prices, page = fund(WORLD, today, today.year - 2011), [FUND_PAGE.format(isin=WORLD)]
+    lowest = lambda rows: read.furthest(rows, start, min)
+    return {"world_stocks_from_record": graph("World stocks against their record", page, [("Below the record", lowest(every_from_record(prices)))], suffix="%", places=1,
+                                              measure="How far an MSCI ACWI fund, in dollars, closed below its highest close until then.", note="The lowest close of each month, and the newest."),
+            "world_stocks_week": graph("World stocks over a week", page, [("Over a week", lowest(every_over_a_week(prices)))], suffix="%", places=1,
+                                       measure="An MSCI ACWI fund, in dollars, against five trading days before.", note="The worst week of each month, and the newest.")}
+
+
+def oil_week(start, today):
+    """Two alarms watch it, one for each direction, so each month gives its highest and its lowest figure."""
+    rows = every_over_a_week(fund(OIL, today, today.year - start))
+    return {"oil_week": graph("Brent oil over a week", [FUND_PAGE.format(isin=OIL)], [("Highest", read.furthest(rows, start, max)), ("Lowest", read.furthest(rows, start, min))],
+                              suffix="%", places=1, carry=True, measure="A Brent fund, in dollars, against five trading days before.", note="The highest and the lowest figure of each month, and the newest.")}
 
 
 def vix(start, today):
@@ -246,7 +256,7 @@ SOURCES = {euro_inflation: ("euro_inflation",), euro_growth: ("euro_growth",), e
            dollar_index: ("dollar_index",), fed_rate: ("fed_rate",), fed_assets: ("fed_assets",), us_deficit: ("us_deficit",), us_output: ("us_growth", "us_debt"),
            us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_sahm", "us_jobs", "us_productivity"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",),
            gold_by_country: ("gold_by_country",), bitcoin: ("bitcoin",),
-           world_from_record: ("world_stocks_from_record",), vix: ("vix",)}
+           world_stocks: ("world_stocks_from_record", "world_stocks_week"), oil_week: ("oil_week",), vix: ("vix",)}
 BIG_FILES = (us_output, world_bank)  # 35 MB and 0.6 MB
 KNOWN = sorted(name for names in SOURCES.values() for name in names)
 

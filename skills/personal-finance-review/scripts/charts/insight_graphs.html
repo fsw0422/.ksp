@@ -183,7 +183,7 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
     const pointAt = (place, period) => lookup[place].has(period) ? [period, lookup[place].get(period)] : graph.carry ? graph.series[place].points.findLast(([earlier]) => earlier < period) : undefined;
     const figures = (period) => graph.series.map((one, place) => [place, one.label, pointAt(place, period)]).filter(([place, , point]) => point || graph.series[place].points.length > 1).sort((one, other) => graph.carry ? (other[2]?.[1] ?? 0) - (one[2]?.[1] ?? 0) : 0)
       .map(([place, label, point]) => h("div", {}, several ? [key(place), label + " "] : null, h("strong", {}, point ? amount(many ? { ...graph, suffix: "" } : graph, point[1]) : "no figure"),
-        zoned && point && zoneOf(point) ? [" ", h("span", { class: "in-key", style: swatch(zoneColor(zoneOf(point))) }), zoneOf(point).word] : null, !many && point && point[0] !== period ? ` in ${when(point[0])}` : null));
+        zoned && point && zoneOf(point) ? [" ", h("span", { class: "in-key", style: swatch(zoneColor(zoneOf(point))) }), zoneOf(point).word] : null, !many && point && point[0] !== period ? ` ${atTime(point[0])}` : null));
     /* More than ten figures stand in two columns, with their unit and any older months said once, above them. */
     const rows = (period) => many ? [`${graph.series.some((_, place) => (pointAt(place, period) || [period])[0] !== period) ? " or the last report before it" : ""}, in${graph.suffix}`,
       h("div", { class: "in-many", style: `grid-template-rows: repeat(${Math.ceil(graph.series.length / 2)}, auto)` }, ...figures(period))] : figures(period);

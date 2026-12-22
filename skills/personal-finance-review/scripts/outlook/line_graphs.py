@@ -11,6 +11,8 @@ WORDS = {"above": "above", "at_least": "at or above", "below": "below", "at_most
 OWN_READINGS = {"france_spread": ("Monthly average, ECB", "Newest day, as the check reads it",
                                   "The dot is the newest day as the check reads it, from yields that gave 6 to 10 points less than the ECB's in 2024 to 2026.")}
 
+BOTH_WAYS = ("oil_week",)  # both lines of this graph show the watched figure: each month's highest and lowest
+
 
 def named_graph(raw, label):
     """The graph that a line without checks names: {"name": "fed_rate", "at_least": "5"}."""
@@ -29,7 +31,7 @@ def named_graph(raw, label):
 def base(check, graph):
     """The graph a line starts from: the figure that is watched, without the other series of a fact's graph."""
     name, newest = check["series"], check["recent"][-1] if check["recent"] else None
-    found = {**graph, "series": graph["series"][:1], "levels": []}
+    found = {**graph, "series": graph["series"] if name in BOTH_WAYS else graph["series"][:1], "levels": []}
     if name in OWN_READINGS and newest:
         first, second, note = OWN_READINGS[name]
         found.update({"series": [{**graph["series"][0], "label": first}, {"label": second, "points": [[newest["date"], float(newest["value"])]]}],

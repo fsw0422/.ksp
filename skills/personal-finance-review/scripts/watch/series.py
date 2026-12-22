@@ -35,9 +35,13 @@ def from_record(prices):
     return every_from_record(prices)[-KEPT:]
 
 
-def over_a_week(prices):
+def every_over_a_week(prices):
     """Each close against the close five trading days before, in percent."""
-    return [{"date": day, "value": rounded((close / prices[index][1] - 1) * 100)} for index, (day, close) in enumerate(prices[WEEK:])][-KEPT:]
+    return [{"date": day, "value": rounded((close / prices[index][1] - 1) * 100)} for index, (day, close) in enumerate(prices[WEEK:])]
+
+
+def over_a_week(prices):
+    return every_over_a_week(prices)[-KEPT:]
 
 
 def every_vix_close(text):

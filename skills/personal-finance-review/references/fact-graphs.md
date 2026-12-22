@@ -46,6 +46,8 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `us_sahm` | The Sahm rule's figure by month: unemployment's three-month average less its low of the 12 months before. For the valuation card | Worked out from the BLS's unemployment rates |
 | `us_productivity` | Output for each hour worked, against a year before, by quarter. For a watched line | BLS |
 | `world_stocks_from_record` | How far an MSCI ACWI fund, in dollars, closed below its highest close until then: each month's lowest day, and the newest. For a watched line | justETF |
+| `world_stocks_week` | The same fund against five trading days before: each month's worst week, and the newest. For an alarm | justETF |
+| `oil_week` | A Brent fund, in dollars, against five trading days before: each month's highest and lowest figure, and the newest. For two alarms | justETF |
 | `vix` | Expected swings of US stocks: each month's highest close, and the newest. For an alarm | Cboe |
 | `us_growth` | By quarter, at a yearly rate | BEA |
 | `ai_spending` | Spending on buildings and equipment by Amazon, Alphabet, Microsoft, Meta and Oracle | Their yearly reports to the SEC |
@@ -71,7 +73,7 @@ Under "What the check watches", a line or an alarm with a figure shows how that 
 - **The reading's words go,** except how often in a row, and how far past the line it is once it is beyond it. They stay while the graph is older than the check's newest reading.
 - **The furthest day of each month,** not its last, for daily figures: a fall of 34% that recovered by the month's end must show.
 - **France's extra yield has two sources.** The check reads daily yields of the Banque de France and the Bundesbank, and the graph is the ECB's monthly average, 6 to 10 points higher in 2024 to 2026. So the check's newest day is a dot of its own.
-- **No graph for a change over a week,** such as oil's: it jumps up and down every week, so a graph shows only noise.
+- **A change over a week shows only each month's furthest one,** such as the worst week for world stocks. Every week would be noise, but this shows how often the alarm would have gone off. Oil has an alarm in each direction, so its graph has two lines, each month's highest and lowest figure: `BOTH_WAYS` in `outlook/line_graphs.py` names it.
 
 ## Figures read by hand
 

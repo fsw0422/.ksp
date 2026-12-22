@@ -38,6 +38,15 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(read.furthest(rows, 2030, min), [["2030-02-11", -31.5], ["2030-03-01", -12.0], ["2030-03-04", -8.0]])
         self.assertEqual(read.furthest(rows, 2030, max)[-1], ["2030-03-04", -8.0])  # the newest day is not there twice
 
+    def test_weekly_changes_keep_each_months_worst_week_and_oil_its_best_one_too(self):
+        days = [f"2030-01-{day:02}" for day in range(1, 12)]
+        prices = list(zip(days, [100, 100, 100, 100, 100, 80, 100, 130, 100, 100, 100]))
+        with mock.patch.object(sources, "fund", lambda isin, today, years: prices):
+            stocks, oil = (source(2030, date(2030, 1, 11)) for source in (sources.world_stocks, sources.oil_week))
+        self.assertEqual(stocks["world_stocks_week"]["series"][0]["points"], [["2030-01-06", -20.0], ["2030-01-11", 25.0]])
+        self.assertEqual([one["points"][0] for one in oil["oil_week"]["series"]], [["2030-01-08", 30.0], ["2030-01-06", -20.0]])
+        self.assertEqual(set(stocks), set(sources.SOURCES[sources.world_stocks]))
+
     def test_the_feds_tables(self):
         text = '"Series Description","US 10-year, yield"\n"Unit:","Percent"\n"Time Period","Y10"\n2030-01-02,4.1\n2030-01-03,ND\n'
         self.assertEqual(read.fed_csv(text, "Y10"), [["2030-01-02", 4.1]])
