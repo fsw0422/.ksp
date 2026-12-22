@@ -16,7 +16,7 @@
   .insight .in-graph text.in-level { fill: var(--ink); font-weight: 600; stroke: var(--surface); stroke-width: 3px; paint-order: stroke; }
   .insight .in-graph-note { font-size: 11px; line-height: 1.4; color: var(--secondary); }
   .insight .in-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .insight .in-picks button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; }
+  .insight .in-picks button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; user-select: none; }
   .insight .in-picks button[aria-pressed="true"] { border-color: var(--secondary); color: var(--ink); font-weight: 600; }
   .insight .in-picks button .in-key { background: #c3c8cf; }
   .insight .in-graph-note button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
@@ -26,10 +26,10 @@
   .insight .in-pie li { margin: 4px 0; }
 </style>
 <script>
-/* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. All text goes in as text. */
-window.insightGraphs = function (h, whenText, source, colors, pickColors) {
+/* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. today is the day the page is of. All text goes in as text. */
+window.insightGraphs = function (h, whenText, source, colors, pickColors, today) {
   "use strict";
-  const MINUS = "−", HIGH = 168, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
+  const MINUS = "−", DOUBLE = 400 /* milliseconds between the clicks of a double click */, HIGH = 168, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
   const svg = (tag, attributes, ...children) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -65,6 +65,33 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
   const close = () => { if (open) open.hide(); open = null; };
   document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
 
+  /* A graph shows its last years, as many as the page's buttons say, and any forecast after them. years() redraws every graph with another number. */
+  let span = Infinity;
+  const placed = [], picks = new Map();  /* picks holds the countries that are on, so a redraw keeps them */
+  function within(graph) {
+    if (span === Infinity) return graph;
+    const periods = [...new Set(graph.series.flatMap((one) => one.points.map(([period]) => period)))].sort(), yearly = periods.every((period) => period.length === 4);
+    const day = `${Number(today.slice(0, 4)) - span}${today.slice(4).replace("-02-29", "-02-28")}`, from = moment(day);
+    const firstYear = periods.filter((period) => !graph.forecast_from || period < graph.forecast_from).slice(-span)[0];
+    const kept = ([period]) => yearly ? period >= firstYear : moment(period) >= from;
+    return { ...graph, series: graph.series.map((one) => {
+      const points = one.points.filter(kept), before = graph.kind === "step" && one.points.findLast((point) => !kept(point));
+      if (before) points.unshift([day, before[1]]);  /* a rate stays what it was until it changes */
+      return { ...one, points: points.length ? points : one.points.slice(-1) };
+    }) };
+  }
+  function place(graph, topicName, only) {
+    const make = () => draw(within(graph), topicName, only);
+    let node = make();
+    placed.push(() => { const next = make(); node.replaceWith(next); node = next; });
+    return node;
+  }
+  function years(count) {
+    span = count;
+    close();
+    placed.forEach((again) => again());
+  }
+
   const plainMinus = (words) => words.replace("-", MINUS);
   /* A graph with its title, unless that is the name of the row it stands in. */
   function draw(graph, topicName, only) {
@@ -77,7 +104,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     const shown = [...values.map((value) => Math.max(limits[0], Math.min(limits[1], value))), ...levels.map((level) => level.value)];
     const { marks, places } = marksFor(zero ? Math.min(0, ...shown) : Math.min(...shown), zero ? Math.max(0, ...shown) : Math.max(...shown));
     const [bottom, top] = [marks[0], marks.at(-1)], inside = (value) => Math.max(bottom, Math.min(top, value));  /* a figure beyond the limits stops at the edge */
-    const first = Math.floor(moment(graph.since || periods[0])), last = bars || periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(graph.until || periods.at(-1));
+    /* The axis begins with the first figure, or half a period before it where a bar or a year's figure needs the room. */
+    const half = periods[0].length === 4 ? 0.5 : !bars ? 0 : periods[0].includes("Q") ? 1 / 8 : 1 / 24, first = moment(graph.since || periods[0]) - half, last = bars || periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(graph.until || periods.at(-1));
     let wide = 360;  /* in pixels, until the page gives the graph its room */
     const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (high - TOP - BOTTOM);
@@ -90,8 +118,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
       for (const mark of marks) picture.append(
         svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
         svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, markText(mark, places, Math.max(...marks.map(Math.abs)) >= 10000)));
-      const middle = periods.every((period) => period.length === 4), every = Math.ceil((last - first) * 44 / (wide - LEFT - RIGHT));
-      for (let year = first; year < last - 0.2; year += every) picture.append(svg("text", { x: middle ? x(year + 0.5) : x(year), y: high - 5, "text-anchor": "middle" }, String(year)));
+      const middle = periods.every((period) => period.length === 4), room = (last - first) * 44 / (wide - LEFT - RIGHT), every = [1, 2, 5, 10, 20].find((step) => step >= room) || 50;
+      for (let year = Math.ceil(first / every - 1e-9) * every; year < last - 0.2; year += every) picture.append(svg("text", { x: middle ? x(year + 0.5) : x(year), y: high - 5, "text-anchor": "middle" }, String(year)));
       if (bars) {
         const slot = (x(last) - x(first)) / ((last - first) * (periods[0].length === 4 ? 1 : periods[0].includes("Q") ? 4 : 12)), thick = Math.max(1, Math.min(24, slot - 2));
         for (const [period, value] of graph.series[0].points) picture.append(svg("rect", { x: x(moment(period)) - thick / 2, width: thick, y: Math.min(y(value), y(0)),
@@ -193,14 +221,27 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
   /* One graph with a line for each country, all picked at first. A line is light once its button is off. Each country keeps its color, and
      the lines after the tenth repeat the colors, dashed. The scale fits the picked lines, so a much bigger one runs off the top once it is off. */
   function pick(graph, topicName) {
-    const { kind, risers, note, sources, ...shared } = graph, all = graph.series, ends = all.map((one) => one.points.at(-1)[0]).sort(), names = all.map((one) => one.label);
+    const { kind, note, sources, ...shared } = graph, all = graph.series, ends = all.map((one) => one.points.at(-1)[0]).sort(), names = all.map((one) => one.label);
     const color = (at) => pickColors[at % pickColors.length], dashed = (at) => at >= pickColors.length;
-    let picked = new Set(names);
+    const rise = (one) => one.points.at(-1)[1] - one.points[0][1], risers = [...all].sort((one, other) => rise(other) - rise(one)).slice(0, 5).map((one) => one.label);
+    let picked = picks.get(topicName) || new Set(names);
     const plot = h("div", {}), above = h("span", {});
-    const button = (action, ...content) => { const one = h("button", { type: "button" }, ...content); one.addEventListener("click", () => { action(); redraw(); }); return one; };
-    const buttons = names.map((name) => button(() => { if (!picked.has(name)) picked.add(name); else if (picked.size > 1) picked.delete(name); }, h("span", { class: "in-key" }), name));
+    const button = (action, ...content) => { const one = h("button", { type: "button" }, ...content); one.addEventListener("click", (event) => { action(event); redraw(); }); return one; };
+    /* One click turns a country on or off. A second one right after it, by mouse, finger or key, leaves only that country, or brings all back when it was the only one. */
+    let before = null;
+    const press = (name, time) => {
+      if (before && before.name === name && time - before.time < DOUBLE) {
+        picked = new Set(before.alone ? names : [name]);
+        before = null;
+        return;
+      }
+      before = { name, time, alone: picked.size === 1 && picked.has(name) };
+      if (!picked.has(name)) picked.add(name); else if (picked.size > 1) picked.delete(name);
+    };
+    const buttons = names.map((name) => button((event) => press(name, event.timeStamp), h("span", { class: "in-key" }), name));
     function redraw() {
       close();
+      picks.set(topicName, picked);
       const places = [...all.keys()].filter((at) => picked.has(names[at])), lines = places.map((at) => all[at]), light = all.filter((one) => !picked.has(one.label));
       plot.replaceChildren(draw({ ...shared, kind: "line", title: topicName, series: lines, light, tints: places.map(color), dashes: places.map(dashed), sources: [], high: 400, from_zero: true,
         carry: true, since: all.map((one) => one.points[0][0]).sort()[0], until: ends.at(-1) }, topicName));
@@ -212,8 +253,8 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
       });
     }
     redraw();
-    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Turn countries on or off. The scale fits the ones that are on. Or show ",
-        button(() => { picked = new Set(risers); }, `only the ${risers.length} that added the most`), " or ", button(() => { picked = new Set(names); }, `all ${names.length}`), "."),
+    return h("div", { class: "in-graph" }, plot, h("div", { class: "in-graph-note" }, "Click a country to turn it on or off. Double-click it to see only that one, and again to see all. The scale fits the ones that are on. Or show ",
+        button(() => { picked = new Set(risers); }, `only the ${risers.length} that added the most in these ${span} years`), " or ", button(() => { picked = new Set(names); }, `all ${names.length}`), "."),
       h("div", { class: "in-picks" }, ...buttons),
       h("div", { class: "in-graph-note" }, above, note + " ", ...sources.map(source)));  /* below the buttons, so they stay in place when it changes */
   }
@@ -230,6 +271,6 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors) {
     return h("div", { class: "in-graph" }, h("div", { class: "in-graph-title" }, whole.title), h("div", { class: "in-pie" }, picture,
       h("ul", {}, ...whole.parts.map((part, at) => h("li", {}, h("span", { class: "in-key", style: `background: ${colors[at]}` }), h("strong", {}, `${part.share.toFixed(1)}%`), ` ${part.label}, ${amount({ ...whole, places: 0 }, part.value)}`)))));
   }
-  return { svg, draw, pie };
+  return { svg, draw: place, pie, years };
 };
 </script>

@@ -42,6 +42,8 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `us_deficit` | Deficit and net interest of each fiscal year | Monthly Treasury Statement of September |
 | `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end | Federal Reserve (H.15), Treasury |
 | `us_inflation`, `us_jobs`, `us_unemployment` | By month | BLS. It has no prices or unemployment for October 2025, so that month is missing, and so is inflation in October 2026 |
+| `yield_curve` | The 10-year Treasury yield minus the 3-month one, at each month's end. For the [valuation card](market-valuation.md) | Federal Reserve (H.15), in the same file as `us_yield` |
+| `us_sahm` | The Sahm rule's figure by month: unemployment's three-month average less its low of the 12 months before. For the valuation card | Worked out from the BLS's unemployment rates |
 | `us_productivity` | Output for each hour worked, against a year before, by quarter. For a watched line | BLS |
 | `world_stocks_from_record` | How far an MSCI ACWI fund, in dollars, closed below its highest close until then: each month's lowest day, and the newest. For a watched line | justETF |
 | `vix` | Expected swings of US stocks: each month's highest close, and the newest. For an alarm | Cboe |
@@ -91,8 +93,9 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 
 ## How a graph reads
 
+- **The Insight tab's buttons set how far back every graph on it goes:** the last 5 years with "5 years" chosen, the last 10 with "10 years", counted back from the day the page is of. A forecast stays, after those years. Yearly figures show that many years. A rate that changes in steps starts with the level it had on the first day. The S&P 500 and gold since 1970 always shows all its years, since its point is the long run.
 - A graph has no figures or color key around it. Moving over it, tapping it, or the arrow keys on it show a point's day and figures in a small box beside it, with each series' color and name.
 - **No title that repeats the topic's name.** The only graph of a topic shows no title. Its `measure` says what the name leaves out, such as "Against a year before.", and starts the note below. Without a `measure`, such as when the topic is "The big AI builders", the graph keeps its title. In a topic with several graphs, each has a short title that tells them apart, such as "Debt, in percent of GDP".
-- **Many countries share one graph** (`kind` `pick`). All are on at first, and a line turns light once its country is turned off with its button. Each country keeps its look: the first ten have the colors of `PICK_HUES`, and the next ten the same colors, dashed. The scale fits the ones that are on, so a much bigger holder is above it once it is off, and the note names it. Two links show only the five that added the most, or all. With more than ten on, the box on hover has two columns.
+- **Many countries share one graph** (`kind` `pick`). All are on at first, and a line turns light once its country is turned off with its button. Each country keeps its look: the first ten have the colors of `PICK_HUES`, and the next ten the same colors, dashed. The scale fits the ones that are on, so a much bigger holder is above it once it is off, and the note names it. A double-click on a country leaves only that one, and a double-click on the only one brings all back. Two links show only the five that added the most in the years on show, or all. The choice stays when the years change. With more than ten on, the box on hover has two columns.
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

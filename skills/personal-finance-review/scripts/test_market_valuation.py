@@ -14,9 +14,11 @@ import market_valuation
 from charts.insight import insight_data
 from finance_checks import InputError
 from outlook import outlook
+from outlook.graphs import with_gauge_graphs
 from test_macro_outlook import MODEL
 from valuation import rate, sources
-from valuation.models import from_mean, from_trend, month_end, rating
+from valuation.graphs import points
+from valuation.models import by_quarter, from_mean, from_trend, month_end, rating, rises
 
 MONTHS = [f"{year}-{month:02d}" for year in range(1950, 1953) for month in range(1, 13)]
 
@@ -62,13 +64,14 @@ def gauges(result):
 
 class DistanceTests(unittest.TestCase):
     def test_distance_from_the_mean_is_in_standard_deviations(self):
-        deviation, mean = from_mean([1.0, 2.0, 3.0, 4.0, 5.0])
-        self.assertEqual((round(deviation, 4), mean), (1.4142, 3.0))
+        distances, mean, spread = from_mean([1.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertEqual((round(distances[0], 4), round(distances[-1], 4), mean, round(spread, 4)), (-1.4142, 1.4142, 3.0, 1.4142))
 
     def test_distance_from_a_trend_ignores_steady_growth(self):
-        deviation, trend = from_trend([0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0, 8.0, 11.0])
-        self.assertGreater(deviation, 1.0)
-        self.assertLess(trend, 11.0)
+        distances, trend = from_trend([0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0, 8.0, 11.0])
+        self.assertGreater(distances[-1], 1.0)
+        self.assertLess(trend[-1], 11.0)
+        self.assertEqual((len(distances), len(trend)), (10, 10), "one for each value, for the graph")
         self.assertRaises(InputError, from_trend, [1.0, 2.0, 3.0])
         self.assertRaises(InputError, from_mean, [2.0, 2.0])
 
@@ -79,6 +82,64 @@ class DistanceTests(unittest.TestCase):
     def test_a_running_month_counts_from_its_first_day(self):
         self.assertEqual(month_end("1952-11", date(1952, 12, 20)), date(1952, 11, 30))
         self.assertEqual(month_end("1952-12", date(1952, 12, 20)), date(1952, 12, 1))
+
+
+    def test_the_feds_yearly_rows_before_its_quarterly_ones_do_not_count(self):
+        rows = [{"quarter": quarter} for quarter in ("1949-Q4", "1950-Q4", "1951-Q4", "1952-Q1", "1952-Q2")]
+        self.assertEqual([row["quarter"] for row in by_quarter(rows)], ["1951-Q4", "1952-Q1", "1952-Q2"])
+        self.assertEqual(by_quarter(rows[2:]), rows[2:])
+
+    def test_the_sahm_rules_figure_for_each_month(self):
+        found = rises([4.0] * 15 + [4.6, 4.6, 4.6])
+        self.assertEqual([round(rise, 2) for rise in found], [0.0, 0.2, 0.4, 0.6])
+
+
+class GraphTests(unittest.TestCase):
+    """Each model's figure over the last years, with its normal."""
+
+    def setUp(self):
+        self.result = rate(with_fund(), "1952-12-20")
+        self.gauges = gauges(self.result)
+
+    def lines(self, name):
+        return {line["label"]: line["points"] for line in self.gauges[name]["graph"]["series"]}
+
+    def test_the_newest_point_is_what_the_model_shows(self):
+        for name in ("cape", "yield_gap", "vix"):
+            [points] = self.lines(name).values()
+            self.assertEqual((points[-1][0], points[-1][1]), ("1952-12-19", float(self.gauges[name]["shown"].split()[0])), name)
+        for name, value, trend in (("mean_reversion", "S&P 500", "Its trend"), ("buffett", "All US shares", "Its trend")):
+            number = lambda text: float(text.split("%")[0].replace(",", ""))
+            self.assertEqual((self.lines(name)[value][-1][1], self.lines(name)[trend][-1][1]), (number(self.gauges[name]["shown"]), number(self.gauges[name]["normal"])), name)
+
+    def test_the_normal_and_the_words_are_dashed_lines(self):
+        self.assertEqual([level["label"] for level in self.gauges["yield_gap"]["graph"]["levels"]][0].split()[0], "average")
+        self.assertEqual([level["label"].rsplit(" ", 1)[0] for level in self.gauges["yield_gap"]["graph"]["levels"]][1:], ["overvalued below", "strongly overvalued below"])
+        self.assertEqual([level["label"].rsplit(" ", 1)[0] for level in self.gauges["cape"]["graph"]["levels"]], ["average", "overvalued above", "strongly overvalued above"])
+        self.assertEqual(self.gauges["mean_reversion"]["graph"]["dashes"], [False, True])
+
+    def test_the_average_goes_by_quarter_and_ends_with_todays(self):
+        graph = self.result["overall"]["graph"]
+        points = graph["series"][0]["points"]
+        self.assertEqual([period for period, _ in points], ["1950-12", "1951-03", "1951-06", "1951-09", "1951-12", "1952-03", "1952-06", "1952-09", "1952-12-19"])
+        self.assertEqual(f"{points[-1][1]:.2f}", self.result["overall"]["deviation"])
+        self.assertIn("not what the models would have said back then", graph["note"])
+
+    def test_only_the_last_years_are_kept_and_the_normal_still_counts_all(self):
+        found = points(["1950-01", "1968-12", "1969-01", "1980-06"], [1, 2, 3, 4], 0)
+        self.assertEqual(found, [["1969-01", 3], ["1980-06", 4]])
+
+    def test_the_dollars_graph_goes_by_month(self):
+        [gauge] = rate(with_currency(), "1952-12-20")["groups"][-1]["gauges"]
+        found = gauge["graph"]["series"][0]["points"]
+        self.assertEqual((len(found), found[0], found[-1]), (37, ["1950-01", 25], ["1952-12-19", 25]))
+        self.assertNotIn("past", gauge)
+
+    def test_the_recession_signals_take_fetched_graphs(self):
+        valuation, fetched = rate(series(), "1952-12-20"), {"graphs": {"yield_curve": {"title": "Curve"}, "us_sahm": {"title": "Rise"}}}
+        found = gauges(with_gauge_graphs(valuation, fetched))
+        self.assertEqual((found["yield_curve"]["graph"], found["sahm"]["graph"]), ({"title": "Curve"}, {"title": "Rise"}))
+        self.assertEqual(with_gauge_graphs(valuation, None), valuation)
 
 
 class RateTests(unittest.TestCase):

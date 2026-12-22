@@ -10,6 +10,7 @@ import math
 from statistics import fmean, pstdev
 
 from finance_checks import InputError
+from .graphs import average_graph, bands, graph
 
 START = "1950-01"  # the history each normal is taken from
 BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
@@ -38,27 +39,26 @@ def month_end(month, today):
 
 
 def quarter_end(quarter, today):
-    year, number = quarter.split("-Q")
-    return month_end(f"{year}-{int(number) * 3:02d}", today)
+    return month_end(last_month(quarter), today)
 
 
 def from_mean(values):
-    """How many standard deviations the last value is from the mean of them all, and that mean."""
+    """How many standard deviations each value is from the mean of them all, that mean, and the standard deviation."""
     mean, spread = fmean(values), pstdev(values)
     if not spread:
         raise InputError("A series that never moves has no normal range")
-    return (values[-1] - mean) / spread, mean
+    return [(value - mean) / spread for value in values], mean, spread
 
 
 def from_trend(values):
-    """The same against a straight line through evenly spaced values, and the line's last value."""
+    """The same against a straight line through evenly spaced values, and the line's values."""
     count, middle, mean = len(values), (len(values) - 1) / 2, fmean(values)
     slope = sum((index - middle) * (value - mean) for index, value in enumerate(values)) / sum((index - middle) ** 2 for index in range(count))
     gaps = [value - (mean + slope * (index - middle)) for index, value in enumerate(values)]
     spread = pstdev(gaps)
     if not spread:
         raise InputError("A series that sits on its trend has no normal range")
-    return gaps[-1] / spread, values[-1] - gaps[-1]
+    return [gap / spread for gap in gaps], [value - gap for value, gap in zip(values, gaps)]
 
 
 def following(month):
@@ -92,6 +92,11 @@ def dated(row, today):
     return {"as_of": month_end(row["month"], today), "cadence": "monthly"}
 
 
+def period(row):
+    """What a Shiller row is called on a graph: its day once a daily price moved it there, else its month."""
+    return row.get("day", row["month"])
+
+
 def noted(*notes):
     notes = [note for note in notes if note]
     return {"note": " ".join(notes)} if notes else {}
@@ -103,24 +108,32 @@ def gauge(ident, label, shown, normal, how, as_of, cadence, source, today, **mor
             "stale": age > MAX_AGE[cadence], "updated": cadence, "source": source, **more}
 
 
-def priced(ident, label, deviation, value, **rest):
-    """A price model. value is the plain number behind `shown`, which an outlook's yardstick can take as its own."""
-    return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), value=value, **rest)
+def priced(ident, label, past, value, **rest):
+    """A price model. past holds its distance from normal at each period, the newest last. value is the plain number behind
+    `shown`, which an outlook's yardstick can take as its own."""
+    deviation = [*past.values()][-1]
+    return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), value=value, past=past, **rest)
 
 
 def cape(shiller, today):
     rows = [row for row in shiller["rows"] if row["cape"] is not None]
-    deviation, mean = from_mean([row["cape"] for row in rows])
-    return priced("cape", "Price against 10 years of profits (CAPE)", deviation, f"{rows[-1]['cape']:.1f}", shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
+    periods, values, label = [period(row) for row in rows], [row["cape"] for row in rows], "Price against 10 years of profits (CAPE)"
+    distances, mean, spread = from_mean(values)
+    return priced("cape", label, dict(zip(periods, distances)), f"{values[-1]:.1f}", shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
                   how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
+                  graph=graph(label, shiller["source"], [("CAPE", periods, values)], levels=bands(mean, spread), measure="By month, and the newest day."),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
 def mean_reversion(shiller, today):
     rows, latest_prices = shiller["rows"], shiller["rows"][-1]["cpi"]
-    deviation, trend = from_trend([math.log(row["price"] * latest_prices / row["cpi"]) for row in rows])
-    return priced("mean_reversion", "S&P 500 against its long-term trend", deviation, f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{math.exp(trend):,.0f}",
+    periods, values, label = [period(row) for row in rows], [row["price"] * latest_prices / row["cpi"] for row in rows], "S&P 500 against its long-term trend"
+    distances, logs = from_trend([math.log(value) for value in values])
+    trend = [math.exp(value) for value in logs]
+    return priced("mean_reversion", label, dict(zip(periods, distances)), f"{rows[-1]['price']:.0f}", shown=f"{rows[-1]['price']:,.0f}", normal=f"{trend[-1]:,.0f}",
                   how=f"The S&P 500 in today's money against the steady growth line through its prices since {START[:4]}.",
+                  graph=graph(label, shiller["source"], [("S&P 500", periods, values), ("Its trend", periods, trend)], 0, dashes=[False, True],
+                              measure="The S&P 500 in today's money, by month and on the newest day.", note="The dashed line is its trend."),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
@@ -131,31 +144,53 @@ def yield_gap(shiller, treasury, today):
     gaps = [row["earnings"] / row["price"] * 100 - row["yield"] for row in known]
     latest = rows[-1]
     gaps.append(known[-1]["earnings"] / latest["price"] * 100 - treasury["rows"][-1]["ten_years"])  # the newest price and yield
-    deviation, mean = from_mean(gaps)
-    return priced("yield_gap", "Stocks' profit yield minus the 10-year Treasury yield", -deviation, f"{gaps[-1]:.2f}", shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
+    distances, mean, spread = from_mean(gaps)
+    periods, label = [*(row["month"] for row in known), period(latest)], "Stocks' profit yield minus the 10-year Treasury yield"
+    return priced("yield_gap", label, dict(zip(periods, (-distance for distance in distances))), f"{gaps[-1]:.2f}", shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
                   how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
                       "Below normal means stocks pay little extra over bonds.",
+                  graph=graph(label, shiller["source"], [("Gap", periods, gaps)], 2, suffix=" points",
+                              levels=bands(mean, spread, words=((-1, "overvalued below"), (-2, "strongly overvalued below"))),
+                              measure="In percentage points, by month and on the newest day.", note="Low means stocks are dear against bonds."),
                   source=shiller["source"], today=today, **dated(latest, today),
                   **noted(f"Profits are those of the year to {known[-1]['month']}, the newest published.", latest.get("note")))
 
 
+def last_month(quarter):
+    year, number = quarter.split("-Q")
+    return f"{year}-{int(number) * 3:02d}"
+
+
+def by_quarter(rows):
+    """The rows from where they follow quarter on quarter. The Fed's oldest ones, before 1952, come once a year, which would
+    count years as quarters in the output and the trend."""
+    after = lambda month: following(following(following(month)))
+    breaks = [index for index in range(1, len(rows)) if last_month(rows[index]["quarter"]) != after(last_month(rows[index - 1]["quarter"]))]
+    return rows[breaks[-1] if breaks else 0:]
+
+
 def buffett(equities, shiller, today):
     """The value of all US companies' shares against a year of US output, against its own rising trend."""
-    rows = equities["rows"]
+    rows = by_quarter(equities["rows"])
     ratios = [row["equities"] / sum(past["gdp"] for past in rows[index - 3:index + 1]) for index, row in enumerate(rows) if index >= 3]
     months = {row["month"]: row["price"] for row in shiller["rows"]}
-    year, number = rows[-1]["quarter"].split("-Q")
-    then, now = months.get(f"{year}-{int(number) * 3:02d}"), shiller["rows"][-1]
-    moved = bool(then) and now["month"] > f"{year}-{int(number) * 3:02d}"
+    periods, label = [last_month(row["quarter"]) for row in rows[3:]], "Value of all US shares against US output (Buffett indicator)"
+    then, now = months.get(periods[-1]), shiller["rows"][-1]
+    moved = bool(then) and now["month"] > periods[-1]
     if moved:  # bring the last quarter's share values to the newest month with the S&P 500's move since
         ratios.append(ratios[-1] * now["price"] / then)
-    deviation, trend = from_trend([math.log(ratio) for ratio in ratios])
+        periods.append(period(now))
+    distances, logs = from_trend([math.log(ratio) for ratio in ratios])
+    trend = [math.exp(value) for value in logs]
     quarter = rows[-1]["quarter"].replace("-", " ")
     when = {**dated(now, today), "estimate": True, **noted(f"The Fed's figures end with {quarter}; moved to {now.get('day', now['month'])} "
                                                            "with the S&P 500's change since.", now.get("note"))} if moved else \
            {"as_of": quarter_end(rows[-1]["quarter"], today), "cadence": "quarterly"}
-    return priced("buffett", "Value of all US shares against US output (Buffett indicator)", deviation, f"{ratios[-1] * 100:.0f}", shown=f"{ratios[-1]:.0%} of GDP",
-                  normal=f"{math.exp(trend):.0%} of GDP", how=buffett.__doc__, source=equities["source"], today=today, **when)
+    return priced("buffett", label, dict(zip(periods, distances)), f"{ratios[-1] * 100:.0f}", shown=f"{ratios[-1]:.0%} of GDP",
+                  normal=f"{trend[-1]:.0%} of GDP", how=buffett.__doc__,
+                  graph=graph(label, equities["source"], [("All US shares", periods, [100 * ratio for ratio in ratios]), ("Its trend", periods, [100 * ratio for ratio in trend])], 0,
+                              suffix="%", dashes=[False, True], measure="In percent of a year of US output, by quarter and on the newest day.", note="The dashed line is its trend."),
+                  source=equities["source"], today=today, **when)
 
 
 def yield_curve(treasury, today):
@@ -172,13 +207,18 @@ def yield_curve(treasury, today):
                  treasury["source"], today, rating=f"{level} recession risk", level=level, note=notes[level])
 
 
+def rises(rates):
+    """The Sahm rule's figure from the 15th month on: the three-month average less its low of the 12 months before."""
+    averages = [fmean(rates[index - 2:index + 1]) for index in range(2, len(rates))]
+    return [averages[index] - min(averages[index - 12:index]) for index in range(12, len(averages))]
+
+
 def sahm(unemployment, today):
     """The Sahm rule: a rise of 0.5 points in the three-month average, from its low of the year before, has marked the start of every US recession since 1970."""
     rates = [row["rate"] for row in unemployment["rows"]]
     if len(rates) < 15:
         raise InputError("The Sahm rule needs 15 months of unemployment rates")
-    averages = [fmean(rates[index - 2:index + 1]) for index in range(2, len(rates))]
-    rise = averages[-1] - min(averages[-13:-1])
+    rise = rises(rates)[-1]
     level = "high" if rise >= 0.5 else "raised" if rise >= 0.3 else "normal"
     return gauge("sahm", "Unemployment's rise (Sahm rule)", f"{rise:+.2f} points", "below 0.50", sahm.__doc__, month_end(unemployment["rows"][-1]["month"], today),
                  "monthly", unemployment["source"], today, rating=f"{level} recession risk", level=level,
@@ -188,10 +228,13 @@ def sahm(unemployment, today):
 def vix(fear, today):
     """The swings that option prices expect over the next 30 days. High means fear, low means calm, which often comes before falls."""
     closes = [row["close"] for row in fear["rows"]] + [fear["latest"]["close"]]
-    deviation, mean = from_mean(closes)
+    distances, mean, spread = from_mean(closes)
+    deviation, label = distances[-1], "Expected swings (VIX)"
     mood = "fearful" if deviation > 1 else "complacent" if deviation < -1 else "neutral"
-    return gauge("vix", "Expected swings (VIX)", f"{closes[-1]:.1f}", f"{mean:.1f}", vix.__doc__, date.fromisoformat(fear["latest"]["day"]), "daily", fear["source"], today,
-                 deviation=f"{deviation:.2f}", rating=mood, level={"fearful": "raised", "complacent": "raised"}.get(mood, "normal"))
+    return gauge("vix", label, f"{closes[-1]:.1f}", f"{mean:.1f}", vix.__doc__, date.fromisoformat(fear["latest"]["day"]), "daily", fear["source"], today,
+                 deviation=f"{deviation:.2f}", rating=mood, level={"fearful": "raised", "complacent": "raised"}.get(mood, "normal"),
+                 graph=graph(label, fear["source"], [("VIX", [*(row["month"] for row in fear["rows"]), fear["latest"]["day"]], closes)],
+                             levels=bands(mean, spread, words=((1, "fearful above"), (-1, "complacent below"))), measure="The last close of each month, and the newest."))
 
 
 def dollar(currency, today):
@@ -205,9 +248,12 @@ def dollar(currency, today):
     full = [year for year in sorted(parity) if len(years.get(year, [])) == 12]
     newest, latest = max(parity), currency["latest"]
     gaps = [100 * (parity[year] / fmean(years[year]) - 1) for year in full] + [100 * (parity[newest] / latest["rate"] - 1)]
-    deviation, mean = from_mean(gaps)
-    found = priced("dollar", DOLLAR, deviation, f"{gaps[-1]:.1f}", shown=f"{gaps[-1]:+.0f}%", normal=f"{mean:+.0f}%", how=dollar.__doc__,
+    distances, mean, spread = from_mean(gaps)
+    by_month = [100 * (parity[min(max(row["month"][:4], min(parity)), newest)] / row["rate"] - 1) for row in currency["months"]]
+    found = priced("dollar", DOLLAR, dict(zip([*full, latest["day"]], distances)), f"{gaps[-1]:.1f}", shown=f"{gaps[-1]:+.0f}%", normal=f"{mean:+.0f}%", how=dollar.__doc__,
                    as_of=date.fromisoformat(latest["day"]), cadence="daily", source=currency["source"], today=today,
+                   graph=graph(DOLLAR, currency["source"], [("Dollar", [*(row["month"] for row in currency["months"]), latest["day"]], [*by_month, gaps[-1]])], 0,
+                               suffix="%", levels=bands(mean, spread, 0, "%"), measure="How far the dollar is above that value, by month and on the newest day."),
                    also={"label": "Purchasing-power parity: World Bank", "url": currency["ppp_source"]},
                    note=f"One euro bought {latest['rate']:.4f} dollars on {latest['day']}; at purchasing-power parity it would buy {parity[newest]:.3f}, "
                         f"by the World Bank's figure for Germany of {newest}, its newest, since it gives none for the eurozone. "
@@ -252,9 +298,13 @@ def rate(series, as_of):
         raise InputError(f"The series do not have what the models need: {exc!r}") from exc
     average = fmean(float(model["deviation"]) for model in prices)
     currency, missing = currency_group(series, today)
+    pasts = [model.pop("past") for model in prices]
+    for group in currency:
+        group["gauges"][0].pop("past")
     return {
         "as_of": as_of, "fetched_on": series.get("fetched_on"), "market": "US stocks",
-        "overall": {"deviation": f"{average:.2f}", "rating": rating(average), "models": len(prices), "stale": sum(model["stale"] for model in prices)},
+        "overall": {"deviation": f"{average:.2f}", "rating": rating(average), "models": len(prices), "stale": sum(model["stale"] for model in prices),
+                    "graph": average_graph(pasts, prices[0]["as_of"], average, [model["source"] for model in prices])},
         "bands": [{"above": floor, "label": label} for floor, label in BANDS] + [{"above": None, "label": "strongly undervalued"}],
         "groups": [{"id": "prices", "label": "Prices against their own history", "gauges": prices},
                    {"id": "recession", "label": "Recession signals", "gauges": economy},

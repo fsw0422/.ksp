@@ -16,7 +16,7 @@ Each price model measures the distance from normal in standard deviations, with 
 | --- | --- | --- | --- | --- |
 | Prices | CAPE | S&P 500 price divided by 10 years of real profits | Its average | Shiller's data |
 | Prices | S&P 500 against its trend | The index in today's money | The steady growth line through it | Shiller's data |
-| Prices | Buffett indicator | Market value of all US companies' shares, divided by a year of output | Its own rising trend | The Fed's Z.1 accounts |
+| Prices | Buffett indicator | Market value of all US companies' shares, divided by a year of output | Its own rising trend, by quarter since 1952: the Fed's older figures come once a year, so they are left out | The Fed's Z.1 accounts |
 | Prices | Profit yield minus bond yield | A year of profits as a share of the price, minus the 10-year Treasury yield | Its average | Shiller's data, US Treasury |
 | Recession signals | Yield curve | 10-year minus 3-month Treasury yield | Above 0 | US Treasury |
 | Recession signals | Sahm rule | Rise of unemployment's three-month average from its low of the year before | Below 0.50 points | BLS |
@@ -34,7 +34,7 @@ The words follow the distance:
 | Below −2 | Strongly undervalued |
 
 - **Each word has one color,** on its tag and its bar: red for strongly overvalued, yellow for overvalued, gray for fairly valued, aqua for undervalued, and green for strongly undervalued. Recession risk and the VIX use red for high, yellow for raised, and gray for normal.
-- **The average** is the mean distance of the four price models. Example: +2.05, +1.61, +1.33 and +0.69 give +1.42, "overvalued".
+- **The average** is the mean distance of the four price models. Example: +2.02, +1.59, +1.46 and +0.68 give +1.44, "overvalued".
 - **The profit yield counts the other way:** a gap below normal means stocks pay little extra over bonds, so it counts as expensive.
 - **The yield curve** is "high recession risk" while inverted, "raised" when it was inverted on any trading day of the last year, and "normal" otherwise. Recessions have often started after the curve turned back.
 - **The Sahm rule** is "high" from 0.50 points, "raised" from 0.30, and "normal" below.
@@ -45,6 +45,15 @@ The words follow the distance:
 - **The VIX** is "fearful" above +1, "complacent" below −1, and "neutral" between. Its bar is gray while neutral and yellow at either end, since neither end is good.
 
 These are this skill's own calculations. They can differ from a site's figures for the same model, because the series and the trend differ. Example: the Buffett indicator here counts all US companies' shares from the Fed's accounts, listed or not, where others use a stock index.
+
+## The graphs
+
+Each model shows how its figure moved, in a graph under its bar, and the card opens with the average of the four price models. They follow the tab's 5 and 10 years buttons, as [fact-graphs.md](fact-graphs.md#how-a-graph-reads) says.
+
+- **`rate` makes them** from the same series as the figures, so the newest point is what the row shows. It keeps the last 11 years. The normal and the distance still count the whole history.
+- **The normal is a dashed line.** Models with an average also show where "overvalued" and "strongly overvalued" begin. The two with a trend, the S&P 500 and the Buffett indicator, show the trend itself, dashed.
+- **The average** is of each quarter's end, when the Fed's figures are of, and of the newest day. Every reading is against today's normal, so it is not what the models would have said back then, and the note says so.
+- **The yield curve and the Sahm rule** get theirs from `fact_history.py` (`yield_curve` and `us_sahm`), since the valuation fetches only their last two years. Without that file they show no graph.
 
 ## Freshness
 

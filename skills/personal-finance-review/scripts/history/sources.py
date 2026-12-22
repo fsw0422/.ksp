@@ -7,6 +7,7 @@ from datetime import date
 import json
 
 from longrun.sources import WORLD_BANK_PAGE, sheet_rows, world_bank_file
+from valuation.models import rises
 from valuation.sources import BLS, VIX, get
 from watch.fetch import FUND_PAGE, PRODUCTIVITY, WORLD, fund
 from watch.series import bls_series, every_from_record, every_vix_close, over_a_year
@@ -123,8 +124,13 @@ def euro_dollar(start, today):
 
 
 def us_yield(start, today):
-    rows = read.month_ends(read.fed_csv(text(FED_YIELDS.format(start=start, end=today.year)), "RIFLGFCY10_N.B"), start)
-    return {"us_yield": graph("US 10-year government bond yield", [FED_YIELDS_PAGE], [("Yield", rows)], suffix="%", places=2, note="The last day of each month.")}
+    found = text(FED_YIELDS.format(start=start, end=today.year))
+    long, short = read.fed_csv(found, "RIFLGFCY10_N.B"), dict(read.fed_csv(found, "RIFLGFCM03_N.B"))
+    curve = read.month_ends([[day, round(rate - short[day], 2)] for day, rate in long if day in short], start)
+    rows = read.month_ends(long, start)
+    return {"yield_curve": graph("Yield curve: 10-year minus 3-month Treasury", [FED_YIELDS_PAGE], [("Gap", curve)], suffix=" points", places=2,
+                                 levels=[{"value": 0, "label": "inverted below 0"}], measure="In percentage points, on the last day of each month."),
+            "us_yield": graph("US 10-year government bond yield", [FED_YIELDS_PAGE], [("Yield", rows)], suffix="%", places=2, note="The last day of each month.")}
 
 
 def us_real_yield(start, today):
@@ -158,6 +164,13 @@ def us_output(start, today):
                              suffix="%", places=1, note="Debt on each quarter's last day against that quarter's output, worked out the way the St. Louis Fed's series is.")}
 
 
+def sahm_graph(rows):
+    """The Sahm rule's figure by month, from the 15th month of unemployment rates on."""
+    return graph("Unemployment's rise (Sahm rule)", ["https://www.bls.gov/news.release/empsit.nr0.htm"],
+                 [("Rise", [[month, round(rise, 2)] for (month, _), rise in zip(rows[14:], rises([rate for _, rate in rows]))])], suffix=" points", places=2, limits=[-1, 2],
+                 levels=[{"value": 0.5, "label": "recession signal from 0.50"}], measure="By month, in percentage points.")
+
+
 def us_prices_and_jobs(start, today):
     codes = {"prices": "CUUR0000SA0", "core": "CUUR0000SA0L1E", "jobs": "CES0000000001", "unemployment": "LNS14000000", "productivity": PRODUCTIVITY}
     merged = {code: {} for code in codes.values()}
@@ -171,6 +184,7 @@ def us_prices_and_jobs(start, today):
     return {"us_inflation": graph("US inflation over a year", [page.format("cpi")], [("All prices", since(over_a_year(rows["prices"]).items())), ("Without food and energy", since(over_a_year(rows["core"]).items()))],
                                   suffix="%", places=1, measure="Against a year before."),
             "us_unemployment": graph("Unemployment", [page.format("empsit")], [("Unemployment", since(rows["unemployment"].items()))], suffix="%", places=1),
+            "us_sahm": sahm_graph(sorted(rows["unemployment"].items())),
             "us_jobs": graph("Jobs added or lost in a month", [page.format("empsit")], [("Jobs", since(read.changes(rows["jobs"])))], suffix=" thousand", places=0, limits=[-500, 1000]),
             "us_productivity": graph("US productivity over a year", [page.format("prod2")], [("Productivity", since(rows["productivity"].items()))], suffix="%", places=1,
                                      measure="Output for each hour worked, against a year before.")}
@@ -219,16 +233,16 @@ def bitcoin(start, today):
 def gold_by_country(start, today):
     series = gold.holders(gold.reported(text(IMF_GOLD.format(start), accept="application/xml")))
     behind = gold.late(series)
-    note = (f"The {gold.MOST} countries that hold the most, as each central bank reports it to the IMF, so gold bought in secret is missing. China's jump in 2015 is gold bought over six years and "
-            "reported at once. Turkey's includes gold of its commercial banks." + (f" Last reports long ago: {behind}." if behind else ""))
-    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "pick", suffix=" tonnes", places=0, risers=gold.risers(series), note=note)}
+    note = (f"The {gold.MOST} countries that hold the most, as each central bank reports it to the IMF, so gold bought in secret is missing. "
+            "Turkey's includes gold of its commercial banks." + (f" Last reports long ago: {behind}." if behind else ""))
+    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "pick", suffix=" tonnes", places=0, note=note)}
 
 
 # Which source gives which graphs.
 SOURCES = {euro_inflation: ("euro_inflation",), euro_growth: ("euro_growth",), euro_unemployment: ("euro_unemployment",), france: ("france_debt", "france_deficit"),
-           spreads: ("france_spread", "italy_spread"), ecb_rate: ("ecb_rate",), ecb_assets: ("ecb_assets",), euro_dollar: ("euro_dollar",), us_yield: ("us_yield",), us_real_yield: ("us_real_yield",),
+           spreads: ("france_spread", "italy_spread"), ecb_rate: ("ecb_rate",), ecb_assets: ("ecb_assets",), euro_dollar: ("euro_dollar",), us_yield: ("us_yield", "yield_curve"), us_real_yield: ("us_real_yield",),
            dollar_index: ("dollar_index",), fed_rate: ("fed_rate",), fed_assets: ("fed_assets",), us_deficit: ("us_deficit",), us_output: ("us_growth", "us_debt"),
-           us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_jobs", "us_productivity"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",),
+           us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_sahm", "us_jobs", "us_productivity"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",),
            gold_by_country: ("gold_by_country",), bitcoin: ("bitcoin",),
            world_from_record: ("world_stocks_from_record",), vix: ("vix",)}
 BIG_FILES = (us_output, world_bank)  # 35 MB and 0.6 MB

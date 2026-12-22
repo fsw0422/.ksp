@@ -142,6 +142,7 @@
   .insight .in-gauge .in-track { grid-column: 1 / 3; }
   .insight .in-gauge .in-detail { padding-left: 4px; }
   .insight .in-gauge-axis { margin-left: 4px; }
+  .insight .in-gauge-graph { margin: 2px 4px 14px; }
   .insight .in-overall { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .insight .in-tag[data-tone] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, var(--surface)); color: var(--ink); }
   .insight .in-tag[data-level="raised"] { border-color: #f2a600; color: var(--ink); }
@@ -150,7 +151,7 @@
 </style>
 <div class="insight">
   <section class="card" aria-label="Insight">
-    <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Horizon"></div></div>
+    <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Years ahead for the ranking, and back for the graphs"></div></div>
     <p class="in-sub" id="in-intro"></p>
     <div class="in-when" id="in-when"></div>
     <div id="in-changed"></div>
@@ -179,6 +180,7 @@
     <h2>How far US stocks are from normal</h2>
     <p class="in-sub" id="in-valuation-sub"></p>
     <p class="in-overall" id="in-valuation-overall"></p>
+    <div class="in-graphs" id="in-valuation-graph"></div>
     <div id="in-valuation"></div>
     <p class="in-note" id="in-valuation-advice"></p>
     <details class="in-review"><summary>Models left out, and why</summary><ul class="in-list" id="in-valuation-left-out"></ul></details>
@@ -264,14 +266,15 @@ window.drawInsight = function (insight) {
 
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
-      + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`;
+      + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`
+      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years back the graphs go." : "");
     drawWhen();
     drawChanged();
     $("in-review-title").textContent = `Why the odds were last reviewed, on ${dayText(insight.review.date)}`;
     for (const reason of insight.review.reasons) $("in-review").append(h("li", {}, reason));
     shortestFirst.forEach((item) => {
       const button = h("button", { type: "button", "aria-pressed": String(item === horizon) }, `${item.years} years`);
-      button.addEventListener("click", () => { horizon = item; drawHorizon(); });
+      button.addEventListener("click", () => { horizon = item; drawHorizon(); graphs.years(horizon.years); });
       $("in-horizons").append(button);
     });
     $("in-horizons").hidden = insight.horizons.length < 2;
@@ -436,13 +439,14 @@ window.drawInsight = function (insight) {
     $("in-valuation-overall").textContent = `Average of the ${valuation.overall.models} price models: ${deviations(valuation.overall.deviation)} from normal`;
     /* A tag with its word's color, which the bar beside it has too. */
     $("in-valuation-overall").append(rated(valuation.overall.rating, insight.tones[valuation.overall.rating]));
+    if (valuation.overall.graph) $("in-valuation-graph").append(graphs.draw(valuation.overall.graph, "How far US stocks are from normal", true));
     /* The group's title says that its figures are estimates. Where only some are, each of those says so by its name. */
     const estimated = (group) => group.gauges.every((gauge) => gauge.estimate);
     const row = (gauge, told) => {
       const value = gauge.deviation === undefined ? null : Number(gauge.deviation), tone = insight.tones[gauge.level || gauge.rating];
       const bar = value === null ? null : h("span", { class: "in-track", style: `--step: ${50 / REACH}%` }, h("span", { class: "in-zero" }),
         h("span", { class: "in-bar", style: `left: ${at(Math.min(0, value))}%; width: ${Math.abs(at(value) - 50)}%; background: ${tone}` }));
-      return h("details", { class: "in-kind in-gauge", name: "in-gauge" },
+      const details = h("details", { class: "in-kind in-gauge", name: "in-gauge" },
         h("summary", { "aria-label": `${gauge.label}: ${gauge.shown}, ${gauge.rating}. Show how it is worked out.` },
           h("span", { class: "in-row" },
             h("span", { class: "in-name" }, gauge.label + (gauge.estimate && !told ? " (estimate)" : ""), rated(gauge.rating, tone),
@@ -455,6 +459,8 @@ window.drawInsight = function (insight) {
           h("p", { class: "in-note" }, `Newest figure of ${dayText(gauge.as_of)}, ${gauge.age_days} days old; the source updates it ${gauge.updated}`,
             gauge.stale ? ", so it is overdue. " : ". ", source(gauge.source),
             gauge.also ? [" · ", h("a", { href: gauge.also.url, target: "_blank", rel: "noopener noreferrer" }, gauge.also.label)] : null)));
+      /* The graph stands outside the row that opens, so a tap on it shows a figure and opens nothing. */
+      return h("div", {}, details, gauge.graph ? h("div", { class: "in-graphs in-gauge-graph" }, graphs.draw(gauge.graph, gauge.label, true)) : null);
     };
     $("in-valuation").replaceChildren(...valuation.groups.flatMap((group) => [h("h3", {}, group.label + (estimated(group) ? " (estimates)" : "")), ...group.gauges.map((gauge) => row(gauge, estimated(group))),
       group.id === "prices" ? h("div", { class: "in-axis in-gauge-axis", "aria-hidden": "true" },
@@ -532,7 +538,8 @@ window.drawInsight = function (insight) {
     $("in-moves").hidden = !$("in-moves").textContent;
   }
 
-  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors, insight.pick_colors), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
+  const graphs = window.insightGraphs(h, whenText, source, insight.graph_colors, insight.pick_colors, insight.as_of), graphsOf = (fact) => (fact.graphs || []).map((name) => insight.graphs[name]).filter(Boolean);
+  graphs.years(horizon.years);
   drawHead();
   if (insight.valuation) drawValuation(insight.valuation);
   drawLines();

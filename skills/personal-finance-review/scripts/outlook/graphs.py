@@ -6,6 +6,7 @@ import finance_checks as checks
 from .reading import PERIOD, InputError, web_source
 
 KINDS = ("line", "step", "bar")
+GAUGES = {"yield_curve": "yield_curve", "sahm": "us_sahm"}  # valuation models whose own series are short, and the fetched graph each gets
 
 
 def own_graph(name, raw):
@@ -37,6 +38,15 @@ def graphs_for(facts, own, history=None):
     known = {**(history or {}).get("graphs", {}), **{name: own_graph(name, raw) for name, raw in (own or {}).items()}}
     wanted = list(dict.fromkeys(name for fact in facts for name in fact.get("graphs", [])))
     return {name: known[name] for name in wanted if name in known}, [name for name in wanted if name not in known]
+
+
+def with_gauge_graphs(valuation, history):
+    """The valuation, with a fetched graph for each model that brings none of its own."""
+    known = (history or {}).get("graphs", {})
+    def one(gauge):
+        name = GAUGES.get(gauge["id"])
+        return {**gauge, "graph": known[name]} if "graph" not in gauge and name in known else gauge
+    return {**valuation, "groups": [{**group, "gauges": [one(gauge) for gauge in group["gauges"]]} for group in valuation["groups"]]}
 
 
 def drawn(fact, graphs):

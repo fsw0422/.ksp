@@ -79,6 +79,19 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(read.weekly_closes(answer, date(2030, 1, 10)), [["2030-01-07", 100], ["2030-01-10", 111]])
 
 
+class DerivedTests(unittest.TestCase):
+    def test_the_sahm_graph_starts_with_the_15th_month(self):
+        months = [f"{2030 + at // 12}-{at % 12 + 1:02d}" for at in range(16)]
+        found = sources.sahm_graph([[month, 4.0] for month in months[:-1]] + [[months[-1], 4.6]])
+        self.assertEqual((found["series"][0]["points"], found["levels"][0]["value"]), ([["2031-03", 0.0], ["2031-04", 0.2]], 0.5))
+
+    def test_the_yield_curve_comes_with_the_10_year_yield(self):
+        text = '"Time Period","RIFLGFCM03_N.B","RIFLGFCY10_N.B"\n2030-01-30,4.5,4.0\n2030-01-31,ND,4.1\n'
+        with mock.patch.object(sources, "text", lambda url: text):
+            found = sources.us_yield(2030, date(2030, 2, 1))
+        self.assertEqual([found[name]["series"][0]["points"] for name in ("yield_curve", "us_yield")], [[["2030-01-30", -0.5]], [["2030-01-31", 4.1]]])
+
+
 class FetchTests(unittest.TestCase):
     def run_fetch(self, saved, today=date(2030, 3, 10)):
         made = lambda names: lambda start, today: {name: dict(GRAPH) for name in names}
@@ -180,16 +193,24 @@ class ViewTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # a failed read of one source, which must not stop the others
             gold.reported('{"status": 500}')
 
-    def test_the_countries_that_added_the_most(self):
-        series = [(f"Country {rise}", [["2029-03", 100], ["2030-03", 100 + rise]]) for rise in (0, 60, 10, 50, 20, 40, 30)]
-        self.assertEqual(gold.risers(series), ["Country 60", "Country 50", "Country 40", "Country 30", "Country 20"])
+    def test_the_graphs_go_back_as_far_as_the_pages_buttons_say(self):
+        graphs, view = ((self.charts / name).read_text(encoding="utf-8") for name in ("insight_graphs.html", "insight_view.html"))
+        self.assertIn("return { svg, draw: place, pie, years };", graphs)
+        self.assertIn("horizon = item; drawHorizon(); graphs.years(horizon.years);", view)
+        self.assertLess(view.index("  graphs.years(horizon.years);\n  drawHead();"), view.index("drawValuation(insight.valuation);"))
+        self.assertIn("period < graph.forecast_from).slice(-span)[0]", graphs, "a forecast stays beyond the past years")
+
+    def test_a_double_click_leaves_one_country_and_another_brings_all_back(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn("picked = new Set(before.alone ? names : [name]);", graphs)
+        self.assertIn("time - before.time < DOUBLE", graphs)
 
     def test_many_countries_share_one_graph_all_picked_at_first_and_each_looks_different(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertIn('if (graph.kind === "pick") return pick(graph, topicName);', graphs)
         self.assertIn("from_zero: true", graphs)
         self.assertIn("style: `height: ${high}px`", graphs)  # a new graph never pushes the buttons down for a moment
-        self.assertIn("let picked = new Set(names);", graphs)
+        self.assertIn("let picked = picks.get(topicName) || new Set(names);", graphs)
         self.assertIn("dashed = (at) => at >= pickColors.length", graphs)
         self.assertEqual(2 * len(set(PICK_HUES)), gold.MOST)  # a solid and a dashed line in each color are enough for all
         self.assertIn("maximumFractionDigits: big ? 1 : places", graphs)  # 2,500 is 2.5K, not 3K
