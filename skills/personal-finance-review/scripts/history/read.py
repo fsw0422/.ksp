@@ -39,6 +39,16 @@ def ecb(text, column=None):
     return {code: sorted(rows) for code, rows in found.items()}
 
 
+def fridays(weeks):
+    """A weekly series with each week, such as 2026-W50, as its Friday, the day the ECB's weekly statement is of."""
+    return [[str(date.fromisocalendar(int(week[:4]), int(week[6:]), 5)), value] for week, value in weeks]
+
+
+def trillions(rows):
+    """A series in millions, in trillions."""
+    return [[period, round(value / 1e6, 2)] for period, value in rows]
+
+
 def above(rows, base, times=100):
     """One series less another on the periods both have, such as a yield above Germany's in hundredths of a percent."""
     level = dict(base)

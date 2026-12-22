@@ -157,9 +157,19 @@ class ViewTests(unittest.TestCase):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
         self.assertIn('h("details", { class: "in-world", open: "" }, h("summary", {}', view)
 
+    def test_a_balance_sheet_reads_by_friday_and_in_trillions(self):
+        self.assertEqual(read.fridays([["2030-W01", 5]]), [["2030-01-04", 5]])
+        self.assertEqual(read.trillions([["2030-01-04", 5432100]]), [["2030-01-04", 5.43]])
+
     def test_a_facts_words_stand_below_its_graph(self):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")
-        self.assertIn("drawnFor(fact), ...factWords(fact,", view)
+        self.assertIn("drawnFor(fact, drawings(topic) === 1), ...factWords(fact,", view)
+
+    def test_the_only_graph_of_a_topic_has_no_title_but_says_its_measure(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn('graph.title === topicName || (only && "measure" in graph)', graphs)
+        self.assertIn("named ? graph.measure : null", graphs)
+        self.assertEqual(own_graph("share", {**OWN, "measure": "At each year's end."})["measure"], "At each year's end.")
 
     def test_the_check_days_stand_once_under_a_cards_title(self):
         view = (self.charts / "insight_view.html").read_text(encoding="utf-8")

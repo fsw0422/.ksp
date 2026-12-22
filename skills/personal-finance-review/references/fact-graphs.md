@@ -37,6 +37,7 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `france_debt`, `france_deficit` | In percent of GDP, by quarter and by year | Eurostat |
 | `france_spread`, `italy_spread` | 10-year yield above Germany's, monthly averages | ECB |
 | `ecb_rate`, `fed_rate` | The rate on each day it changed; for the Fed, the top of its range | ECB, Federal Reserve |
+| `ecb_assets`, `fed_assets` | Total assets at each month's end, in trillions. The ECB's holds the national central banks of the euro area too | ECB (weekly financial statement, of Fridays), Federal Reserve (H.4.1, of Wednesdays) |
 | `us_debt` | Federal debt in percent of GDP | Worked out: the Treasury's debt on each quarter's last day, against the BEA's output. It gives the same figures as the St. Louis Fed's series, which refuses a shell |
 | `us_deficit` | Deficit and net interest of each fiscal year | Monthly Treasury Statement of September |
 | `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end | Federal Reserve (H.15), Treasury |
@@ -62,7 +63,7 @@ Some figures stand only in reports. The input holds them as `own_graphs`, and a 
 }
 ```
 
-- **`points`** are oldest first, each a year, a quarter, a month or a day with its figure. `kind` is `line` (when left out), `step` or `bar`; `prefix`, `suffix`, `places`, `note` and `limits` are optional.
+- **`points`** are oldest first, each a year, a quarter, a month or a day with its figure. `kind` is `line` (when left out), `step` or `bar`; `prefix`, `suffix`, `places`, `measure`, `note` and `limits` are optional.
 - **Add a point when its report comes out:** a company's newest quarter replaces the quarter before it, and each year's end stays. For the gold that central banks bought, add the year from the World Gold Council's full-year report, and take the year before from the same report, since it corrects it.
 
 ## A pie
@@ -72,5 +73,6 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 ## How a graph reads
 
 - A graph has no figures or color key around it. Moving over it, tapping it, or the arrow keys on it show a point's day and figures in a small box beside it, with each series' color and name.
+- **No title that repeats the topic's name.** The only graph of a topic shows no title. Its `measure` says what the name leaves out, such as "Against a year before.", and starts the note below. Without a `measure`, such as when the topic is "The big AI builders", the graph keeps its title. In a topic with several graphs, each has a short title that tells them apart, such as "Debt, in percent of GDP".
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

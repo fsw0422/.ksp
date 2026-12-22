@@ -21,6 +21,9 @@ ECB = "https://data-api.ecb.europa.eu/service/data/"
 ECB_PAGE = "https://data.ecb.europa.eu/data/datasets/"
 FED_YIELDS = ("https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs="
               "&from=01/01/{start}&to=12/31/{end}&filetype=csv&label=include&layout=seriescolumn")
+FED_ASSETS = ("https://www.federalreserve.gov/datadownload/Output.aspx?rel=H41&series=ccfdc0c8cb86be87af324da79a6f8826&lastobs="
+              "&from=01/01/{start}&to=12/31/{end}&filetype=csv&label=include&layout=seriescolumn")
+FED_ASSETS_PAGE = "https://www.federalreserve.gov/releases/h41/"
 FED_YIELDS_PAGE = "https://www.federalreserve.gov/releases/h15/"
 FED_DOLLAR = "https://www.federalreserve.gov/releases/h10/summary/jrxwtfb_nb.htm"
 FED_RANGE = "https://www.federalreserve.gov/monetarypolicy/openmarket.htm"
@@ -54,7 +57,8 @@ def answer(url, body=None):
 
 def graph(title, sources, series, kind="line", **more):
     """One graph: its title, how it is drawn (line, step or bar), its series and their sources. A graph without a point is a failed read.
-    `more` may hold prefix and suffix, written around a value, places, a note, limits of the axis and forecast_from."""
+    `more` may hold prefix and suffix, written around a value, places, a note, limits of the axis and forecast_from. `measure` says what the
+    topic's own name leaves out. It stands in for the title, at the start of the note, when the graph is the only one of its topic."""
     if not all(points for _, points in series):
         raise ValueError(f"No figures found for {title}")
     return {"title": title, "kind": kind, "sources": sources, "series": [{"label": label, "points": points} for label, points in series], **more}
@@ -63,12 +67,12 @@ def graph(title, sources, series, kind="line", **more):
 def euro_inflation(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}prc_hicp_minr?format=JSON&geo=EA&unit=RCH_A&coicop18=TOTAL&coicop18=TOT_X_NRG_FOOD&sinceTimePeriod={start}-01"), "coicop18")
     return {"euro_inflation": graph("Euro-area inflation over a year", [EUROSTAT_PAGE.format("prc_hicp_minr")],
-                                    [("All prices", found["TOTAL"]), ("Without energy and food", found["TOT_X_NRG_FOOD"])], suffix="%", places=1)}
+                                    [("All prices", found["TOTAL"]), ("Without energy and food", found["TOT_X_NRG_FOOD"])], suffix="%", places=1, measure="Against a year before.")}
 
 
 def euro_growth(start, today):
     found = read.eurostat(answer(f"{EUROSTAT}namq_10_gdp?format=JSON&geo={EURO_AREA}&unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&sinceTimePeriod={start}-Q1"))
-    return {"euro_growth": graph("Euro-area output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], "bar", suffix="%", places=1, limits=[-6, 8])}
+    return {"euro_growth": graph("Euro-area output against a year before", [EUROSTAT_PAGE.format("namq_10_gdp")], [("Growth", found[None])], "bar", suffix="%", places=1, limits=[-6, 8], measure="Output against a year before.")}
 
 
 def euro_unemployment(start, today):
@@ -79,20 +83,33 @@ def euro_unemployment(start, today):
 def france(start, today):
     debt = read.eurostat(answer(f"{EUROSTAT}gov_10q_ggdebt?format=JSON&geo=FR&unit=PC_GDP&na_item=GD&sector=S13&sinceTimePeriod={start}-Q1"))[None]
     balance = read.eurostat(answer(f"{EUROSTAT}gov_10dd_edpt1?format=JSON&geo=FR&unit=PC_GDP&na_item=B9&sector=S13&sinceTimePeriod={start}"))[None]
-    return {"france_debt": graph("France's debt, in percent of GDP", [EUROSTAT_PAGE.format("gov_10q_ggdebt")], [("Debt", debt)], suffix="%", places=1, note="Eurostat's figures; France's own office can differ by a tenth."),
-            "france_deficit": graph("France's deficit by year, in percent of GDP", [EUROSTAT_PAGE.format("gov_10dd_edpt1")], [("Deficit", [[year, -value] for year, value in balance])], "bar", suffix="%", places=1)}
+    return {"france_debt": graph("Debt, in percent of GDP", [EUROSTAT_PAGE.format("gov_10q_ggdebt")], [("Debt", debt)], suffix="%", places=1, note="Eurostat's figures; France's own office can differ by a tenth."),
+            "france_deficit": graph("Deficit by year, in percent of GDP", [EUROSTAT_PAGE.format("gov_10dd_edpt1")], [("Deficit", [[year, -value] for year, value in balance])], "bar", suffix="%", places=1)}
 
 
 def spreads(start, today):
     yields = read.ecb(text(f"{ECB}IRS/M.FR+IT+DE.L.L40.CI.0000.EUR.N.Z?startPeriod={start}-01&detail=dataonly&format=csvdata"), "REF_AREA")
     make = lambda country, code: graph(f"{country}'s 10-year yield above Germany's", [ECB_PAGE + "IRS"], [("Extra yield", read.above(yields[code], yields["DE"]))],
-                                       suffix=" points", places=0, note="Monthly averages; 100 points are 1%.")
+                                       suffix=" points", places=0, measure="10-year government bonds.", note="Monthly averages; 100 points are 1%.")
     return {"france_spread": make("France", "FR"), "italy_spread": make("Italy", "IT")}
 
 
 def ecb_rate(start, today):
     rows = read.ecb(text(f"{ECB}FM/B.U2.EUR.4F.KR.DFR.LEV?detail=dataonly&format=csvdata"))[None]
     return {"ecb_rate": graph("ECB deposit rate", [ECB_PAGE + "FM/FM.B.U2.EUR.4F.KR.DFR.LEV"], [("Deposit rate", read.from_year(rows, start))], "step", suffix="%", places=2)}
+
+
+def ecb_assets(start, today):
+    weeks = read.fridays(read.ecb(text(f"{ECB}ILM/W.U2.C.T000000.Z5.Z01?startPeriod={start}-W01&detail=dataonly&format=csvdata"))[None])
+    return {"ecb_assets": graph("ECB's total assets", [ECB_PAGE + "ILM/ILM.W.U2.C.T000000.Z5.Z01"], [("Total assets", read.trillions(read.month_ends(weeks, start)))],
+                                prefix="€", suffix=" trillion", places=2, measure="Total assets, in trillions of euros.",
+                                note="The ECB and the euro area's national central banks together, in the last week of each month.")}
+
+
+def fed_assets(start, today):
+    days = read.fed_csv(text(FED_ASSETS.format(start=start, end=today.year)), "RESPPMA_N.WW")
+    return {"fed_assets": graph("Fed's total assets", [FED_ASSETS_PAGE], [("Total assets", read.trillions(read.month_ends(days, start)))],
+                                prefix="$", suffix=" trillion", places=2, measure="Total assets, in trillions of dollars.", note="The last Wednesday of each month.")}
 
 
 def euro_dollar(start, today):
@@ -109,22 +126,22 @@ def us_yield(start, today):
 
 def us_real_yield(start, today):
     rows = read.month_ends(read.treasury(text(REAL_YIELDS)), start)
-    return {"us_real_yield": graph("What US 10-year bonds pay above inflation", [REAL_YIELDS_PAGE], [("Above inflation", rows)], suffix="%", places=2, note="The last day of each month.")}
+    return {"us_real_yield": graph("What US 10-year bonds pay above inflation", [REAL_YIELDS_PAGE], [("Above inflation", rows)], suffix="%", places=2, measure="What they pay above inflation.", note="The last day of each month.")}
 
 
 def dollar_index(start, today):
     rows = read.month_ends(read.dollar_index(text(FED_DOLLAR)), start)
-    return {"dollar_index": graph("Dollar against a broad basket", [FED_DOLLAR], [("Index", rows)], places=1, note="January 2006 is 100. The last day of each month.")}
+    return {"dollar_index": graph("Dollar against a broad basket", [FED_DOLLAR], [("Index", rows)], places=1, measure="", note="January 2006 is 100. The last day of each month.")}
 
 
 def fed_rate(start, today):
-    return {"fed_rate": graph("Top of the Fed's rate range", [FED_RANGE], [("Top of the range", read.fed_range(text(FED_RANGE), start))], "step", suffix="%", places=2)}
+    return {"fed_rate": graph("Top of the Fed's rate range", [FED_RANGE], [("Top of the range", read.fed_range(text(FED_RANGE), start))], "step", suffix="%", places=2, measure="The top of the Fed's range.")}
 
 
 def us_deficit(start, today):
     statement = lambda table, more="": answer(f"{FISCAL}v1/accounting/mts/{table}?filter=record_calendar_month:eq:09{more}&page%5Bsize%5D=1000&sort=record_date")["data"]
     kept = lambda rows: [row for row in rows if int(row[0]) >= start]
-    return {"us_deficit": graph("US deficit and net interest, year to September", [FISCAL_PAGE + "monthly-treasury-statement/"],
+    return {"us_deficit": graph("Deficit and net interest, year to September", [FISCAL_PAGE + "monthly-treasury-statement/"],
                                 [("Deficit", kept(read.fiscal_deficits(statement("mts_table_1")))),
                                  ("Net interest", kept(read.net_interest(statement("mts_table_9", ",classification_desc:eq:Net%20Interest"))))],
                                 prefix="$", suffix=" trillion", places=2)}
@@ -133,8 +150,8 @@ def us_deficit(start, today):
 def us_output(start, today):
     accounts = text(BEA)
     debts = answer(f"{FISCAL}v2/accounting/od/debt_to_penny?fields=record_date,tot_pub_debt_out_amt&filter=record_date:gte:{start}-01-01,record_calendar_day:gte:28&page%5Bsize%5D=5000&sort=record_date")["data"]
-    return {"us_growth": graph("US growth by quarter, at a yearly rate", [BEA_PAGE], [("Growth", read.bea(accounts, "A191RL", start))], "bar", suffix="%", places=1, limits=[-8, 8]),
-            "us_debt": graph("US federal debt, in percent of GDP", [FISCAL_PAGE + "debt-to-the-penny/", BEA_PAGE], [("Debt", read.debt_to_output(debts, read.bea(accounts, "A191RC", start)))],
+    return {"us_growth": graph("US growth by quarter, at a yearly rate", [BEA_PAGE], [("Growth", read.bea(accounts, "A191RL", start))], "bar", suffix="%", places=1, limits=[-8, 8], measure="By quarter, at a yearly rate."),
+            "us_debt": graph("Federal debt, in percent of GDP", [FISCAL_PAGE + "debt-to-the-penny/", BEA_PAGE], [("Debt", read.debt_to_output(debts, read.bea(accounts, "A191RC", start)))],
                              suffix="%", places=1, note="Debt on each quarter's last day against that quarter's output, worked out the way the St. Louis Fed's series is.")}
 
 
@@ -149,9 +166,9 @@ def us_prices_and_jobs(start, today):
     rows = {name: merged[code] for name, code in codes.items()}
     page = "https://www.bls.gov/news.release/{}.nr0.htm"
     return {"us_inflation": graph("US inflation over a year", [page.format("cpi")], [("All prices", since(over_a_year(rows["prices"]).items())), ("Without food and energy", since(over_a_year(rows["core"]).items()))],
-                                  suffix="%", places=1),
-            "us_unemployment": graph("US unemployment", [page.format("empsit")], [("Unemployment", since(rows["unemployment"].items()))], suffix="%", places=1),
-            "us_jobs": graph("US jobs added or lost in a month", [page.format("empsit")], [("Jobs", since(read.changes(rows["jobs"])))], suffix=" thousand", places=0, limits=[-500, 1000])}
+                                  suffix="%", places=1, measure="Against a year before."),
+            "us_unemployment": graph("Unemployment", [page.format("empsit")], [("Unemployment", since(rows["unemployment"].items()))], suffix="%", places=1),
+            "us_jobs": graph("Jobs added or lost in a month", [page.format("empsit")], [("Jobs", since(read.changes(rows["jobs"])))], suffix=" thousand", places=0, limits=[-500, 1000])}
 
 
 def ai_spending(start, today):
@@ -166,8 +183,8 @@ def world_bank(start, today):
     rates = read.ecb(text(f"{ECB}EXR/M.USD.EUR.SP00.A?startPeriod={start}-01&detail=dataonly&format=csvdata"))[None]
     sources = [WORLD_BANK_PAGE, ECB_PAGE + "EXR/EXR.M.USD.EUR.SP00.A"]
     note = "Monthly averages of the World Bank's dollar price, at the ECB's average rate of the month."
-    return {"gold": graph("An ounce of gold in euros", sources, [("Gold", read.in_euros(read.world_bank(rows, "Gold", start), rates))], prefix="€", places=0, note=note),
-            "gas": graph("European gas, a megawatt-hour in euros", sources, [("Gas", read.in_euros(read.world_bank(rows, "Natural gas, Europe", start), rates, read.GAS_UNITS, 1))], prefix="€", places=0, note=note)}
+    return {"gold": graph("An ounce of gold in euros", sources, [("Gold", read.in_euros(read.world_bank(rows, "Gold", start), rates))], prefix="€", places=0, measure="The price of an ounce.", note=note),
+            "gas": graph("European gas, a megawatt-hour in euros", sources, [("Gas", read.in_euros(read.world_bank(rows, "Natural gas, Europe", start), rates, read.GAS_UNITS, 1))], prefix="€", places=0, measure="Euros for a megawatt-hour.", note=note)}
 
 
 def imf(start, today):
@@ -178,13 +195,13 @@ def imf(start, today):
 
 def bitcoin(start, today):
     rows = read.month_ends(read.weekly_closes(answer(BITCOIN), today), start)
-    return {"bitcoin": graph("One bitcoin in euros", [BITCOIN_PAGE], [("Bitcoin", rows)], prefix="€", places=0, note="The last week of each month, at Kraken.")}
+    return {"bitcoin": graph("One bitcoin in euros", [BITCOIN_PAGE], [("Bitcoin", rows)], prefix="€", places=0, measure="The price of one bitcoin in euros.", note="The last week of each month, at Kraken.")}
 
 
 # Which source gives which graphs.
 SOURCES = {euro_inflation: ("euro_inflation",), euro_growth: ("euro_growth",), euro_unemployment: ("euro_unemployment",), france: ("france_debt", "france_deficit"),
-           spreads: ("france_spread", "italy_spread"), ecb_rate: ("ecb_rate",), euro_dollar: ("euro_dollar",), us_yield: ("us_yield",), us_real_yield: ("us_real_yield",),
-           dollar_index: ("dollar_index",), fed_rate: ("fed_rate",), us_deficit: ("us_deficit",), us_output: ("us_growth", "us_debt"),
+           spreads: ("france_spread", "italy_spread"), ecb_rate: ("ecb_rate",), ecb_assets: ("ecb_assets",), euro_dollar: ("euro_dollar",), us_yield: ("us_yield",), us_real_yield: ("us_real_yield",),
+           dollar_index: ("dollar_index",), fed_rate: ("fed_rate",), fed_assets: ("fed_assets",), us_deficit: ("us_deficit",), us_output: ("us_growth", "us_debt"),
            us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_jobs"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",), bitcoin: ("bitcoin",)}
 BIG_FILES = (us_output, world_bank)  # 35 MB and 0.6 MB
 KNOWN = sorted(name for names in SOURCES.values() for name in names)

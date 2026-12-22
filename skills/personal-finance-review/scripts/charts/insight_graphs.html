@@ -56,7 +56,9 @@ window.insightGraphs = function (h, whenText, source, colors) {
   document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
 
   /* A graph with its title, unless that is the name of the row it stands in. */
-  function draw(graph, rowName) {
+  function draw(graph, topicName, only) {
+    /* The only graph of a topic needs no title of its own: the topic's name is one, and the note says the rest. */
+    const named = graph.title === topicName || (only && "measure" in graph);
     const bars = graph.kind === "bar", periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
     const values = graph.series.flatMap((one) => one.points.map((point) => point[1])), limits = graph.limits || [-Infinity, Infinity];
     const shown = values.map((value) => Math.max(limits[0], Math.min(limits[1], value)));
@@ -67,7 +69,7 @@ window.insightGraphs = function (h, whenText, source, colors) {
     const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (HIGH - TOP - BOTTOM);
     const picture = svg("svg", { height: HIGH, tabindex: 0, role: "img",
-      "aria-label": `${graph.title}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
+      "aria-label": `${[topicName, named ? (graph.measure || "").replace(/\.$/, "") : graph.title].filter(Boolean).join(": ")}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
     /* Draws everything at the width the graph has, so its text keeps its size. */
     function paint() {
       picture.setAttribute("viewBox", `0 0 ${wide} ${HIGH}`);
@@ -155,8 +157,8 @@ window.insightGraphs = function (h, whenText, source, colors) {
     }).observe(plot);
     const off = graph.series.flatMap((one) => one.points).filter(([, value]) => value !== inside(value)).sort((one, other) => one[1] - other[1]);
     const ends = off.length ? [off[0], off.at(-1)].filter((point, index, list) => list.indexOf(point) === index).map(([period, value]) => `${amount(graph, value)} ${atTime(period)}`).join(" and ") : "";
-    const note = [graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
-    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), plot,
+    const note = [named ? graph.measure : null, graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
+    return h("div", { class: "in-graph" }, named ? null : h("div", { class: "in-graph-title" }, graph.title), plot,
       h("div", { class: "in-graph-note" }, note ? note + " " : "", ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 

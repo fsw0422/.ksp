@@ -27,7 +27,7 @@ def own_graph(name, raw):
     title = checks.required_text(raw.get("title"), f"{label}.title")
     return {"title": title, "kind": raw.get("kind", "line"), "sources": [web_source(url, f"{label}.sources") for url in raw.get("sources") or []],
             "series": [{"label": raw.get("label") or title, "points": points}],
-            **{key: raw[key] for key in ("prefix", "suffix", "places", "note", "limits") if key in raw}}
+            **{key: raw[key] for key in ("prefix", "suffix", "places", "measure", "note", "limits") if key in raw}}
 
 
 def graphs_for(facts, own, history=None):

@@ -6,8 +6,10 @@
   @media (max-width: 480px) { .insight { gap: 12px; } }
   .insight h1 { font-size: 22px; margin: 0; }
   .insight h2 { font-size: 19px; margin: 0 0 4px; }
-  .insight h3 { font-size: 12px; margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--ink); font-weight: 700;
-               text-transform: uppercase; letter-spacing: 0.07em; }
+  /* A section's title is a blue band over the whole width, so it stands out from the card's title above it and the topics' names below it. */
+  .insight h3 { font-size: 14px; line-height: 1.3; margin: 28px 0 8px; padding: 8px 12px; border-left: 4px solid #257de0; border-radius: 4px; background: rgba(37, 125, 224, 0.12);
+               color: var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .insight h3 + .in-fact { border-top: 0; }
   .insight p { margin: 0; }
   .insight a { color: #1c63b5; }
   .insight .in-sub { color: var(--secondary); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
@@ -97,7 +99,6 @@
   .insight .in-dot[data-happened="true"] { background: #ec4647; border-color: #ec4647; }
   .insight .in-events { list-style: none; padding-left: 0; }
   .insight .in-events li { padding: 8px 0; margin: 0; border-top: 1px solid var(--grid); }
-  .insight .in-events h3 { margin: 22px 0 2px; }
   /* How far a line's newest figure is from its level: blue while short of it, amber past it but not yet often enough
      in a row, red once the line is crossed. */
   .insight .in-gap { display: inline-block; margin: 3px 6px 3px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -106,7 +107,7 @@
   .insight .in-gap[data-state="crossed"] { border-color: #ec4647; background: rgba(236, 70, 71, 0.18); }
   /* A fact reads top to bottom: its topic, its bullet points, then when it was checked and its sources. */
   .insight .in-fact { padding: 9px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.45; }
-  .insight .in-fact-topic { font-weight: 600; }
+  .insight .in-fact-topic { font-size: 15px; font-weight: 700; }
   .insight .in-fact ul { margin: 3px 0 4px; padding-left: 20px; }
   .insight .in-fact li { margin: 1px 0; }
   .insight .in-foot { margin-top: 3px; }  /* the last line of a row, or of a source's bullet in a topic with several */
@@ -135,7 +136,7 @@
   .insight .in-world > .in-area { margin-top: 10px; }
   .insight .in-area-top { scroll-margin-top: 12px; }
   .insight .in-area-title { font-size: 17px; font-weight: 700; }
-  .insight .in-area > h3:first-child { margin-top: 6px; border-top: 0; padding-top: 6px; }
+  .insight .in-area > h3:first-child { margin-top: 10px; }
   /* How far US stocks are from normal: one row for each model, its bar on a scale of standard deviations. */
   .insight .in-gauge .in-row { grid-template-columns: 1fr auto; }
   .insight .in-gauge .in-track { grid-column: 1 / 3; }
@@ -526,8 +527,8 @@ window.drawInsight = function (insight) {
     : factNews(fact) ? h("span", { class: "in-small in-foot" }, factNews(fact).trim()) : null;
   const items = (list) => list.map((point) => h("li", {}, point));
   /* A fact's pie and its graphs of the past years, when it has any. */
-  const drawnFor = (fact) => {
-    const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map((graph) => graphs.draw(graph, fact.label))];
+  const drawnFor = (fact, only) => {
+    const drawn = [...(fact.pie ? [graphs.pie(fact.pie)] : []), ...graphsOf(fact).map((graph) => graphs.draw(graph, fact.label, only))];
     return drawn.length ? h("div", { class: "in-graphs" }, ...drawn) : null;
   };
   const topicName = (topic) => h("span", { class: "in-fact-topic" }, topic.label, topic.facts.some((fact) => fact.overdue) ? h("span", { class: "in-tag", "data-level": "raised" }, "newer figure out") : null);
@@ -539,8 +540,9 @@ window.drawInsight = function (insight) {
     return [h("ul", {}, h("li", {}, first, others.length ? h("ul", {}, ...items(others)) : null, last))];
   };
   const onlyGraph = (fact) => !fact.bullets.length && (fact.graphs || []).length === 1;
+  const drawings = (topic) => topic.facts.reduce((count, fact) => count + (fact.pie ? 1 : 0) + graphsOf(fact).length, 0);
   const topicRow = (topic) => h("div", { class: "in-fact" }, topicName(topic), h("div", { class: "in-parts" }, ...topic.facts.map((fact) =>
-    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact), ...factWords(fact, topic.facts.length === 1)))));
+    h("div", { class: "in-part", ...(onlyGraph(fact) ? { "data-only": "graph" } : {}) }, drawnFor(fact, drawings(topic) === 1), ...factWords(fact, topic.facts.length === 1)))));
   const groupsOf = (area) => area.groups.flatMap((group) => [h("h3", {}, group.label), ...group.topics.map(topicRow)]);
   drawFacts();
 
