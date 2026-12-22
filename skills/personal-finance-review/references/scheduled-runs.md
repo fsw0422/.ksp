@@ -132,7 +132,7 @@ python3 scripts/watch_lines.py apply outlook-input-2030-12-19.json watch-series.
 
 | In the report | What to do |
 | --- | --- |
-| `facts_to_look_up` | A newer release is out. Read the figure at the source [macro-sources.md](macro-sources.md) names, update the fact's words (`value`, and `graphed` when it has one), date and source, and set its `release_taken` to the release's day |
+| `facts_to_look_up` | A newer release is out. Read the figure at the source [macro-sources.md](macro-sources.md) names, update the fact's words (`value`, and `graphed` when it has one), date and source. When the fact has a `pie`, or names a graph that the input holds in `own_graphs`, such as a company's stocks against its cash, update the pie and add the new point too, as [fact-graphs.md](fact-graphs.md#figures-read-by-hand) says: no script does. Then set its `release_taken` to the release's day |
 | `lines_for_a_search` | One short search each. Set `happened`, `checked_on` and `note`; one that happened needs a source |
 | `lines_not_read`, `alarms_not_read`, `failed` | A source failed. The line keeps its last readings and their dates. Report it |
 | `weekly_search.due` | Do [the Monday part](#the-monday-part) too |
