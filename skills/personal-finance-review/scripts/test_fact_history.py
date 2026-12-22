@@ -68,6 +68,19 @@ class ReadTests(unittest.TestCase):
         output = read.bea('A191RC,2029Q4,"30,000,000"\nA191RC,2030Q1,"32,000,000"\nA191RL,2030Q1,"2.5"\n', "A191RC", 2030)
         debts = [{"record_date": day, "tot_pub_debt_out_amt": amount} for day, amount in (("2030-02-28", "1"), ("2030-03-28", "39000000000000"), ("2030-03-29", "40000000000000"))]
         self.assertEqual(read.debt_to_output(debts, output), [["2030-Q1", 125.0]])
+        self.assertEqual(read.whole_years('A191RC,2027,"25,000,000"\nA191RC,2028,"26,000,000"\n', "A191RC", "2028"), [["2027-Q2", 25000000.0]])
+
+    def test_the_white_houses_tables_give_the_years_before_the_statements(self):
+        deficits = [("Year", "Total"), ("1789-1849", 9, 8, 1), ("1913", 714, 715, "-*"), ("1914", 800, 700, 100), ("TQ", 1, 2, -1), ("2015", 1, 2, -1), ("2027 estimate", 1, 2, -1)]
+        self.assertEqual(read.old_deficits(deficits, 2015), [["1913", 1e-06], ["1914", -0.0001]])  # below zero is a surplus
+        interest = [("Superfunction", "1940", "1941", "2015", "2027 estimate"), ("Net interest", 900, 950, 5, 6), ("Net interest", 9.5, 6.9, 5, 6)]
+        self.assertEqual(read.old_interest(interest, 2015), [["1940", 0.0009], ["1941", 0.00095]])
+
+    def test_the_feds_old_balance_sheets_are_read_by_week_and_kept_by_quarter(self):
+        rows = [["Title"], [None, None, None, "Starts", "Ends", "Code", "Key", 1.0, 2.0, 3.0], ["Total reserves", None, None, 1.0, 3.0, None, "NA", 7, 7, 7],
+                ["TOTAL ASSETS", None, None, 1.0, 3.0, "H41/H41/RESPPMA_N.WW", "NA", 250, None, 275]]
+        self.assertEqual(read.weeks_of(rows, lambda stamp: f"1914-12-0{stamp:.0f}"), [["1914-12-01", 250], ["1914-12-03", 275]])
+        self.assertEqual(read.quarter_ends([["1914-12-01", 1], ["1914-12-31", 2], ["1915-01-07", 3]]), [["1914-12-31", 2], ["1915-01-07", 3]])
 
     def test_a_month_that_was_not_published_gives_no_change(self):
         self.assertEqual(read.changes({"2029-12": 100.0, "2030-01": 90.0, "2030-03": 95.0, "2030-04": 96.0}), [["2030-01", -10.0], ["2030-04", 1.0]])
@@ -118,6 +131,17 @@ class FetchTests(unittest.TestCase):
     def test_a_big_file_is_left_alone_for_some_days(self):
         days = lambda saved: self.run_fetch({"big": {**GRAPH, "fetched_on": saved}})["graphs"]["big"]["fetched_on"]
         self.assertEqual((days("2030-03-06"), days("2030-03-05")), ("2030-03-06", "2030-03-10"))
+
+    def test_old_years_are_fetched_once_and_then_kept(self):
+        asked = []
+        def slow(start, today):
+            asked.append(start)
+            return {"slow": {**GRAPH, "series": [{"label": "Oil", "points": [["1950", 1], ["2019", 2], ["2030", 3]] if start == sources.FIRST else [["2019", 5], ["2030", 6]]}]}}
+        with mock.patch.object(sources, "SOURCES", {slow: ("slow",)}), mock.patch.object(sources, "KEPT", (slow,)):
+            first = sources.fetch({}, date(2030, 3, 10))
+            again = sources.fetch(first["graphs"], date(2030, 3, 11))
+        self.assertEqual(asked, [sources.FIRST, 2019])
+        self.assertEqual(again["graphs"]["slow"]["series"][0]["points"], [["1950", 1], ["2019", 5], ["2030", 6]])
 
     def test_a_graph_without_figures_is_a_failed_read(self):
         with self.assertRaisesRegex(ValueError, "No figures found for Oil"):
@@ -187,6 +211,7 @@ class ViewTests(unittest.TestCase):
     def test_a_balance_sheet_reads_by_friday_and_in_trillions(self):
         self.assertEqual(read.fridays([["2030-W01", 5]]), [["2030-01-04", 5]])
         self.assertEqual(read.trillions([["2030-01-04", 5432100]]), [["2030-01-04", 5.43]])
+        self.assertEqual(read.trillions([["1914-12-31", 277.844]]), [["1914-12-31", 0.000278]])  # enough places for "$278 million"
 
     def test_gold_by_country_in_tonnes_the_biggest_first(self):
         cells = lambda rows: "".join(f'<Obs TIME_PERIOD="{month}" OBS_VALUE="{tonnes / gold.TONNES}"/>' for month, tonnes in rows)
@@ -202,12 +227,17 @@ class ViewTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # a failed read of one source, which must not stop the others
             gold.reported('{"status": 500}')
 
-    def test_the_graphs_go_back_as_far_as_the_pages_buttons_say(self):
+    def test_the_pages_buttons_say_how_many_years_a_graph_shows_and_the_rest_is_scrolled_to(self):
         graphs, view = ((self.charts / name).read_text(encoding="utf-8") for name in ("insight_graphs.html", "insight_view.html"))
         self.assertIn("return { svg, draw: place, pie, years };", graphs)
         self.assertIn("horizon = item; drawHorizon(); graphs.years(horizon.years);", view)
         self.assertLess(view.index("  graphs.years(horizon.years);\n  drawHead();"), view.index("drawValuation(insight.valuation);"))
-        self.assertIn("period < graph.forecast_from).slice(-span)[0]", graphs, "a forecast stays beyond the past years")
+        self.assertIn("!graph.forecast_from || period < graph.forecast_from)", graphs, "a forecast stays beyond the past years")
+        self.assertIn("view = graph.view || { back: 0 }", graphs)  # drawn again, a graph stands at its newest years
+        self.assertIn("overflow-x: auto; overscroll-behavior-x: contain", graphs)
+        self.assertIn('scroller.addEventListener("scroll"', graphs)
+        self.assertIn("within(times[at]) ? at + step : times.findLastIndex(within)", graphs)  # the arrow keys start in the years on show
+        self.assertIn("`Scroll back to ${(graph.since || periods[0]).slice(0, 4)}.`", graphs)
 
     def test_a_double_click_leaves_one_country_and_another_brings_all_back(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")

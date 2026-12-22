@@ -13,6 +13,7 @@ from finance_checks import InputError
 from .graphs import average_graph, graph, thresholds
 
 START = "1950-01"  # the history each normal is taken from
+LINES_FROM = f"The lines are taken from the years since {START[:4]}."
 BANDS = ((2.0, "strongly overvalued"), (1.0, "overvalued"), (-1.0, "fairly valued"), (-2.0, "undervalued"))
 FULL_MONTH = 15  # trading days of a month a fund needs, for its ratio to the index to count
 MAX_AGE = {"daily": 7, "monthly": 45, "quarterly": 190}  # days, after which a model's newest figure counts as stale
@@ -121,13 +122,16 @@ def priced(ident, label, past, value, **rest):
     return gauge(ident, label, deviation=f"{deviation:.2f}", rating=rating(deviation), value=value, past=past, **rest)
 
 
-def cape(shiller, today):
+def cape(shiller, today, before=()):
+    """before holds the rows from before the normal's years, which only the graph shows."""
     rows = [row for row in shiller["rows"] if row["cape"] is not None]
     periods, values, label = [period(row) for row in rows], [row["cape"] for row in rows], "Price against 10 years of profits (CAPE)"
+    old = [row for row in before if row["cape"] is not None]
     distances, mean, spread = from_mean(values)
     return priced("cape", label, dict(zip(periods, distances)), f"{values[-1]:.1f}", shown=f"{rows[-1]['cape']:.1f}", normal=f"{mean:.1f}",
                   how=f"The S&P 500's price divided by its average real profit of the last 10 years, against its average since {START[:4]}.",
-                  graph=graph(label, shiller["source"], [("CAPE", periods, values)], levels=thresholds(lambda count: mean + count * spread), measure="By month, and the newest day."),
+                  graph=graph(label, shiller["source"], [("CAPE", [row["month"] for row in old] + periods, [row["cape"] for row in old] + values)],
+                              levels=thresholds(lambda count: mean + count * spread), measure="By month, and the newest day.", note=LINES_FROM),
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
@@ -142,11 +146,13 @@ def mean_reversion(shiller, today):
                   source=shiller["source"], today=today, **dated(rows[-1], today), **noted(rows[-1].get("note")))
 
 
-def yield_gap(shiller, treasury, today):
-    """Profits as a share of the price, minus the 10-year Treasury yield. A low gap means stocks are dear against bonds."""
+def yield_gap(shiller, treasury, today, before=()):
+    """Profits as a share of the price, minus the 10-year Treasury yield. A low gap means stocks are dear against bonds.
+    before holds the rows from before the normal's years, which only the graph shows."""
     rows = shiller["rows"]
     known = [row for row in rows if row["earnings"] is not None]
-    gaps = [row["earnings"] / row["price"] * 100 - row["yield"] for row in known]
+    gap = lambda row: row["earnings"] / row["price"] * 100 - row["yield"]
+    gaps, old = [gap(row) for row in known], [row for row in before if row["earnings"] is not None]
     latest = rows[-1]
     gaps.append(known[-1]["earnings"] / latest["price"] * 100 - treasury["rows"][-1]["ten_years"])  # the newest price and yield
     distances, mean, spread = from_mean(gaps)
@@ -154,9 +160,9 @@ def yield_gap(shiller, treasury, today):
     return priced("yield_gap", label, dict(zip(periods, (-distance for distance in distances))), f"{gaps[-1]:.2f}", shown=f"{gaps[-1]:+.2f} points", normal=f"{mean:+.2f} points",
                   how="A year of S&P 500 profits as a share of its price, minus what a 10-year US government bond pays. "
                       "Below normal means stocks pay little extra over bonds.",
-                  graph=graph(label, shiller["source"], [("Gap", periods, gaps)], 2, suffix=" points",
+                  graph=graph(label, shiller["source"], [("Gap", [row["month"] for row in old] + periods, [gap(row) for row in old] + gaps)], 2, suffix=" points",
                               levels=thresholds(lambda count: mean + count * spread, sign=-1),
-                              measure="In percentage points, by month and on the newest day.", note="Low means stocks are dear against bonds."),
+                              measure="In percentage points, by month and on the newest day.", note=f"Low means stocks are dear against bonds. {LINES_FROM}"),
                   source=shiller["source"], today=today, **dated(latest, today),
                   **noted(f"Profits are those of the year to {known[-1]['month']}, the newest published.", latest.get("note")))
 
@@ -281,20 +287,21 @@ def currency_group(series, today):
         return [], [{"label": DOLLAR, "why": f"Left out this time: {exc}"}]
 
 
-def trimmed(series):
-    """The Shiller rows the normals are taken from."""
-    return {**series, "rows": [row for row in series["rows"] if row["month"] >= START]}
+def split(series):
+    """The Shiller rows the normals are taken from, and the older ones."""
+    since = lambda wanted: [row for row in series["rows"] if (row["month"] >= START) == wanted]
+    return {**series, "rows": since(True)}, since(False)
 
 
 def rate(series, as_of):
     """Every model's value, normal, distance and age on one day, and the average distance of the price models."""
     today = date.fromisoformat(as_of)
     try:
-        shiller = trimmed(series["shiller"])
+        shiller, before = split(series["shiller"])
         if (series.get("daily") or {}).get("rows"):
             shiller = with_daily_price(shiller, series["daily"])
-        prices = [cape(shiller, today), mean_reversion(shiller, today), buffett(series["equities"], shiller, today),
-                  yield_gap(shiller, series["treasury"], today)]
+        prices = [cape(shiller, today, before), mean_reversion(shiller, today), buffett(series["equities"], shiller, today),
+                  yield_gap(shiller, series["treasury"], today, before)]
         economy = [yield_curve(series["treasury"], today), sahm(series["unemployment"], today)]
         mood = [vix(series["vix"], today)]
     except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError) as exc:

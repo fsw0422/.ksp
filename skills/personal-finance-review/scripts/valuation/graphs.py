@@ -1,19 +1,17 @@
-"""The graph of each model: its figure over the last years, with dashed lines for its normal and for where each word begins,
-such as "overvalued". Both are taken from the whole history.
+"""The graph of each model: its figure over the whole history, with dashed lines for its normal and for where each word begins,
+such as "overvalued". Both are taken from the years since 1950.
 
 A period is a month, or a day for the newest figure. A quarter is named by its last month, so that all periods sort as text."""
 
 VALUED = ((1, "overvalued", "overvalued"), (2, "strongly overvalued", "strongly overvalued"),
           (-1, "undervalued", "undervalued"), (-2, "strongly undervalued", "strongly undervalued"))
-YEARS = 11  # full years before the newest one, so the page can show the last ten
 HINDSIGHT = ("The end of each quarter, and the newest day. Every reading is against today's normal, which is taken from the whole history. "
              "So it is not what the models would have said back then.")
 
 
 def points(periods, values, places):
-    """[period, value] pairs of the last years, oldest first. Two figures of one period leave the later one."""
-    start = str(int(periods[-1][:4]) - YEARS)
-    return [[period, round(value, places)] for period, value in dict(zip(periods, values)).items() if period >= start]
+    """[period, value] pairs, oldest first. Two figures of one period leave the later one."""
+    return [[period, round(value, places)] for period, value in dict(zip(periods, values)).items()]
 
 
 def threshold(value, word, tone, side, label, **more):

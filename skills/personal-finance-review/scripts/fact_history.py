@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fetch more than ten years of the figures behind a macro outlook's facts, for the small graph beside each.
+"""Fetch the figures behind a macro outlook's facts, as far back as each source goes, for the graph of each.
 
-    uv run --with openpyxl --with truststore scripts/fact_history.py fetch --output fact-history.json
+    uv run --with openpyxl --with pyxlsb --with truststore scripts/fact_history.py fetch --output fact-history.json
 
 A fact of the outlook input names its graphs, such as "graphs": ["euro_inflation"], and macro_outlook.py takes the file
 with --history. A source that fails keeps the graphs saved at --output, and the exit code is then 3. See

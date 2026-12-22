@@ -1,16 +1,18 @@
 # Graphs of the outlook's facts
 
-A fact with a number shows how that number moved over more than ten years, in a graph under its name on the Insight tab, above its words. `scripts/fact_history.py` fetches the figures, each from the office or company that publishes it.
+A fact with a number shows how that number moved, as far back as its source goes, in a graph under its name on the Insight tab, above its words. It opens at the last years and scrolls sideways to the earlier ones. `scripts/fact_history.py` fetches the figures, each from the office or company that publishes it.
 
 **Why:** one figure says little alone. "152 points" means something once the graph shows 30 to 80 for the ten years before.
 
 ```sh
-uv run --with openpyxl --with truststore scripts/fact_history.py fetch --output fact-history.json
+uv run --with openpyxl --with pyxlsb --with truststore scripts/fact_history.py fetch --output fact-history.json
 python3 scripts/macro_outlook.py outlook-input-2030-03-11.json --history fact-history.json \
     --previous outlook-2030-03-04.json --output outlook-2030-03-11.json
 ```
 
-- **Fetch starts 11 years back,** at January, and takes about ten seconds. Two big files, the BEA's (35 MB) and the World Bank's, are fetched again only once the saved copy is 5 days old.
+- **The first fetch takes every year a source has,** in about a minute. After that it takes about ten seconds: for the sources in `KEPT` (`history/sources.py`), whose old years need big files or many requests, it asks only for the last 11 years and keeps the saved ones before them. To read a graph's old years again, such as after a source corrected them, take that graph out of the file first.
+- **The BLS allows 25 requests a day,** and a whole fetch of its history takes about 12. So never fetch it whole more than twice in a day.
+- **Two big files,** the BEA's (35 MB) and the World Bank's, are fetched again only once the saved copy is 5 days old.
 - **A source that fails** keeps its saved graphs, `failed` says why, and the exit code is 3. Go on and report it.
 - **A fact names its graphs:** `"graphs": ["us_inflation"]`, or two names for two graphs. A name without figures is listed in the result's `graphs_missing`, and the fact shows without it.
 - **The newest point must agree with the fact.** Compare them after each fetch. When a graph's newest figure is of a later day than the fact, such as a yield or the euro's rate, update the fact's words, `as_of` and `checked_on` from the same source.
@@ -40,16 +42,16 @@ The page doesn't say again in words what the graph above them shows. So split th
 
 | Graph | Shows | From |
 | --- | --- | --- |
-| `euro_inflation` | All prices, and without energy and food | Eurostat |
-| `euro_growth`, `euro_unemployment` | Output against a year before, by quarter; unemployment by month | Eurostat, for the eurozone with today's members: change `EURO_AREA` when a country joins |
-| `france_debt`, `france_deficit` | In percent of GDP, by quarter and by year | Eurostat |
-| `france_spread`, `italy_spread` | 10-year yield above Germany's, monthly averages | ECB |
-| `ecb_rate`, `fed_rate` | The rate on each day it changed; for the Fed, the top of its range | ECB, Federal Reserve |
-| `ecb_assets`, `fed_assets` | Total assets at each month's end, in trillions. The ECB's holds the national central banks of the eurozone too | ECB (weekly financial statement, of Fridays), Federal Reserve (H.4.1, of Wednesdays) |
-| `us_debt` | Federal debt in percent of GDP | Worked out: the Treasury's debt on each quarter's last day, against the BEA's output. It gives the same figures as the St. Louis Fed's series, which refuses a shell |
-| `us_deficit` | Deficit and net interest of each fiscal year | Monthly Treasury Statement of September |
-| `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end | Federal Reserve (H.15), Treasury |
-| `us_inflation`, `us_jobs`, `us_unemployment` | By month | BLS. It has no prices or unemployment for October 2025, so that month is missing, and so is inflation in October 2026 |
+| `euro_inflation` | All prices since 1997, and without energy and food since 2000 | Eurostat |
+| `euro_growth`, `euro_unemployment` | Output against a year before, by quarter since 1996; unemployment by month since 2000 | Eurostat, for the eurozone with today's members: change `EURO_AREA` when a country joins |
+| `france_debt`, `france_deficit` | In percent of GDP, by quarter since 2000 and by year since 1995 | Eurostat |
+| `france_spread`, `italy_spread` | 10-year yield above Germany's, monthly averages since 1990 and 1991 | ECB |
+| `ecb_rate`, `fed_rate` | The rate on each day it changed, since 1999 and 1990; for the Fed, the top of its range | ECB, Federal Reserve |
+| `ecb_assets`, `fed_assets` | Total assets at each month's end, in trillions. The ECB's starts in 1999 and holds the national central banks of the eurozone too. The Fed's starts in 1914, with quarter ends before December 2002 | ECB (weekly financial statement, of Fridays), Federal Reserve (H.4.1, of Wednesdays). Before 2002, the Fed's old weekly statements in the workbook of the Center for Financial Stability. Its authors allow up to 1,000 figures with credit, so take quarter ends only, and keep the source under the graph |
+| `us_debt` | Federal debt in percent of GDP, by quarter since 1947 and by year since 1929. The debt itself is by fiscal year before 1993 | Worked out: the Treasury's debt on each quarter's last day, against the BEA's output. It gives the same figures as the St. Louis Fed's series, which refuses a shell |
+| `us_deficit` | Deficit of each fiscal year since 1901, and net interest since 1940. A deficit below zero is a surplus | Monthly Treasury Statement of September since 2015, the White House's historical tables 1.1 and 3.1 before |
+| `us_yield`, `us_real_yield` | 10-year yields, with and without inflation, at each month's end since 1962 and 2003 | Federal Reserve (H.15), Treasury |
+| `us_inflation`, `us_jobs`, `us_unemployment` | By month since 1914 (1958 without food and energy), 1939 and 1948 | BLS. It has no prices or unemployment for October 2025, so that month is missing, and so is inflation in October 2026 |
 | `yield_curve` | The 10-year Treasury yield minus the 3-month one, at each month's end. For the [valuation card](market-valuation.md) | Federal Reserve (H.15), in the same file as `us_yield` |
 | `us_sahm` | The Sahm rule's figure by month: unemployment's three-month average less its low of the 12 months before. For the valuation card | Worked out from the BLS's unemployment rates |
 | `us_productivity` | Output for each hour worked, against a year before, by quarter. For a watched line | BLS |
@@ -58,11 +60,11 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `oil_week` | A Brent fund, in dollars, against five trading days before: each month's highest and lowest figure, and the newest. For two alarms | justETF |
 | `vix` | Expected swings of US stocks: each month's highest close, and the newest. For an alarm | Cboe |
 | `us_growth` | By quarter, at a yearly rate | BEA |
-| `ai_spending` | Spending on buildings and equipment by Amazon, Alphabet, Microsoft, Meta and Oracle | Their yearly reports to the SEC |
+| `ai_spending` | Spending on buildings and equipment by Amazon, Alphabet, Microsoft, Meta and Oracle, since 2010 | Their yearly reports to the SEC |
 | `dollar_index` | The Fed's broad index at each month's end | Federal Reserve (H.10) |
 | `euro_dollar` | At each month's end | ECB |
-| `gold`, `gas` | An ounce, and a megawatt-hour of European gas, in euros | The World Bank's monthly dollar prices, at the ECB's average rate |
-| `gold_by_country` | The gold each central bank reports, in tonnes, at each quarter's end and in the newest month: a line for each of the 20 countries that hold the most | IMF (International Liquidity). `history/gold.py` holds the countries' names: a country without its name there gets no line |
+| `gold`, `gas` | An ounce, and a megawatt-hour of European gas, in euros, since the euro began in 1999 | The World Bank's monthly dollar prices, at the ECB's average rate |
+| `gold_by_country` | The gold each central bank reports, in tonnes, at the end of each quarter, or of each year in the first decades from 1950, and in the newest month: a line for each of the 20 countries that hold the most | IMF (International Liquidity). `history/gold.py` holds the countries' names: a country without its name there gets no line |
 | `bitcoin` | In euros, the last week of each month | Kraken, whose euro prices go back to 2013 |
 | `world` | World growth and inflation by year, with the forecast dotted | IMF |
 
@@ -103,10 +105,13 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 
 ## How a graph reads
 
-- **The Insight tab's buttons set how far back every graph on it goes:** the last 5 years with "5 years" chosen, the last 10 with "10 years", counted back from the day the page is of. A forecast stays, after those years. Yearly figures show that many years. A rate that changes in steps starts with the level it had on the first day. The S&P 500 and gold since 1970 always shows all its years, since its point is the long run.
+- **The Insight tab's buttons set how many years a graph shows at once:** the last 5 years with "5 years" chosen, the last 10 with "10 years", counted back from the day the page is of. Pressing one also brings every graph back to its newest years.
+- **A graph scrolls sideways to its first figure,** with its bar, a trackpad, a finger, or a mouse that drags it, and the note says how far, such as "Scroll back to 1914." The scale always fits the years on show: the Fed's $278 million of 1914 would be a flat line on today's scale. So compare the heights of two times by the numbers at the left, not by eye. The arrow keys move the frame along with the figure they read. A graph that shows all its years doesn't scroll.
+- **`small`** is for a graph in trillions that was once far smaller: a figure below one trillion reads in billions or millions, such as "$278 million".
+- At first a forecast stays, after the newest years. Yearly figures show that many years. A rate that changes in steps starts with the level it had on the first day. The S&P 500 and gold since 1970 always shows all its years, since its point is the long run.
 - A graph has no figures or color key around it. Moving over it, tapping it, or the arrow keys on it show a point's day and figures in a small box beside it, with each series' color and name.
 - **No title that repeats the topic's name.** The only graph of a topic shows no title. Its `measure` says what the name leaves out, such as "Against a year before.", and starts the note below. Without a `measure`, such as when the topic is "The big AI builders", the graph keeps its title. In a topic with several graphs, each has a short title that tells them apart, such as "Debt, in percent of GDP".
-- **Many countries share one graph** (`kind` `pick`). All are on at first, and a line turns light once its country is turned off with its button. Each country keeps its look: the first ten have the colors of `PICK_HUES`, and the next ten the same colors, dashed. The scale fits the ones that are on, so a much bigger holder is above it once it is off, and the note names it. A double-click on a country leaves only that one, and a double-click on the only one brings all back. Two links show only the five that added the most in the years on show, or all. The choice stays when the years change. With more than ten on, the box on hover has two columns.
+- **Many countries share one graph** (`kind` `pick`). All are on at first, and a line turns light once its country is turned off with its button. Each country keeps its look: the first ten have the colors of `PICK_HUES`, and the next ten the same colors, dashed. The scale fits the ones that are on, so a much bigger holder is above it once it is off, and the note names it. A double-click on a country leaves only that one, and a double-click on the only one brings all back. Two links show only the five that added the most in the years on show, or all. The choice stays when the graph is scrolled or the years change. With more than ten on, the box on hover has two columns.
 - **A threshold is a dashed line** (`levels`), black where the check only watches it. One with a `side` and a `tone`, from `valuation/graphs.py`, has its word's color, and so has the graph's line past it: see [market-valuation.md](market-valuation.md#the-graphs).
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

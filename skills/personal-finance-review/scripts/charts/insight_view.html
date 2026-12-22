@@ -159,7 +159,7 @@
 </style>
 <div class="insight">
   <section class="card" aria-label="Insight">
-    <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Years ahead for the ranking, and back for the graphs"></div></div>
+    <div class="in-top"><h1>Insight</h1><div class="in-switch" id="in-horizons" role="group" aria-label="Years ahead for the ranking, and years that a graph shows at once"></div></div>
     <p class="in-sub" id="in-intro"></p>
     <div class="in-when" id="in-when"></div>
     <div id="in-changed"></div>
@@ -273,7 +273,7 @@ window.drawInsight = function (insight) {
   function drawHead() {
     $("in-intro").textContent = `Kinds of assets ranked by how well they hold up across scenarios of the coming years, in ${coins} `
       + `for an investor in the ${insight.investor.home}. General analysis, not personal advice: it never says what to buy or sell.`
-      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years back the graphs go." : "");
+      + (insight.horizons.length > 1 ? " The buttons set how many years ahead the ranking looks, and how many years a graph shows at once. Scroll or drag a graph sideways for its earlier years." : "");
     drawWhen();
     drawChanged();
     $("in-review-title").textContent = `Why the odds were last reviewed, on ${dayText(insight.review.date)}`;

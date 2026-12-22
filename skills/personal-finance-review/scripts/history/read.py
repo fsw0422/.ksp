@@ -2,6 +2,7 @@
 A series is a list of [period, value], oldest first; a period is a year, a quarter, a month or a day."""
 
 from datetime import date, datetime, timedelta, timezone
+import io
 import re
 
 from valuation.sources import number, table
@@ -45,8 +46,8 @@ def fridays(weeks):
 
 
 def trillions(rows):
-    """A series in millions, in trillions."""
-    return [[period, round(value / 1e6, 2)] for period, value in rows]
+    """A series in millions, in trillions. Below one trillion it keeps enough places to be read in billions."""
+    return [[period, round(value / 1e6, 2 if abs(value) >= 1e6 else 6)] for period, value in rows]
 
 
 def above(rows, base, times=100):
@@ -62,6 +63,14 @@ def month_ends(rows, start):
         if day >= str(start):
             last[day[:7]] = [day, value]
     return [last[month] for month in sorted(last)]
+
+
+def quarter_ends(rows):
+    """A weekly series thinned to the last reading of each quarter."""
+    last = {}
+    for day, value in rows:
+        last[day[:4], (int(day[5:7]) - 1) // 3] = [day, value]
+    return [last[quarter] for quarter in sorted(last)]
 
 
 def furthest(rows, start, worst):
@@ -80,6 +89,22 @@ def fed_csv(text, code):
     """One daily series of the Fed's data download by its code, such as RIFLGFCY10_N.B. A holiday has no figure."""
     rows = table(text[text.index('"Time Period"'):] if '"Time Period"' in text else text)
     return [[row["Time Period"], number(row[code])] for row in rows if number(row[code]) is not None]
+
+
+def old_fed_assets(content):
+    """The Fed's total assets by week since 1914, in millions of dollars, from the workbook of its old balance sheets: a column for each
+    week, whose day stands in the row above the first item."""
+    from pyxlsb import convert_date, open_workbook  # only the first fetch needs it
+    with open_workbook(io.BytesIO(content)) as book, book.get_sheet("Balance sheet") as sheet:
+        rows = [[cell.v for cell in row] for row in sheet.rows()]
+    return weeks_of(rows, lambda stamp: str(convert_date(stamp))[:10])
+
+
+def weeks_of(rows, day):
+    isnumber = lambda cell: isinstance(cell, (int, float))
+    days = next(row for row in rows if sum(map(isnumber, row)) > 1)
+    total = next(row for row in rows if any(str(cell).endswith("/RESPPMA_N.WW") for cell in row[:7]))  # the code the Fed's own file gives total assets
+    return sorted([day(stamp), value] for stamp, value in zip(days, total) if isnumber(stamp) and isnumber(value))
 
 
 def dollar_index(page):
@@ -128,6 +153,30 @@ def fiscal_deficits(rows):
 
 def net_interest(rows):
     return sorted([row["record_date"][:4], round(float(row["current_fytd_rcpt_outly_amt"]) / 1e12, 3)] for row in rows)
+
+
+def first_sheet(content):
+    from openpyxl import load_workbook  # only fetching needs it
+    return list(load_workbook(io.BytesIO(content), read_only=True, data_only=True).worksheets[0].iter_rows(values_only=True))
+
+
+def old_deficits(rows, end):
+    """The deficit of each fiscal year before `end` in trillions of dollars, from the White House's table 1.1: the year, then what came
+    in and went out, in millions. The first rows, of many years together, and the extra quarter of 1976 are left out."""
+    return [[str(row[0]), round((row[2] - row[1]) / 1e6, 6)] for row in rows if re.fullmatch(r"\d{4}", str(row[0]).strip()) and int(row[0]) < end]
+
+
+def old_interest(rows, end):
+    """The same for net interest, from table 3.1: a column for each year, first in millions of dollars, then as shares."""
+    years = next(row for row in rows if str(row[1]).strip() == "1940")
+    amounts = next(row for row in rows if str(row[0]).strip().lower() == "net interest")
+    return [[str(year).strip(), round(amount / 1e6, 6)] for year, amount in zip(years[1:], amounts[1:]) if re.fullmatch(r"\d{4}", str(year).strip()) and int(year) < end]
+
+
+def whole_years(text, code, end):
+    """A yearly series of the BEA's national accounts before the year `end`, each year as its second quarter, in which the fiscal year ended."""
+    found = re.findall(rf'(?m)^{code},(\d{{4}}),"?([-\d.,]+)"?\s*$', text)
+    return [[f"{year}-Q2", float(value.replace(",", ""))] for year, value in found if year < end]
 
 
 def bea(text, code, start):

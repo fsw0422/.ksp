@@ -143,9 +143,16 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(f"{points[-1][1]:.2f}", self.result["overall"]["deviation"])
         self.assertIn("not what the models would have said back then", graph["note"])
 
-    def test_only_the_last_years_are_kept_and_the_normal_still_counts_all(self):
-        found = points(["1950-01", "1968-12", "1969-01", "1980-06"], [1, 2, 3, 4], 0)
-        self.assertEqual(found, [["1969-01", 3], ["1980-06", 4]])
+    def test_every_year_is_kept_and_the_later_figure_of_a_period_wins(self):
+        found = points(["1950-01", "1968-12", "1969-01", "1980-06", "1980-06"], [1, 2, 3, 9, 4], 0)
+        self.assertEqual(found, [["1950-01", 1], ["1968-12", 2], ["1969-01", 3], ["1980-06", 4]])
+
+    def test_years_before_the_normals_show_on_the_graph_but_do_not_move_the_normal(self):
+        for name, value in (("cape", 99.0), ("yield_gap", 96.0)):
+            [points] = self.lines(name).values()
+            self.assertEqual(points[:1], [["1949-12", value]])
+            self.assertIn("since 1950", self.gauges[name]["graph"]["note"])
+        self.assertEqual(self.lines("mean_reversion")["S&P 500"][0][0], "1950-01")  # its trend starts there
 
     def test_the_dollars_graph_goes_by_month(self):
         [gauge] = rate(with_currency(), "1952-12-20")["groups"][-1]["gauges"]

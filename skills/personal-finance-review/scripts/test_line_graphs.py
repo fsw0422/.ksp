@@ -65,9 +65,9 @@ class LineGraphTests(unittest.TestCase):
     def test_the_level_is_a_dashed_line_that_the_scale_covers(self):
         charts = Path(__file__).parent / "charts"
         graphs, view = ((charts / name).read_text(encoding="utf-8") for name in ("insight_graphs.html", "insight_view.html"))
-        self.assertIn("...levels.flatMap((level) => curves.has(level) ? periods.map((period) => heightOf(level, period)) : level.value)]", graphs)
+        self.assertIn("...levels.flatMap((level) => curves.has(level) ? inFrame.map((period) => heightOf(level, period)) : level.value)]", graphs)
         self.assertIn('"stroke-dasharray": "6 4"', graphs)
-        self.assertIn("crowded = start < TOP + 14 ||", graphs)  # its words stay inside the graph at the top edge
+        self.assertIn("crowded = place < TOP + 14 ||", graphs)  # its words stay inside the graph at the top edge
         self.assertIn("own && on.current && own.in_a_row ? gap(own, own.recent.at(-1)) : null", view)  # a crossed line keeps its red label beside a graph
         self.assertLess(view.index("const graphs = window.insightGraphs("), view.index("  drawLines();"))
 
