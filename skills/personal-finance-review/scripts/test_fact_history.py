@@ -167,9 +167,17 @@ class ViewTests(unittest.TestCase):
     def test_graphs_put_text_in_as_text_and_name_their_source(self):
         graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
         self.assertNotIn("innerHTML", graphs)
-        self.assertIn(".insight .in-graphs { display: flex; flex-wrap: wrap;", graphs)  # under the words, from the left edge
+        self.assertIn(".insight .in-graph { flex: 1 1 min(440px, 100%);", graphs)  # over the whole width of the card
+        self.assertIn("new ResizeObserver(", graphs)  # drawn at the width it has, so its text keeps its size
         self.assertIn("graph.sources.flatMap((url, index) => [index ? \" · \" : \"\", source(url)])", graphs)
         self.assertTrue(re.search(r'addEventListener\("keydown"', graphs))
+
+    def test_a_figure_under_the_pointer_shows_beside_its_point_and_the_line_on_top_stays(self):
+        graphs = (self.charts / "insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn('tip.replaceChildren(dayOf(periods[index]), ...figures("div", periods[index]))', graphs)
+        self.assertNotIn("read.replaceChildren", graphs)
+        self.assertIn('if (event.pointerType === "mouse") closeOwn();', graphs)  # a tap keeps the box open when the finger lifts
+        self.assertIn('addEventListener("blur", closeOwn)', graphs)  # and a graph never closes the box of the next one
 
 
 if __name__ == "__main__":

@@ -1,12 +1,16 @@
 <style>
-  /* The small graphs and pies of a fact: under its words, from the left edge, side by side where there is room. */
-  .insight .in-graphs { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 6px 0 4px; }
-  .insight .in-graph { width: 100%; max-width: 420px; }
+  /* The graphs and pies of a fact: under its words, over the whole width. Two graphs share it where each still gets 440 pixels. */
+  .insight .in-graphs { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 6px 0 4px; }
+  .insight .in-graph { flex: 1 1 min(440px, 100%); min-width: 0; }
   .insight .in-graph-title { font-size: 12px; font-weight: 600; line-height: 1.35; }
   .insight .in-graph-read { display: flex; flex-wrap: wrap; gap: 0 12px; min-height: 18px; font-size: 12px; line-height: 1.5; color: var(--secondary); font-variant-numeric: tabular-nums; }
   .insight .in-graph-read strong { color: var(--ink); font-weight: 600; }
+  .insight .in-plot { position: relative; }
+  .insight .in-tip { position: absolute; z-index: 2; pointer-events: none; padding: 5px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+                     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); font-size: 12px; line-height: 1.45; color: var(--secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .insight .in-tip div { color: var(--ink); }
   .insight .in-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
-  .insight .in-graph svg { display: block; width: 100%; height: auto; touch-action: pan-y; border-radius: 4px; }
+  .insight .in-graph svg { display: block; width: 100%; touch-action: pan-y; border-radius: 4px; }
   .insight .in-graph svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .insight .in-graph text { font-size: 11px; fill: var(--secondary); font-variant-numeric: tabular-nums; }
   .insight .in-graph-note { font-size: 11px; line-height: 1.4; color: var(--secondary); }
@@ -16,10 +20,10 @@
   .insight .in-pie li { margin: 4px 0; }
 </style>
 <script>
-/* Draws the small graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. All text goes in as text. */
+/* Draws the graphs and pies. h makes an element, whenText writes a day, month or quarter, and source links an address. All text goes in as text. */
 window.insightGraphs = function (h, whenText, source, colors) {
   "use strict";
-  const MINUS = "−", WIDE = 360, HIGH = 132, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
+  const MINUS = "−", HIGH = 168, LEFT = 44, RIGHT = 8, TOP = 8, BOTTOM = 20;
   const svg = (tag, attributes, ...children) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -48,6 +52,11 @@ window.insightGraphs = function (h, whenText, source, colors) {
     return { marks, places: Math.max(0, Math.min(4, Math.ceil(-Math.log10(step) - 1e-9) + (step / power === 2.5 && power <= 1 ? 1 : 0))) };
   }
 
+  /* One box at a time shows the figures of a point. A tap keeps it open until the next tap elsewhere. */
+  let open = null;
+  const close = () => { if (open) open.hide(); open = null; };
+  document.addEventListener("pointerdown", (event) => { if (open && !open.picture.contains(event.target)) close(); });
+
   /* A graph with its title, unless that is the name of the row it stands in. */
   function draw(graph, rowName) {
     const bars = graph.kind === "bar", periods = [...new Set(graph.series.flatMap((one) => one.points.map((point) => point[0])))].sort();
@@ -56,66 +65,101 @@ window.insightGraphs = function (h, whenText, source, colors) {
     const { marks, places } = marksFor(bars ? Math.min(0, ...shown) : Math.min(...shown), bars ? Math.max(0, ...shown) : Math.max(...shown));
     const [bottom, top] = [marks[0], marks.at(-1)], inside = (value) => Math.max(bottom, Math.min(top, value));  /* a figure beyond the limits stops at the edge */
     const first = Math.floor(moment(periods[0])), last = bars || periods.at(-1).length === 4 ? Math.floor(moment(periods.at(-1))) + 1 : moment(periods.at(-1));
-    const x = (time) => LEFT + (time - first) / (last - first) * (WIDE - LEFT - RIGHT);
+    let wide = 360;  /* in pixels, until the page gives the graph its room */
+    const x = (time) => LEFT + (time - first) / (last - first) * (wide - LEFT - RIGHT);
     const y = (value) => TOP + (top - inside(value)) / (top - bottom) * (HIGH - TOP - BOTTOM);
-    const picture = svg("svg", { viewBox: `0 0 ${WIDE} ${HIGH}`, tabindex: 0, role: "img",
+    const picture = svg("svg", { height: HIGH, tabindex: 0, role: "img",
       "aria-label": `${graph.title}, ${when(periods[0])} to ${when(periods.at(-1))}. ${graph.series.map((one) => `${one.label}: ${amount(graph, one.points.at(-1)[1])} ${atTime(one.points.at(-1)[0])}`).join(". ")}. The arrow keys read each figure.` });
-    for (const mark of marks) picture.append(
-      svg("line", { x1: LEFT, x2: WIDE - RIGHT, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
-      svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, markText(mark, places, Math.max(...marks.map(Math.abs)) >= 10000)));
-    const middle = periods.every((period) => period.length === 4), every = Math.ceil((last - first) / 7);
-    for (let year = first; year < last - 0.2; year += every) picture.append(svg("text", { x: middle ? x(year + 0.5) : x(year), y: HIGH - 5, "text-anchor": "middle" }, String(year)));
+    /* Draws everything at the width the graph has, so its text keeps its size. */
+    function paint() {
+      picture.setAttribute("viewBox", `0 0 ${wide} ${HIGH}`);
+      picture.replaceChildren();
+      for (const mark of marks) picture.append(
+        svg("line", { x1: LEFT, x2: wide - RIGHT, y1: y(mark), y2: y(mark), stroke: mark === 0 ? "var(--baseline)" : "var(--grid)" }),
+        svg("text", { x: LEFT - 6, y: y(mark) + 4, "text-anchor": "end" }, markText(mark, places, Math.max(...marks.map(Math.abs)) >= 10000)));
+      const middle = periods.every((period) => period.length === 4), every = Math.ceil((last - first) * 44 / (wide - LEFT - RIGHT));
+      for (let year = first; year < last - 0.2; year += every) picture.append(svg("text", { x: middle ? x(year + 0.5) : x(year), y: HIGH - 5, "text-anchor": "middle" }, String(year)));
+      if (bars) {
+        const slot = (x(last) - x(first)) / ((last - first) * (periods[0].length === 4 ? 1 : periods[0].includes("Q") ? 4 : 12)), thick = Math.max(1, Math.min(24, slot - 2));
+        for (const [period, value] of graph.series[0].points) picture.append(svg("rect", { x: x(moment(period)) - thick / 2, width: thick, y: Math.min(y(value), y(0)),
+          height: Math.max(1, Math.abs(y(value) - y(0))), rx: Math.min(3, thick / 3), fill: colors[0] }));
+      } else graph.series.forEach((one, at) => {
+        const path = (points) => points.map(([period, value], index) => (index ? (graph.kind === "step" ? `H${x(moment(period))}V` : `L${x(moment(period))} `) : `M${x(moment(period))} `) + y(value)).join("");
+        const split = graph.forecast_from ? one.points.findIndex(([period]) => period >= graph.forecast_from) : -1;
+        const stroke = { fill: "none", stroke: colors[at], "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" };
+        picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
+        if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
+      });
+      picture.append(guide, ...(bars ? [] : dots));
+      mark(at);
+    }
 
-    if (bars) {
-      const slot = (x(last) - x(first)) / ((last - first) * (periods[0].length === 4 ? 1 : periods[0].includes("Q") ? 4 : 12)), wide = Math.max(1, Math.min(24, slot - 2));
-      for (const [period, value] of graph.series[0].points) picture.append(svg("rect", { x: x(moment(period)) - wide / 2, width: wide, y: Math.min(y(value), y(0)),
-        height: Math.max(1, Math.abs(y(value) - y(0))), rx: Math.min(3, wide / 3), fill: colors[0] }));
-    } else graph.series.forEach((one, at) => {
-      const path = (points) => points.map(([period, value], index) => (index ? (graph.kind === "step" ? `H${x(moment(period))}V` : `L${x(moment(period))} `) : `M${x(moment(period))} `) + y(value)).join("");
-      const split = graph.forecast_from ? one.points.findIndex(([period]) => period >= graph.forecast_from) : -1;
-      const stroke = { fill: "none", stroke: colors[at], "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" };
-      picture.append(svg("path", { d: path(split > 0 ? one.points.slice(0, split) : one.points), ...stroke }));
-      if (split > 0) picture.append(svg("path", { d: path(one.points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));
-    });
-
-    /* The line above the graph gives the newest figure, or the one under the pointer. */
-    const lookup = graph.series.map((one) => new Map(one.points)), read = h("div", { class: "in-graph-read", "aria-live": "polite" });
+    /* The line above the graph gives the newest figure. A box beside the point gives the one under the pointer. */
+    const lookup = graph.series.map((one) => new Map(one.points)), newest = graph.forecast_from ? Math.max(0, periods.indexOf(graph.forecast_from)) : periods.length - 1;
+    const dayOf = (period) => when(period) + (graph.forecast_from && period >= graph.forecast_from ? ", forecast" : "");
+    const figures = (tag, period) => graph.series.map((one, place) => h(tag, {},
+      graph.series.length > 1 ? [h("span", { class: "in-key", style: `background: ${colors[place]}` }), one.label + " "] : null,
+      h("strong", {}, lookup[place].has(period) ? amount(graph, lookup[place].get(period)) : "no figure")));
+    const read = h("div", { class: "in-graph-read" }, h("span", {}, dayOf(periods[newest])), ...figures("span", periods[newest]));
     const guide = svg("line", { y1: TOP, y2: HIGH - BOTTOM, stroke: "var(--secondary)", "stroke-width": 1, visibility: "hidden" });
     const dots = graph.series.map((_, at) => svg("circle", { r: 4, fill: colors[at], stroke: "var(--surface)", "stroke-width": 2 }));
-    picture.append(guide, ...(bars ? [] : dots));
-    const newest = graph.forecast_from ? Math.max(0, periods.indexOf(graph.forecast_from)) : periods.length - 1;
+    const tip = h("div", { class: "in-tip", "aria-live": "polite", hidden: "" }), plot = h("div", { class: "in-plot" }, picture, tip);
     let at = newest;
-    function show(index, pointed) {
+    function mark(index) {
       at = index;
-      const period = periods[index], time = x(moment(period));
-      read.replaceChildren(h("span", {}, when(period) + (graph.forecast_from && period >= graph.forecast_from ? ", forecast" : "")), ...graph.series.map((one, place) => h("span", {},
-        graph.series.length > 1 ? [h("span", { class: "in-key", style: `background: ${colors[place]}` }), one.label + " "] : null,
-        h("strong", {}, lookup[place].has(period) ? amount(graph, lookup[place].get(period)) : "no figure"))));
+      const time = x(moment(periods[index])), heights = [];
       guide.setAttribute("x1", time); guide.setAttribute("x2", time);
-      guide.setAttribute("visibility", pointed ? "visible" : "hidden");
       dots.forEach((dot, place) => {
-        const value = lookup[place].get(period);
+        const value = lookup[place].get(periods[index]);
         dot.setAttribute("visibility", value === undefined ? "hidden" : "visible");
-        if (value !== undefined) { dot.setAttribute("cx", time); dot.setAttribute("cy", y(value)); }
+        if (value !== undefined) { dot.setAttribute("cx", time); dot.setAttribute("cy", y(value)); heights.push(y(value)); }
       });
+      return [time, heights.reduce((sum, height) => sum + height, 0) / heights.length];
+    }
+    /* The box stands right of the point, or left of it, or above it where neither side has room. */
+    function show(index) {
+      if (open && open.picture !== picture) close();
+      open = { picture, hide };
+      const [left, top] = mark(index);
+      guide.setAttribute("visibility", "visible");
+      tip.replaceChildren(dayOf(periods[index]), ...figures("div", periods[index]));
+      tip.hidden = false;
+      const [across, high] = [tip.offsetWidth, tip.offsetHeight], beside = left + 12 + across <= wide ? left + 12 : left - 12 - across >= 0 ? left - 12 - across : null;
+      tip.style.left = `${beside ?? Math.max(0, Math.min(wide - across, left - across / 2))}px`;
+      tip.style.top = `${beside === null ? top - high - 12 : top - high / 2}px`;
+    }
+    function hide() {
+      tip.hidden = true;
+      guide.setAttribute("visibility", "hidden");
+      mark(newest);
     }
     const nearest = (event) => {
-      const box = picture.getBoundingClientRect(), place = (event.clientX - box.left) / box.width * WIDE;
+      const box = picture.getBoundingClientRect(), place = (event.clientX - box.left) / box.width * wide;
       return periods.reduce((best, period, index) => Math.abs(x(moment(period)) - place) < Math.abs(x(moment(periods[best])) - place) ? index : best, 0);
     };
-    for (const name of ["pointermove", "pointerdown"]) picture.addEventListener(name, (event) => show(nearest(event), true));
-    for (const name of ["pointerleave", "blur"]) picture.addEventListener(name, () => show(newest, false));
+    for (const name of ["pointermove", "pointerdown"]) picture.addEventListener(name, (event) => show(nearest(event)));
+    const closeOwn = () => { if (open && open.picture === picture) close(); };  /* a tap on another graph opens its box before this one loses the focus */
+    picture.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") closeOwn(); });
+    picture.addEventListener("blur", closeOwn);
     picture.addEventListener("keydown", (event) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (event.key === "Escape") closeOwn();
       if (!step) return;
       event.preventDefault();
-      show(Math.max(0, Math.min(periods.length - 1, at + step)), true);
+      show(Math.max(0, Math.min(periods.length - 1, at + step)));
     });
-    show(newest, false);
+    paint();
+    new ResizeObserver(([{ contentRect }]) => {
+      const room = Math.round(contentRect.width);
+      if (!room || room === wide) return;  /* no room while its area is hidden */
+      wide = room;
+      closeOwn();
+      paint();
+    }).observe(plot);
     const off = graph.series.flatMap((one) => one.points).filter(([, value]) => value !== inside(value)).sort((one, other) => one[1] - other[1]);
     const ends = off.length ? [off[0], off.at(-1)].filter((point, index, list) => list.indexOf(point) === index).map(([period, value]) => `${amount(graph, value)} ${atTime(period)}`).join(" and ") : "";
     const note = [graph.note, off.length ? `${off.length === 1 ? "One figure runs" : `${off.length} figures run`} off the graph${off.length > 2 ? ", the furthest" : ":"} ${ends}.` : null].filter(Boolean).join(" ");
-    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), read, picture,
+    return h("div", { class: "in-graph" }, graph.title === rowName ? null : h("div", { class: "in-graph-title" }, graph.title), read, plot,
       h("div", { class: "in-graph-note" }, note ? note + " " : "", ...graph.sources.flatMap((url, index) => [index ? " · " : "", source(url)])));
   }
 
