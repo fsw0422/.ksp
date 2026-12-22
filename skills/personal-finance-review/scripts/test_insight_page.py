@@ -57,6 +57,7 @@ class InsightPageTests(unittest.TestCase):
         cards = re.findall(r'<(section|details) class="card([^"]*)"([^>]*)>\s*(<summary><h2)?', view)
         self.assertEqual([(tag, "in-fold" in names, bool(title)) for tag, names, _, title in cards], [("section", False, False)] + [("details", True, True)] * 6)
         self.assertTrue(all(more.endswith(" open") for _, _, more, _ in cards[1:]))
+        self.assertIn("<h2>Ranking</h2>", view)  # the years stand on the buttons at the top, not in the titles
         self.assertRegex(view, r'id="in-ranking-sub"></p>\s*<details class="in-method">\s*<summary class="in-status">How the ranking works')
         self.assertIn('<details class="card in-fold" id="long-run"', (CHARTS / "comparison_page.html").read_text(encoding="utf-8"))
 

@@ -163,7 +163,7 @@
     <details class="in-review"><summary id="in-review-title"></summary><ul class="in-list" id="in-review"></ul></details>
   </section>
   <details class="card in-fold" aria-label="Ranking" open>
-    <summary><h2 id="in-ranking-title"></h2></summary>
+    <summary><h2>Ranking</h2></summary>
     <p class="in-sub" id="in-ranking-sub"></p>
     <details class="in-method">
       <summary class="in-status">How the ranking works, and its limits</summary>
@@ -177,7 +177,7 @@
     <p class="in-note">Tap a kind to see how its score is built. A score measures how well a kind fits the scenarios, not what it will earn.</p>
   </details>
   <details class="card in-fold" aria-label="Scenarios" open>
-    <summary><h2 id="in-scenarios-title"></h2></summary>
+    <summary><h2>Scenarios and their odds</h2></summary>
     <p class="in-sub">The odds are judgment, not measurement. They add up to 100. They change only in a review, or by the agreed move of a crossed line.</p>
     <p class="in-note" id="in-moves" hidden></p>
     <div id="in-scenarios"></div>
@@ -376,7 +376,6 @@ window.drawInsight = function (insight) {
   const rated = (word, tone) => h("span", { class: "in-tag", "data-tone": "", style: `--tone: ${tone}` }, word);
 
   function drawRanking() {
-    $("in-ranking-title").textContent = `Ranking for the next ${horizon.years} years`;
     const weight = Number(horizon.price_weight);
     $("in-ranking-sub").textContent = `Each scenario's odds times how the kind does in it, from ${MINUS}2 to +2. Then today's price: ${weight.toFixed(2)} off `
       + `when it is expensive, ${(2 * weight).toFixed(2)} off when very expensive, and the same added when cheap.`;
@@ -402,7 +401,6 @@ window.drawInsight = function (insight) {
   }
 
   function drawScenarios() {
-    $("in-scenarios-title").textContent = `Scenarios and their odds, ${horizon.years} years`;
     $("in-scenarios").replaceChildren(...insight.scenarios.map((scenario) => h("div", { class: "in-scenario" },
       h("div", { class: "in-scenario-top" }, h("span", {}, scenario.label), h("span", {}, horizon.odds[scenario.id] + "%",
         horizon.base_odds && horizon.base_odds[scenario.id] !== horizon.odds[scenario.id] ? h("span", { class: "in-small" }, `${horizon.base_odds[scenario.id]}% as reviewed`) : null)),
