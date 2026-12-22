@@ -95,6 +95,7 @@ Two facts, because two different things are counted, both labeled "Central banks
 - **In the value:** the net tonnes and their month or quarter, the biggest buyers and sellers of the year so far, and for the estimate how much of it was reported.
 - **Check the year.** News sites mix up the same quarter of two years. On 21 Dec 2026 one gave 220 tonnes for a quarter whose report says 321; the lower figure was a year old.
 - **When the page has a new date but no new month,** because the article is not out yet, leave `release_taken` as it is: the next weekday looks again. When it was only a correction, set `release_taken` and keep the month.
+- **What each country holds** is a third fact, "Gold held by country", from the IMF's data, with the graph `gold_by_country`. `fact_history.py` fetches it. For most countries, its change over the year equals the Council's count, such as 140 tonnes for Poland to October 2026. Turkey's doesn't, since it includes gold of its commercial banks, and Russia's data ends in November 2025.
 - **It moves no odds by itself.** Banks may buy out of fear of inflation, war or sanctions, or to hold fewer dollars, so it points to no single scenario.
 
 ## Sites that refuse a shell

@@ -47,6 +47,7 @@ The page doesn't say again in words what the graph above them shows. So split th
 | `dollar_index` | The Fed's broad index at each month's end | Federal Reserve (H.10) |
 | `euro_dollar` | At each month's end | ECB |
 | `gold`, `gas` | An ounce, and a megawatt-hour of European gas, in euros | The World Bank's monthly dollar prices, at the ECB's average rate |
+| `gold_by_country` | The gold each central bank reports, in tonnes, at each quarter's end and in the newest month: one small graph for each holder of 100 tonnes or more | IMF (International Liquidity). `history/gold.py` holds the countries' names: a new holder needs its name there |
 | `bitcoin` | In euros, the last week of each month | Kraken, whose euro prices go back to 2013 |
 | `world` | World growth and inflation by year, with the forecast dotted | IMF |
 
@@ -74,5 +75,6 @@ A fact about how a whole is split may carry a `pie`: `{"title": "On 30 June 2030
 
 - A graph has no figures or color key around it. Moving over it, tapping it, or the arrow keys on it show a point's day and figures in a small box beside it, with each series' color and name.
 - **No title that repeats the topic's name.** The only graph of a topic shows no title. Its `measure` says what the name leaves out, such as "Against a year before.", and starts the note below. Without a `measure`, such as when the topic is "The big AI builders", the graph keeps its title. In a topic with several graphs, each has a short title that tells them apart, such as "Debt, in percent of GDP".
+- **Many countries get one small graph each** (`kind` `panels`), never one graph with many lines. Each has its own scale from zero, so a flat line means nothing changed. The biggest 20 show, the others open on a click.
 - Two series share a graph only when they have the same unit. The axis starts at zero for bars only.
 - A figure far outside the others, such as growth in the spring of 2020, runs off the graph, and the note below names it with its value (`limits`).

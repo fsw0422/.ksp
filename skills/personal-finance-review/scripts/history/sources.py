@@ -10,7 +10,7 @@ from longrun.sources import WORLD_BANK_PAGE, sheet_rows, world_bank_file
 from valuation.sources import BLS, get
 from watch.series import bls_series, over_a_year
 
-from . import read
+from . import gold, read
 
 YEARS = 11  # full years before this one, so every graph shows more than ten
 RARELY = 5  # days a saved copy of a big file that changes once a month or less stays good enough
@@ -38,14 +38,16 @@ BUILDERS = {"0001018724": "PaymentsToAcquireProductiveAssets",  # Amazon, then A
             **{number: "PaymentsToAcquirePropertyPlantAndEquipment" for number in ("0001652044", "0000789019", "0001326801", "0001341439")}}
 IMF = "https://www.imf.org/external/datamapper/api/v1/{}/WEOWORLD"
 IMF_PAGE = "https://www.imf.org/external/datamapper/{}@WEO/WEOWORLD"
+IMF_GOLD = "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IL/.RGV_REVS.FTO.M?startPeriod={}-01&detail=dataonly"
+IMF_GOLD_PAGE = "https://data.imf.org/en/datasets/IMF.STA:IL"
 BITCOIN = "https://api.kraken.com/0/public/OHLC?pair=XBTEUR&interval=10080"
 BITCOIN_PAGE = "https://www.kraken.com/prices/bitcoin"
 
 
-def text(url, body=None):
+def text(url, body=None, **wanted):
     for attempt in (1, 2):  # a statistics server sometimes times out once, then answers
         try:
-            return get(url, body).decode("utf-8-sig", "replace")
+            return get(url, body, **wanted).decode("utf-8-sig", "replace")
         except OSError as exc:
             failed = exc
     raise failed
@@ -198,11 +200,20 @@ def bitcoin(start, today):
     return {"bitcoin": graph("One bitcoin in euros", [BITCOIN_PAGE], [("Bitcoin", rows)], prefix="€", places=0, measure="The price of one bitcoin in euros.", note="The last week of each month, at Kraken.")}
 
 
+def gold_by_country(start, today):
+    series = gold.holders(gold.reported(text(IMF_GOLD.format(start), accept="application/xml")))
+    behind = gold.late(series)
+    note = ("As each central bank reports it to the IMF, so gold bought in secret is missing. Each graph has its own scale, from zero. China's jump in 2015 is gold bought over six years and "
+            "reported at once. Turkey's includes gold of its commercial banks." + (f" Last reports long ago: {behind}." if behind else ""))
+    return {"gold_by_country": graph("Gold held by country", [IMF_GOLD_PAGE], series, "panels", suffix=" tonnes", places=0, shown=gold.SHOWN, note=note)}
+
+
 # Which source gives which graphs.
 SOURCES = {euro_inflation: ("euro_inflation",), euro_growth: ("euro_growth",), euro_unemployment: ("euro_unemployment",), france: ("france_debt", "france_deficit"),
            spreads: ("france_spread", "italy_spread"), ecb_rate: ("ecb_rate",), ecb_assets: ("ecb_assets",), euro_dollar: ("euro_dollar",), us_yield: ("us_yield",), us_real_yield: ("us_real_yield",),
            dollar_index: ("dollar_index",), fed_rate: ("fed_rate",), fed_assets: ("fed_assets",), us_deficit: ("us_deficit",), us_output: ("us_growth", "us_debt"),
-           us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_jobs"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",), bitcoin: ("bitcoin",)}
+           us_prices_and_jobs: ("us_inflation", "us_unemployment", "us_jobs"), ai_spending: ("ai_spending",), world_bank: ("gold", "gas"), imf: ("world",),
+           gold_by_country: ("gold_by_country",), bitcoin: ("bitcoin",)}
 BIG_FILES = (us_output, world_bank)  # 35 MB and 0.6 MB
 KNOWN = sorted(name for names in SOURCES.values() for name in names)
 

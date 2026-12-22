@@ -41,8 +41,8 @@ def trust():
     return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
-def get(url, body=None):
-    request = Request(url, data=body, headers={"User-Agent": AGENT, "Accept": "application/json, */*", **({"Content-Type": "application/json"} if body else {})})
+def get(url, body=None, accept="application/json, */*"):
+    request = Request(url, data=body, headers={"User-Agent": AGENT, "Accept": accept, **({"Content-Type": "application/json"} if body else {})})
     with urlopen(request, timeout=90, context=trust()) as response:
         return response.read()
 
