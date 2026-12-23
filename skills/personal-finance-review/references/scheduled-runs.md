@@ -23,7 +23,7 @@ Every number in the examples here is made up.
 ## Rules for a run with no one watching
 
 - **Read only.** The run never trades, moves money, sends a message or changes a setting. At a broker it only reads what the screen shows.
-- **It never opens the broker's app.** The holdings and cash of the last export are taken as unchanged. After a trade, the user says so and signs in for a new export, in a session; a run never signs in or asks for a password or a code.
+- **It never opens the broker's app.** The holdings and cash of the last export are taken as unchanged, plus the money in or out that the user told a session about. After a trade, the user says so and signs in for a new export, in a session; a run never signs in or asks for a password or a code.
 - **Each part stands alone.** A part that fails keeps its last saved result on the page, and the other parts go on. The report says which part failed and why.
 - **Nothing personal goes out.** A fetch or a search names public things only, such as a fund's ISIN or "eurozone inflation", never a name, a holding's size or an amount.
 - **Only a private page.** Update the artifact only while it is visible to its owner alone, with its live version as the base. If it is shared with anyone else, do not update it; say so and ask.
@@ -91,6 +91,14 @@ The result says how its newest value was made, in `valuation_basis`, and the pag
 Your gain line is dotted after the last export's day, since the next export can still change that part. Each account's pie says the same under it, since its title names the newer day.
 
 **Why unchanged:** an investor who trades rarely changes holdings a few times a year, and says when. Reading the broker's app every morning would need a sign-in each time, since the app signs out by itself. Cash still moves with transfers and interest, which the note says.
+
+**When the user says that money went in or out,** such as "I added 500 today", no export is needed. In a session, add it to `actual.stated_bookings` in the base input, then value with `--date` set to its day:
+
+```json
+"stated_bookings": [{"date": "2030-12-19", "account": "main_broker", "type": "deposit", "amount": "500", "id": "user:2030-12-19:1", "source": "The user, 19 Dec 2030"}]
+```
+
+Every later run adds it by itself, and the note on the page names it. When a new export is brought in, leave out the bookings it covers. A trade still needs a new export.
 
 **Reading the broker's app, only in a session.** A scheduled run never does this. When the user has signed in and asks for today's exact figures without a new export, open the broker's web app in a new tab of the app's browser and read, without clicking anything that changes something:
 
