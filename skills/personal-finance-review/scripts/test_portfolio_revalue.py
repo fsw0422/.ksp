@@ -105,44 +105,6 @@ class EstimateTests(unittest.TestCase):
             self.assertIn(message, str(raised.exception))
 
 
-class StatedTests(unittest.TestCase):
-    """Money in or out that the user told us about since the export."""
-
-    def told(self, *bookings, **options):
-        data = saved()
-        data["actual"]["declared_closing_cash"] = {"broker": {"amount": "100", "evidence": "independent", "source": "App"}}
-        data["actual"]["stated_bookings"] = list(bookings)
-        return revalue(data, fetched(), Path("."), **options)
-
-    def test_a_deposit_adds_cash_on_every_side_and_no_gain(self):
-        result, plain = (compare(self.told(*bookings, day="2024-03-05"), Path(".")) for bookings in ([deposit("2024-03-05", "300")], []))
-        for side in ("actual_value", "benchmark_value"):
-            self.assertEqual(float(result["views"]["before_tax"][side]) - float(plain["views"]["before_tax"][side]), 300)
-        gains = [float(found["actual"]["value"]) - float(found["actual"]["net_external"]) for found in (result, plain)]
-        self.assertEqual(gains[0], gains[1])
-        check, = [item for item in result["checks"] if item["id"] == "closing-cash-broker"]
-        self.assertEqual((check["status"], check["difference"]), ("explained", "0.00"))
-
-    def test_the_page_says_that_it_is_your_word(self):
-        result = compare(self.told(deposit("2024-03-05", "300"), day="2024-03-05"), Path("."))
-        self.assertEqual((result["valuation_basis"]["prices_as_of"], result["valuation_basis"]["ledger_through"]), ("2024-03-04", "2024-01-02"))
-        self.assertIn("Added as you said: EUR 300.00 in on 5 Mar 2024. Other transfers", basis_notes(result)[0])
-
-    def test_it_waits_for_its_day_and_goes_once_the_export_has_it(self):
-        for when in ("2024-03-05", "2024-01-02"):
-            new = self.told(deposit(when, "300"))
-            self.assertEqual((len(new["actual"]["events"]), "stated" in new["valuation_basis"]), (2, False))
-
-    def test_a_trade_needs_an_export(self):
-        with self.assertRaises(InputError) as raised:
-            self.told(trade("2024-03-01", "buy", "FUND", "2", "-50"))
-        self.assertIn("A trade needs a new export", str(raised.exception))
-
-    def test_what_the_app_shows_replaces_what_was_said(self):
-        new = self.told(deposit("2024-03-01", "300"), observed=observed())
-        self.assertEqual(sum(1 for event in new["actual"]["events"] if event.get("provisional")), 1)
-
-
 class ObservedTests(unittest.TestCase):
     def test_what_the_app_shows_goes_in_with_the_bookings_since_the_export(self):
         new = revalue(saved(), fetched(), Path("."), observed=observed())

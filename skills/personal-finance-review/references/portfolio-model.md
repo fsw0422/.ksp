@@ -42,7 +42,6 @@ Other `actual` fields:
 - `valuation_prices`: `price`, `category`, `tax_class` and `label` for each held asset. A held asset without a price is an error, never zero.
 - `taxes_outside_portfolio`: `year`, `taxable_income` or `assessed_tax`, and `withheld_in_portfolio`. These are taxes paid or refunded through tax returns. Add `paid_on`, the day it was paid, for the month-end series.
 - `declared_closing_cash`: an observed balance per account, with `evidence`.
-- `stated_bookings`: money in or out since the last export that the user told you about, as `deposit` and `withdrawal` events. `revalue` adds them; see "Between two exports".
 - `vorabpauschale_checks`: an asset, its price series and `tax_class`, to compare with recorded Vorabpauschale tax.
 - `liquidation_refund_cap`: the tax already withheld this year, which limits a refund in the sell-today view.
 - `check_explanations`: an explanation, by check ID, for a `review`, `arithmetic_only` or `cannot_verify` result.
@@ -153,7 +152,6 @@ A broker export is a day's truth. To show a newer day without a new export, valu
 - **`quotes`** fetches the closes of each holding in `valuation_prices` and of each benchmark fund, from shortly before `valuation_date` to today: a fund by its ISIN, a coin by its pair in the input's currency, such as `BTCEUR`. Exit code 3 means that one could not be fetched.
 - **`revalue`** writes a copy of the input valued on the newest day that every price reaches, or on `--date`. It sets each holding's price with its source, adds the month ends between to `price_history`, and continues each benchmark's price series by its new trading days. It leaves the saved input as it was.
 - **It refuses** when a price is missing, when the prices are in another currency, when they end no later than the input, and when a new series differs from the saved one on the same day by more than 5% for a holding or 1% for a benchmark fund.
-- **`actual.stated_bookings`** in the saved input adds money that the user said went in or out since the export, once the valuation day reaches its date. It goes to both sides on that day, so it changes the value and no gain. `valuation_basis.stated` lists it, the page names it, and the closing-cash check is `explained`, not `matched`, since it stands on the user's word. The export that covers its date replaces it. A trade is refused: it needs a new export. To show one on the day itself, before that day's closes exist, pass `--date` with that day.
 - **`--observed`** takes what the broker's app shows instead: cash by account, each holding's quantity and value, and the bookings since the export as events. The events get `provisional: true`, the cash becomes the `declared_closing_cash`, and each holding's price is its value divided by its quantity. Nothing is written unless the result then matches the app's cash and quantities.
 
 The new input carries `valuation_basis`, and the result repeats it:

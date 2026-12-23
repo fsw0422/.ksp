@@ -1,8 +1,7 @@
 """Value a saved comparison input on a newer day, between two broker exports.
 
 By default this is an estimate: the ledger still ends at the last export, and only the prices are new, so whatever
-happened since (a trade, a deposit, interest) is missing, except the money in or out that the user told us about,
-`actual.stated_bookings`. With what the broker's app shows, it is as the broker has
+happened since (a trade, a deposit, interest) is missing. With what the broker's app shows, it is as the broker has
 it: the bookings read from the app since the export are added as provisional, and the result must then match the
 app's cash and positions. Either way the result says which it is, in `valuation_basis`.
 """
@@ -88,25 +87,6 @@ def observe(model, observed, held):
     return read_on, {"kind": "observed", "read_on": str(read_on), "source": source, "provisional": len(new)}
 
 
-def add_stated(actual, day):
-    """Book the money in or out that the user told us about since the export, up to the day. The export that has it
-    replaces it. The account's cash is then the export's plus the user's word, so its check says so."""
-    end, added = ledger_end(actual["events"]), []
-    for event in actual.get("stated_bookings") or []:
-        if event.get("type") not in {"deposit", "withdrawal"}:
-            raise InputError(f"actual.stated_bookings: {event.get('type')} is not money in or out. A trade needs a new export")
-        if str(end) < event["date"] <= str(day):
-            added.append({**event, "provisional": True})
-    actual["events"] += added
-    for account in sorted({event["account"] for event in added}):
-        total = sum(dec(event["amount"], "stated_bookings.amount") for event in added if event["account"] == account)
-        cash = (actual.get("declared_closing_cash") or {}).get(account)
-        if cash:
-            cash.update({"amount": str(dec(cash["amount"], "declared cash") + total), "evidence": "stated", "source": f"{cash.get('source')}, plus what the user said since"})
-            actual.setdefault("check_explanations", {})[f"closing-cash-{account}"] = f"The last export's cash, plus {total} that the user said moved since. The next export checks it."
-    return [{key: event[key] for key in ("date", "account", "amount")} for event in added]
-
-
 def revalue(model, fetched, base_dir, day=None, observed=None):
     """A copy of the model valued on a newer day. `fetched` is what quotes.fetch() wrote; `observed`, what the app shows."""
     model = copy.deepcopy(model)
@@ -139,11 +119,8 @@ def revalue(model, fetched, base_dir, day=None, observed=None):
         saved = PriceSeries.load(f"prices of {asset}", spec["prices"], base_dir).latest(old)
         continues(asset, quotes[asset]["rows"], *(saved or (old, None)), FUND_TOLERANCE)
         spec["prices"] = {**spec["prices"], "points": added_points(spec["prices"], quotes[asset]["rows"], trading_days(quotes[asset]["rows"], old, day))}
-    stated = add_stated(actual, day) if observed is None else []  # the app's own bookings have them already
-    newest = max((quotes[asset]["rows"][-1]["date"] for asset in assets_of(model)), default=str(day))
     model["valuation_date"] = str(day)
-    model["valuation_basis"] = {**basis, "ledger_through": ledger_end(actual["events"]), "prices_as_of": min(str(day), newest), "valued_before": str(old),
-                                **({"stated": stated} if stated else {})}
+    model["valuation_basis"] = {**basis, "ledger_through": ledger_end(actual["events"]), "prices_as_of": str(day), "valued_before": str(old)}
     return model
 
 
