@@ -10,6 +10,8 @@ from . import style
 
 HUES = {"sp500": "red", "gold": "yellow"}
 MINUS = "−"
+CAUTION = ("A rule picks these 12 months, not a person. What was happening then isn't proof of the cause, "
+           "and a similar event doesn't always move prices the same way.")
 PAST = "Past results over one period, not a forecast. The month it starts decides much of the result, as the 10-year stretches show."
 NOTES = ("The S&P 500 is the US market alone, with each month's dividends put back in, before any tax on them. Both prices are a month's average.",
          "Governments held gold near $35 an ounce until 1971, so 1970 is a low start for gold.",
@@ -101,10 +103,11 @@ def long_run_data(result):
         "title": f"S&P 500 and gold since {since}",
         "since": since,
         "subtitle": f"Each line's value against its own at the end of {start}, in dollars, month by month to {end}, with dividends: 2× is doubled. "
-                    "Before tax and fund costs. The numbers mark the strongest and weakest 12 months, each with a note in the list.",
+                    "Before tax and fund costs. The numbers mark the strongest and weakest 12 months: point at one, or tap it, to see what was happening then.",
         "months": result["months"],
         "series": [{**named(line), "id": line["id"], "values": line["values"],
                     "legend": f"{line['label']}, {percent(found[line['id']]['per_year'])} a year"} for line in lines],
+        "caution": CAUTION,
         "before": before_text(result.get("before"), since),
         "head": ["", *map(named, lines)],
         "rows": figures([found[line["id"]] for line in lines]),

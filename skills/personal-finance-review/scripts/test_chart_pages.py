@@ -264,7 +264,7 @@ class ComparisonPageTests(unittest.TestCase):
             self.assertIn("legendKey(legend, ", script)
             self.assertIn("chooseByMouse(hit, ", script)
         self.assertIn('showChosen("lines", groups, dots, keys, guide);\n}', lines, "a redraw keeps the chosen line")
-        self.assertIn("  show();\n}", long_run, "a redraw keeps the chosen line, its numbers and its rows")
+        self.assertIn("  show();\n}", long_run, "a redraw keeps the chosen line and its numbers")
         self.assertIn("svg .faded { opacity: 0.22; }", page)
         self.assertEqual(page.count('<p class="hint">Click a line or its name to show it in full color. Click it again to show all.</p>'), 2)
         self.assertIn("if (at !== null) front.before(groups[at]);", page, "the chosen line is drawn over the others")

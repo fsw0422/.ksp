@@ -234,7 +234,7 @@ class CardTests(unittest.TestCase):
         with self.assertRaisesRegex(InputError, "of an earlier version; run long_run.py build again"):
             long_run_data({"kind": "long_run", "views": []})
 
-    def test_a_numbered_row_has_its_change_its_months_and_its_note_or_says_it_has_none(self):
+    def test_a_number_has_its_change_its_months_and_its_note_or_says_it_has_none(self):
         found = build(series(stocks_step=1.0, gold_step=1.02))
         rows = long_run_data(found)["moves"]
         self.assertEqual([row["number"] for row in rows], [1, 2, 3, 4])
@@ -250,7 +250,7 @@ class CardTests(unittest.TestCase):
         self.assertEqual(before_text({**fall, "back": None}, 1970), "Before 1970, US stocks fell 75% from 1911 to 1913.")
         self.assertIsNone(long_run_data(build(series()))["before"])
         page = (Path(__file__).parent / "charts/comparison_page.html").read_text(encoding="utf-8")
-        self.assertIn('<svg id="long-lines" class="long-lines" role="img"></svg>\n    <p class="note" id="long-before" hidden></p>', page, "right under the graph")
+        self.assertIn('<div class="long-plot"><svg id="long-lines" class="long-lines" role="group"></svg></div>\n    <p class="note" id="long-before" hidden></p>', page, "right under the graph")
 
     def test_a_fall_is_written_with_a_minus_sign_and_its_months(self):
         falling = series(stocks_step=0.99)
@@ -273,7 +273,10 @@ class CardTests(unittest.TestCase):
         self.assertIn('<ul class="note long-sources" id="long-sources"></ul>', html, "one source on each line")
         self.assertNotIn("long-views", html, "one start, so no switch")
         self.assertNotIn("long-monthly", html, "no made-up investment, only the lines")
-        self.assertIn('<ol class="long-moves" id="long-moves"></ol>', html)
+        self.assertNotIn("long-moves", html, "what was happening stands in each number's box, not in a list")
+        self.assertIn("explain(mark, move, [x(middle), height]);", html)
+        self.assertIn('mark.addEventListener("click"', html, "a phone has no hover, so a tap opens the box")
+        self.assertIn("isn't proof of the cause", comparison_page_data(comparison, long_run=result)["long_run"]["caution"])
         self.assertIn('aria-label="Scenarios"', (Path(__file__).parent / "charts/insight_view.html").read_text(encoding="utf-8"), "the card goes after this one on a page with an Insight tab")
         self.assertIn(".long-table th:first-child, .long-table td:first-child { position: sticky; left: 0;", html, "the figures' names stay in place on a phone")
 
