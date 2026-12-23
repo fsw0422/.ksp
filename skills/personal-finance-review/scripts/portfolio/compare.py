@@ -8,6 +8,7 @@ from . import forecast
 from .common import D, ZERO, InputError, money, parse_day, xirr
 from .german_tax import GermanTax
 from .groups import gain_by_group, shown_parts
+from .held import other_assets
 from .report import serialize_actual, serialize_benchmark, serialize_view
 from .series import ValueHistory, month_end_series, month_ends
 from .yearly import by_year, returns
@@ -230,6 +231,7 @@ def compare(model, base_dir, tax_mode=None):
     by_group["years"], year_misses = by_year(portfolio, history, reference, final, basis, actual["outside"], series["rows"], flows, assessed)
     scenarios = run_scenarios(model, actual, taxed or untaxed, mode, currency, end)
     explanations = (model.get("actual") or {}).get("check_explanations") or {}
+    owned = other_assets(model.get("actual") or {})
     if others:
         by_group["others_gain"] = {key: value["gain"] for key, value in series["rows"][-1]["others"].items()}
     found = explain(identity_checks(actual, untaxed, taxed, flows, others) + [group_check(by_group), year_check(year_misses), held_check(actual)] + cash_checks(actual), explanations)
@@ -238,7 +240,7 @@ def compare(model, base_dir, tax_mode=None):
         "period": {"start": str(start), "valuation_date": str(end)}, "tax_mode": mode,
         **({"valuation_basis": model["valuation_basis"]} if isinstance(model.get("valuation_basis"), dict) else {}),
         "tax_rules": benchmark_tax.describe() if benchmark_tax else None,
-        "actual": serialize_actual(actual), "benchmark_before_tax": serialize_benchmark(untaxed),
+        "actual": {**serialize_actual(actual), **({"other_assets": owned} if owned else {})}, "benchmark_before_tax": serialize_benchmark(untaxed),
         "benchmark_after_tax": serialize_benchmark(taxed) if taxed else None,
         "benchmark_tax_by_year": benchmark_tax.year_rows(end.year) if benchmark_tax else None,
         **({"other_benchmarks": describe_others(others, actual["net_external"])} if others else {}),

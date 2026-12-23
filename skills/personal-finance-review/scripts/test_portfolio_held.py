@@ -2,6 +2,7 @@
 
 import unittest
 
+from portfolio.common import InputError
 from portfolio.compare import compare
 from portfolio_fixtures import deposit, model, trade
 
@@ -40,6 +41,19 @@ class HeldByAccountTests(unittest.TestCase):
         self.assertEqual(broker["kinds"][0]["items"], [{"label": "Broker", "value": "820.00"}])
         self.assertEqual(broker["value"], result["actual"]["value"])
         self.assertEqual(check(result, "held-by-account-adds-up")["status"], "matched")
+
+    def test_an_asset_outside_the_accounts_is_listed_and_changes_nothing_else(self):
+        flat = {"label": "Flat", "kind": "Property", "value": "5000", "basis": "its purchase price"}
+        before, after = self.held()[0], self.held(other_assets=[flat])[0]
+        self.assertEqual(after["actual"].pop("other_assets"), [{**flat, "value": "5000.00"}])
+        self.assertEqual(after, before)
+        self.assertNotIn("other_assets", before["actual"])
+
+    def test_an_asset_outside_the_accounts_needs_a_value_and_what_it_stands_on(self):
+        flat = {"label": "Flat", "kind": "Property", "value": "5000", "basis": "its purchase price"}
+        for wrong in ({"value": "0"}, {"value": "-1"}, {"value": None}, {"basis": ""}, {"kind": None}, {"label": " "}):
+            with self.assertRaises(InputError, msg=wrong):
+                self.held(other_assets=[{**flat, **wrong}])
 
     def test_without_a_group_the_category_names_the_kind(self):
         _, (broker,) = self.held()

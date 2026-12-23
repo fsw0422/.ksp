@@ -326,6 +326,21 @@ class HeldPieTests(unittest.TestCase):
         pie, = held_pies({**held(("ETFs", "100")), "valuation_basis": {"kind": "observed", "read_on": "2024-03-05"}})
         self.assertEqual(pie["notes"], ["As the broker's app showed it on 5 Mar 2024."])
 
+    def test_an_asset_outside_the_accounts_joins_them_in_one_pie(self):
+        result = held(("ETFs", "400"), ("Cash", "100"))
+        result["actual"]["held_by_account"] += held(("Cash", "50"), account="bank", label="Bank")["actual"]["held_by_account"]
+        self.assertEqual(len(held_pies(result)), 2)
+        result["actual"]["other_assets"] = [{"label": "Flat", "kind": "Property", "value": "900.00", "basis": "its purchase price"}]
+        pie, = held_pies(result)
+        self.assertEqual((pie["name"], pie["title"]), ("held-everything", "What you hold on 5 Mar 2024"))
+        self.assertEqual([(item["label"], item["amount"], item["hue"]) for item in pie["slices"]],
+                         [("Property", 900.0, "yellow"), ("ETFs", 400.0, "aqua"), ("Cash", 150.0, "blue")])
+        self.assertEqual(pie["notes"], ["Flat counts at its purchase price until you give a new value. It is in this pie only, not in your gain or the benchmarks."])
+
+    def test_an_unknown_split_by_account_gives_no_pie_of_the_other_assets_alone(self):
+        assets = [{"label": "Flat", "kind": "Property", "value": "900.00", "basis": "its purchase price"}]
+        self.assertEqual(held_pies({"currency": "EUR", "period": {"valuation_date": "2024-03-05"}, "actual": {"held_by_account": None, "other_assets": assets}}), [])
+
     def test_the_file_is_named_after_the_account(self):
         pie, = held_pies(held(("Cash", "10"), account="Old_Broker/2", label="Old broker"))
         self.assertEqual((pie["name"], pie["title"]), ("held-old-broker-2", "What Old broker holds on 5 Mar 2024"))

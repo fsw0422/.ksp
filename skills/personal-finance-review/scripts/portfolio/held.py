@@ -6,7 +6,9 @@ nothing, such as a closed one, is left out.
 
 from collections import defaultdict
 
-from .common import ACTUAL_QTY_EPS, ZERO
+from finance_checks import required_text
+
+from .common import ACTUAL_QTY_EPS, ZERO, InputError, dec, money
 from .groups import group_of, label_of
 
 CASH = "Cash"
@@ -31,6 +33,19 @@ def held_by_account(ledger, holdings, portfolio):
     return [{"account": account, "label": portfolio.account_labels.get(account, account),
              "value": sum((sum(items.values(), ZERO) for items in kinds.values()), ZERO), "kinds": largest_first(kinds)}
             for account, kinds in sorted(accounts.items())]
+
+
+def other_assets(actual):
+    """What the user owns outside the accounts, such as a property: [{label, kind, value, basis}], for the pie only.
+    The value is the one the user gave, so no price changes it, and it is in no gain and no benchmark."""
+    found = []
+    for at, asset in enumerate(actual.get("other_assets") or []):
+        where = f"actual.other_assets[{at}]"
+        value = dec(asset.get("value"), f"{where}.value")
+        if value <= 0:
+            raise InputError(f"{where}.value: must be above zero")
+        found.append({**{key: required_text(asset.get(key), f"{where}.{key}") for key in ("label", "kind", "basis")}, "value": money(value)})
+    return found
 
 
 def largest_first(kinds):

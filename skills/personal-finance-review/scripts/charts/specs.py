@@ -4,7 +4,7 @@ A part keeps its color in every chart. Parts that can touch never get two colors
 also when a part between them is zero: test_chart_specs.py checks this against style.CLASHES.
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 import re
 
@@ -289,8 +289,24 @@ def day_text(day):
 
 def held_accounts(result):
     """The accounts that hold something at the valuation date. A result saved before held_by_account existed has none,
-    and so has one whose split by account is not known."""
-    return [account for account in result["actual"].get("held_by_account") or [] if float(account["value"]) > 0]
+    and so has one whose split by account is not known. With assets outside the accounts, all of it is one pie."""
+    accounts = [account for account in result["actual"].get("held_by_account") or [] if float(account["value"]) > 0]
+    others = result["actual"].get("other_assets")
+    return [everything_held(accounts, others)] if accounts and others else accounts
+
+
+def everything_held(accounts, others):
+    """The accounts and the assets outside them, such as a property, as if they were one account."""
+    kinds = defaultdict(list)
+    for kind in (kind for account in accounts for kind in account["kinds"]):
+        kinds[kind["kind"]] += kind["items"]
+    for asset in others:
+        kinds[asset["kind"]].append({"label": asset["label"], "value": asset["value"]})
+    rows = [{"kind": kind, "value": round(sum(float(item["value"]) for item in items), 2), "items": items} for kind, items in kinds.items()]
+    return {"account": "everything", "title": "What you hold", "value": round(sum(row["value"] for row in rows), 2),
+            "kinds": sorted(rows, key=lambda row: -row["value"]),
+            "notes": [f"{asset['label']} counts at {asset['basis']} until you give a new value. It is in this pie only, not in your gain or the benchmarks."
+                      for asset in others]}
 
 
 def held_basis_notes(result):
@@ -310,9 +326,9 @@ def held_pie(result, account):
     currency = result["currency"]
     kinds = [{"label": kind["kind"], "amount": float(kind["value"])} for kind in account["kinds"]]
     notes = [f"{kind['label']} of {currency} \u2212{-kind['amount']:,.2f} is below zero, so the pie leaves it out."
-             for kind in kinds if kind["amount"] < 0] + held_basis_notes(result)
+             for kind in kinds if kind["amount"] < 0] + held_basis_notes(result) + account.get("notes", [])
     return pie("held-" + re.sub(r"[^a-z0-9]+", "-", account["account"].lower()).strip("-"),
-               f"What {account['label']} holds on {day_text(result['period']['valuation_date'])}",
+               f"{account.get('title') or 'What ' + account['label'] + ' holds'} on {day_text(result['period']['valuation_date'])}",
                f"{currency}, by kind of investment, cash included",
                labeled_slices([kind for kind in kinds if kind["amount"] > 0], HELD_HUES), notes)
 

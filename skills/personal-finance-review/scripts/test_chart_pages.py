@@ -213,6 +213,14 @@ class ComparisonPageTests(unittest.TestCase):
         self.assertEqual(account["notes"], ["Cash of EUR \u221250.00 is below zero, so the pie leaves it out."])
         self.assertEqual(account["slices"][1]["ink"], "#0b0b0b")  # a label inside yellow is dark
 
+    def test_an_asset_outside_the_accounts_is_a_row_with_its_share_of_everything(self):
+        actual = held(("ETFs", "300"), ("Cash", "100"))["actual"]
+        actual["other_assets"] = [{"label": "Flat", "kind": "Property", "value": "600.00", "basis": "its purchase price"}]
+        found, = comparison_page_data({**self.result(), "actual": actual})["held"]
+        self.assertEqual((found["title"], found["total"]), ("What you hold on 29 Feb 2024", 1000.0))
+        self.assertEqual([(row["label"], row["share"], [item["label"] for item in row["items"]]) for row in found["rows"]],
+                         [("Property", 60.0, ["Flat"]), ("ETFs", 30.0, ["ETFs item"]), ("Cash", 10.0, [])])
+
     def test_a_comparison_without_the_split_by_account_keeps_its_page(self):
         result = self.result()
         del result["actual"]["held_by_account"]

@@ -150,11 +150,11 @@ def held_data(result):
             "title": spec["title"], "subtitle": spec["subtitle"], "notes": spec["notes"], "total": total,
             "slices": [{"label": item["label"], "amount": item["amount"], "color": style.HUES[item["hue"]], "ink": ink(item["hue"])}
                        for item in spec["slices"]],
-            # A kind folded into Other, or below zero and so not drawn, gets Other's gray. Cash names only its account,
-            # as the title does, so it lists nothing inside.
+            # A kind folded into Other, or below zero and so not drawn, gets Other's gray. Cash of one account names only
+            # that account, so it lists nothing inside.
             "rows": [{"label": kind["kind"], "amount": float(kind["value"]), "share": round(100 * float(kind["value"]) / total, 1),
                       "color": style.HUES[hues.get(kind["kind"], "other")],
-                      "items": [] if kind["kind"] == "Cash" else [{"label": item["label"], "amount": float(item["value"])} for item in kind["items"]]}
+                      "items": [] if kind["kind"] == "Cash" and len(kind["items"]) == 1 else [{"label": item["label"], "amount": float(item["value"])} for item in kind["items"]]}
                      for kind in account["kinds"] if float(kind["value"])]})
     return found
 

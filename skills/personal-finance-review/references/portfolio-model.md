@@ -48,6 +48,7 @@ Other `actual` fields:
 - `asset_groups`: the kind of investment of each asset, by asset ID, such as `{"IE00BK5BQT80": "ETFs", "US0378331005": "Stocks"}`. Give every asset one, sold ones too; see "Gain by kind of investment" below.
 - `asset_labels` and `account_labels`: short names to show for assets and accounts, by ID, such as `{"main_broker": "Main broker"}`. Without them a held asset shows its valuation `label`, and others show their ID.
 - `price_history` and `account_values`: what is known about past values, for the month-end series below.
+- `other_assets`: what the user owns outside the accounts, such as a property, for the pie only; see "What each account holds" below.
 
 `benchmark`: `label`, `asset_id`, `prices` (a CSV `file` with `price_column`, or `points`; with both, the points continue the file after its last day), the cash reserve, `deposit_policy` (`refill_reserve` or `split_each_deposit`), `invest_schedule`, `buy_fee`, `sell_fee`, `tax_class`, `accumulating` and `cash_interest`. The `cash_interest` object holds `accrual_start`, `daily_rate_by_month` (interest per euro per day), `balance_caps` and `payments` with their `period`.
 
@@ -139,6 +140,17 @@ Example: 1,000 paid in on 2 January 2023 is worth 1,050 at the year end, so 2023
 - **Cash** as a kind of its own.
 
 An empty account, such as a closed one, is left out. `scripts/draw_charts.py` draws a pie for each account; see [charts.md](charts.md).
+
+**An asset outside the accounts,** such as a property, joins the pie when the user asks for it, as an entry of `actual.other_assets`:
+
+```json
+{"label": "Flat bought in 2030", "kind": "Property", "value": "150000", "basis": "its purchase price"}
+```
+
+- All accounts and these assets are then one pie, "What you hold", and each share is a share of all of it. Example: a €150,000 flat beside an account of €50,000 is 75%.
+- It is in the pie and its table only: no gain, benchmark, return or check changes.
+- The value is the user's, and `basis` says what it is. No price source and no scheduled run changes it. When the user gives a new one, change `value` and `basis`, such as `"your estimate of 3 May 2031"`, in the plan and in the saved inputs, then compare and draw again.
+- For a property with a loan, ask whether to enter the part that is paid off instead of the full price.
 
 Example: an account has €500 cash, a world ETF worth €400 and a gold ETC worth €100. Its value is 1,000 and its kinds are Cash 500, ETFs 400 and Gold 100, so half of it is cash.
 
