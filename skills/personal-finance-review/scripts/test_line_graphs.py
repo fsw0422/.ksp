@@ -56,6 +56,8 @@ class LineGraphTests(unittest.TestCase):
         self.assertEqual(found["line_graphs"]["france_spread"]["series"][1]["points"], [["2030-03-02", 126.0]])
         self.assertIn("as the check reads it", found["line_graphs"]["france_spread"]["note"])
         self.assertTrue(found["line_graphs"]["france_spread"]["carry"])  # the box on that day also gives the last month's average
+        drawing = (Path(__file__).parent / "charts/insight_graphs.html").read_text(encoding="utf-8")
+        self.assertIn("graph.carry && at && all.length === 1 && lines[at - 1].findLast(", drawing, "a dotted line leads to the dot")
 
     def test_a_figure_that_alarms_watch_both_ways_keeps_its_highest_and_its_lowest(self):
         oil = {**SPREAD, "checks": [{**SPREAD["checks"][0], "series": "oil_week"}]}

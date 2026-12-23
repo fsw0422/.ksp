@@ -266,6 +266,9 @@ window.insightGraphs = function (h, whenText, source, colors, pickColors, today,
         const split = graph.forecast_from ? points.findIndex(({ period }) => period >= graph.forecast_from) : -1;
         const stroke = { fill: "none", stroke: tints[at], "stroke-width": 2, "stroke-linejoin": "round", ...(dashes[at] ? { "stroke-dasharray": "7 4" } : { "stroke-linecap": "round" }) };
         if (!points.length) return;
+        /* A line of one point is a newer reading of another kind. A thin dotted line leads to it from the line before, since nothing between them was measured. */
+        const before = graph.carry && at && all.length === 1 && lines[at - 1].findLast((point) => point.time < all[0].time);
+        if (before) shape.append(svg("path", { d: `M${x(before.time)} ${y(before.value)}L${x(all[0].time)} ${y(all[0].value)}`, fill: "none", stroke: "var(--secondary)", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-dasharray": "0.1 4" }));
         if (zoned) for (const { color, stops } of pieces(points)) shape.append(svg("path", { d: "M" + stops.map(([time, value]) => `${x(time)} ${y(value)}`).join("L"), ...stroke, stroke: color }));
         else shape.append(svg("path", { d: path(split > 0 ? points.slice(0, split) : points), ...stroke }));
         if (split > 0) shape.append(svg("path", { d: path(points.slice(split - 1)), ...stroke, "stroke-dasharray": "1 5" }));

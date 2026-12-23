@@ -82,7 +82,7 @@ Under "What the check watches", a line or an alarm with a figure shows how that 
 - **Only the first check of a line is drawn.** A second one, such as inflation below 3% beside productivity, stays in words.
 - **The reading's words go,** except how often in a row, and how far past the line it is once it is beyond it. They stay while the graph is older than the check's newest reading.
 - **The furthest day of each month,** not its last, for daily figures: a fall of 34% that recovered by the month's end must show.
-- **France's extra yield has two sources.** The check reads daily yields of the Banque de France and the Bundesbank, and the graph is the ECB's monthly average, 6 to 10 points higher in 2024 to 2026. So the check's newest day is a dot of its own.
+- **France's extra yield has two sources.** The check reads daily yields of the Banque de France and the Bundesbank, and the graph is the ECB's monthly average, 6 to 10 points higher in 2024 to 2026. So the check's newest day is a dot of its own, and a thin dotted line leads to it from the last month: it shows where the dot belongs, without looking like the same measurement.
 - **A change over a week shows only each month's furthest one,** such as the worst week for world stocks. Every week would be noise, but this shows how often the alarm would have gone off. Oil has an alarm in each direction, so its graph has two lines, each month's highest and lowest figure: `BOTH_WAYS` in `outlook/line_graphs.py` names it.
 
 ## Figures read by hand
