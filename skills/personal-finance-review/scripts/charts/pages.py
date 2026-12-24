@@ -17,7 +17,7 @@ from .explainer import explainer
 from .insight import VIEW_PLACEHOLDER, insight_data, is_outlook, with_view
 from .long_run import long_run_data
 from .specs import (BASIS, RETURN_NOTE, comparison_charts, forecast_note, forecast_notes, forecast_part, forecast_rows, held_accounts, other_return_text,
-                    held_pie, part_amount, return_text, tax_parts, years_of)
+                    held_basis_notes, held_pie, part_amount, return_text, tax_parts, years_of)
 
 TEMPLATE = Path(__file__).with_name("tax_page.html")
 COMPARISON_TEMPLATE = Path(__file__).with_name("comparison_page.html")
@@ -141,13 +141,14 @@ def policy_data(raw):
 
 def held_data(result):
     """What each account holds at the valuation date: the slices of the same pie as the picture, and a table row for
-    every kind with its share of the account and what is inside it."""
+    every kind with its share of the account and what is inside it. What all pies stand on is said under the first."""
     found = []
     for account in held_accounts(result):
         spec, total = held_pie(result, account), float(account["value"])
         hues = {item["label"]: item["hue"] for item in spec["slices"]}
+        said = held_basis_notes(result) if found else []
         found.append({
-            "title": spec["title"], "subtitle": spec["subtitle"], "notes": spec["notes"], "total": total,
+            "title": spec["title"], "subtitle": spec["subtitle"], "notes": [note for note in spec["notes"] if note not in said], "total": total,
             "slices": [{"label": item["label"], "amount": item["amount"], "color": style.HUES[item["hue"]], "ink": ink(item["hue"])}
                        for item in spec["slices"]],
             # A kind folded into Other, or below zero and so not drawn, gets Other's gray. Cash of one account names only

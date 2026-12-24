@@ -289,10 +289,10 @@ def day_text(day):
 
 def held_accounts(result):
     """The accounts that hold something at the valuation date. A result saved before held_by_account existed has none,
-    and so has one whose split by account is not known. With assets outside the accounts, all of it is one pie."""
+    and so has one whose split by account is not known. With assets outside the accounts, a pie of everything comes first."""
     accounts = [account for account in result["actual"].get("held_by_account") or [] if float(account["value"]) > 0]
     others = result["actual"].get("other_assets")
-    return [everything_held(accounts, others)] if accounts and others else accounts
+    return [everything_held(accounts, others), *accounts] if accounts and others else accounts
 
 
 def everything_held(accounts, others):

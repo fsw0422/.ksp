@@ -216,10 +216,14 @@ class ComparisonPageTests(unittest.TestCase):
     def test_an_asset_outside_the_accounts_is_a_row_with_its_share_of_everything(self):
         actual = held(("ETFs", "300"), ("Cash", "100"))["actual"]
         actual["other_assets"] = [{"label": "Flat", "kind": "Property", "value": "600.00", "basis": "its purchase price"}]
-        found, = comparison_page_data({**self.result(), "actual": actual})["held"]
+        basis = {"kind": "observed", "read_on": "2024-02-29"}
+        found, account = comparison_page_data({**self.result(), "actual": actual, "valuation_basis": basis})["held"]
         self.assertEqual((found["title"], found["total"]), ("What you hold on 29 Feb 2024", 1000.0))
         self.assertEqual([(row["label"], row["share"], [item["label"] for item in row["items"]]) for row in found["rows"]],
                          [("Property", 60.0, ["Flat"]), ("ETFs", 30.0, ["ETFs item"]), ("Cash", 10.0, [])])
+        self.assertEqual((account["total"], [(row["label"], row["share"]) for row in account["rows"]]), (400.0, [("ETFs", 75.0), ("Cash", 25.0)]))
+        # What both pies stand on is said once, under the first.
+        self.assertEqual((len(found["notes"]), account["notes"]), (2, []))
 
     def test_a_comparison_without_the_split_by_account_keeps_its_page(self):
         result = self.result()

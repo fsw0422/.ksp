@@ -148,7 +148,8 @@ An empty account, such as a closed one, is left out. `scripts/draw_charts.py` dr
 ```
 
 - All accounts and these assets are then one pie, "What you hold", and each share is a share of all of it. Example: a €150,000 flat beside an account of €50,000 is 75%.
-- It is in the pie and its table only: no gain, benchmark, return or check changes.
+- Each account keeps its own pie below that one, without these assets, so a big property doesn't hide how the account is split.
+- It is in that first pie and its table only: no gain, benchmark, return or check changes.
 - The value is the user's, and `basis` says what it is. No price source and no scheduled run changes it. When the user gives a new one, change `value` and `basis`, such as `"your estimate of 3 May 2031"`, in the plan and in the saved inputs, then compare and draw again.
 - For a property with a loan, ask whether to enter the part that is paid off instead of the full price.
 

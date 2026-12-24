@@ -326,12 +326,14 @@ class HeldPieTests(unittest.TestCase):
         pie, = held_pies({**held(("ETFs", "100")), "valuation_basis": {"kind": "observed", "read_on": "2024-03-05"}})
         self.assertEqual(pie["notes"], ["As the broker's app showed it on 5 Mar 2024."])
 
-    def test_an_asset_outside_the_accounts_joins_them_in_one_pie(self):
+    def test_an_asset_outside_the_accounts_joins_them_in_a_first_pie_of_everything(self):
         result = held(("ETFs", "400"), ("Cash", "100"))
         result["actual"]["held_by_account"] += held(("Cash", "50"), account="bank", label="Bank")["actual"]["held_by_account"]
-        self.assertEqual(len(held_pies(result)), 2)
+        accounts = held_pies(result)
+        self.assertEqual(len(accounts), 2)
         result["actual"]["other_assets"] = [{"label": "Flat", "kind": "Property", "value": "900.00", "basis": "its purchase price"}]
-        pie, = held_pies(result)
+        pie, *others = held_pies(result)
+        self.assertEqual(others, accounts)
         self.assertEqual((pie["name"], pie["title"]), ("held-everything", "What you hold on 5 Mar 2024"))
         self.assertEqual([(item["label"], item["amount"], item["hue"]) for item in pie["slices"]],
                          [("Property", 900.0, "yellow"), ("ETFs", 400.0, "aqua"), ("Cash", 150.0, "blue")])
