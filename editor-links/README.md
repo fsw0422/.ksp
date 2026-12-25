@@ -14,7 +14,7 @@ An editor's own link, `vscode://` or `idea://`, can name only a file. When no wi
 The project is the first of these that there is:
 
 1. **The workspace that holds the file's checkout:** the `.code-workspace` file that lists it, or IntelliJ's multi-project workspace, such as `~/projects`. All its repositories share that one window, so a click opens a new window only when the workspace isn't open yet.
-2. **The checkout itself,** for a repository in no workspace, such as `~/.ksp`. It gets a window of its own at its first click, and later clicks use it again.
+2. **The checkout itself,** for a repository in no workspace, such as `~/.ksp`. It gets a window of its own at its first click, and later clicks use it again. At the first one, IntelliJ asks whether to trust the folder, and opens it only after you answer.
 3. **None,** for a file in neither. It opens alone, in the window last used.
 
 With `?at=<commit>`, it opens the file in a checkout of that commit: `<main checkout>-at-<commit>`, such as `app-at-0899852d9046`, a worktree with no branch beside the repository's main checkout. It opens in the workspace too, as for any link. So a flow map's link shows the code that its run used, even after the checkout moved on, or the file was moved or deleted.
