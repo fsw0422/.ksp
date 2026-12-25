@@ -30,5 +30,10 @@
   "autoDreamEnabled": false,
   "theme": "auto",
   "preferredNotifChannel": "iterm2",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "xhigh"
+    }
+  }
 }
