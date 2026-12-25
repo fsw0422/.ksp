@@ -32,11 +32,20 @@ class CommandTest(unittest.TestCase):
 
     def test_opens_the_project_then_the_file_in_it_at_the_line(self):
         code = editors.EDITORS['vscode'][1]
-        self.assertEqual(editors.command('vscode', '/w/shop/a.ts', '7', '/w/all.code-workspace'),
-                         [code, '/w/all.code-workspace', '-g', '/w/shop/a.ts:7'])
-        self.assertEqual(editors.command('idea', '/w/shop/a.ts', '7', '/w'),
-                         ['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', '/w', '--line', '7',
+        self.assertEqual(editors.command('vscode', '/w/shop/a.ts', '7', '/w/shop'),
+                         [code, '/w/shop', '-g', '/w/shop/a.ts:7'])
+        self.assertEqual(editors.command('idea', '/w/shop/a.ts', '7', '/w/shop'),
+                         ['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', '/w/shop', '--line', '7',
                           '/w/shop/a.ts'])
+
+    def test_names_the_project_as_idea_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(editors.project_name(folder), os.path.basename(folder))
+            os.mkdir(os.path.join(folder, '.idea'))
+            with open(os.path.join(folder, '.idea', '.name'), 'w') as file:
+                file.write('miro shop\n')
+            self.assertEqual(editors.navigate_link('/w/a b.ts', '7', folder),
+                             'jetbrains://idea/navigate/reference?project=miro%20shop&path=/w/a%20b.ts:6')
 
     def test_opens_a_file_with_no_project_in_vscode_s_last_window(self):
         code = editors.EDITORS['vscode'][1]
@@ -151,22 +160,35 @@ class AtCommitTest(ServedTest):
         super().setUp()
         folder = tempfile.TemporaryDirectory(dir=os.path.join(HOME, 'projects'))
         self.addCleanup(folder.cleanup)
-        # The git-worktrees skill makes this folder a workspace in both editors, with the commit's checkout in it.
-        self.workspace = folder.name
         self.checkout, self.first = make_checkout(folder.name)
         self.file = os.path.join(self.checkout, 'src', 'a.ts')
         self.folder = f'{self.checkout}-at-{self.first[:12]}'
 
-    def test_opens_the_file_in_a_checkout_of_the_commit_that_the_first_click_makes_in_its_workspace(self):
+    def test_opens_the_file_in_a_checkout_of_the_commit_that_the_first_click_makes_as_its_own_project(self):
         status, location, _ = self.get(f'/idea{self.file}:1?at={self.first[:12]}')
 
         self.assertEqual(status, 303)
         self.assertEqual(git(self.folder, 'rev-parse', 'HEAD'), self.first)
-        self.assertEqual(self.launched(), [['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', self.workspace,
+        self.assertEqual(self.launched(), [['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', self.folder,
                                             '--line', '1', f'{self.folder}/src/a.ts']])
         self.assertEqual(self.notified(), [f'Making shop-at-{self.first[:12]}, a checkout of commit '
                                            f'{self.first[:12]}. IDEA opens a.ts from it when it is ready.'])
         self.assertIn(f'Opened a.ts:1 as of {self.first[:12]} in IDEA.', self.get(location)[2])
+
+    def test_a_running_idea_opens_the_project_first_and_then_the_file_by_the_project_s_name(self):
+        with mock.patch.object(editors, 'idea_runs', return_value=True):
+            self.get(f'/idea{self.file}:7')
+
+        idea = ['-nb', 'com.jetbrains.intellij', '--args']
+        self.assertEqual(self.launched(), [
+            ['/usr/bin/open', '-W', *idea, self.checkout],
+            ['/usr/bin/open', *idea, f'jetbrains://idea/navigate/reference?project=shop&path={self.file}:6']])
+        self.popen.return_value.wait.assert_called_once()
+
+    def test_an_idea_that_quit_before_the_project_opened_isn_t_started_again(self):
+        with mock.patch.object(editors, 'idea_runs', side_effect=[True, False]):
+            self.get(f'/idea{self.file}:7')
+        self.assertEqual(len(self.launched()), 1)
 
     def test_a_later_click_opens_the_same_checkout_without_making_it_again(self):
         for _ in range(2):
@@ -174,8 +196,7 @@ class AtCommitTest(ServedTest):
 
         code = editors.EDITORS['vscode'][1]
         self.assertEqual(len(self.notified()), 1)
-        workspace = os.path.join(self.workspace, f'{os.path.basename(self.workspace)}.code-workspace')
-        self.assertEqual(self.launched()[1], [code, workspace, '-g', f'{self.folder}/src/a.ts:1'])
+        self.assertEqual(self.launched()[1], [code, self.folder, '-g', f'{self.folder}/src/a.ts:1'])
 
     def test_says_why_it_cant_open_the_file_as_the_commit_has_it(self):
         status, _, page = self.get(f'/vscode{self.file}:1?at=abcdef1')

@@ -4,7 +4,7 @@ The Claude desktop app makes only http links clickable in its replies, so a repl
 http://127.0.0.1:8770/vscode/<abs path>:<line> or .../idea/<abs path>:<line>, and this
 server runs the editor's own launcher. It opens only files in the allowed folders: those that exist, or with
 ?at=<commit>, the file in a checkout of that commit, which it makes at the first click. The file opens in its project:
-the workspace that lists its checkout, such as ~/projects, or else the checkout, so the editor indexes the code around it.
+the Git checkout that holds it, in a window of its own, so the editor indexes the code around it.
 """
 import html
 import os
@@ -16,9 +16,8 @@ from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # so `python3 -I` finds the modules beside this file
 import editors  # noqa: E402
-from at_commit import Checkout, NotAtCommit, find, make  # noqa: E402
-from editors import EDITORS, command  # noqa: E402
-from project import project_of  # noqa: E402
+from at_commit import Checkout, NotAtCommit, checkout_of, find, make  # noqa: E402
+from editors import EDITORS, open_file  # noqa: E402
 
 HOME = os.path.expanduser('~')
 # ~/projects, and ~/.ksp with its worktrees beside it, such as ~/.ksp-editor-links.
@@ -46,17 +45,13 @@ def target(editor: str, path: str, line: str, at: str = '') -> Optional[Tuple[st
     return (path, None) if os.path.isfile(path) else None
 
 
-def open_in_project(editor: str, file: str, line: str) -> None:
-    editors.launch(command(editor, file, line, project_of(editor, file)))
-
-
 def open_after_making(editor: str, line: str, checkout: Checkout) -> None:
     """Makes the checkout of the commit, which can take a minute, then opens the file in it."""
     editors.notify(f'Making {os.path.basename(checkout.folder)}, a checkout of commit {checkout.commit[:12]}. '
                    f'{EDITORS[editor][0]} opens {os.path.basename(checkout.file)} from it when it is ready.')
     try:
         make(checkout)
-        open_in_project(editor, checkout.file, line)
+        open_file(editor, checkout.file, line, checkout.folder)
     except (NotAtCommit, OSError) as error:
         editors.notify(f"Couldn't open {os.path.basename(checkout.file)}: {error}")
 
@@ -113,7 +108,7 @@ class OpenInEditor(BaseHTTPRequestHandler):
             editors.in_background(open_after_making, editor, line, checkout)
         else:
             try:
-                open_in_project(editor, file, line)
+                open_file(editor, file, line, checkout_of(file))
             except OSError as error:  # such as a launcher that isn't installed
                 self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
                 return
