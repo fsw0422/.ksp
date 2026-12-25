@@ -30,11 +30,19 @@ class CommandTest(unittest.TestCase):
     def test_parses_the_editor_path_and_line(self):
         self.assertEqual(editor_links.parse('/vscode/Users/kev/a%20b.ts:12'), ('vscode', '/Users/kev/a b.ts', '12'))
 
-    def test_opens_vscode_in_its_last_window(self):
+    def test_opens_the_project_then_the_file_in_it_at_the_line(self):
+        code = editors.EDITORS['vscode'][1]
+        self.assertEqual(editors.command('vscode', '/w/shop/a.ts', '7', '/w/all.code-workspace'),
+                         [code, '/w/all.code-workspace', '-g', '/w/shop/a.ts:7'])
+        self.assertEqual(editors.command('idea', '/w/shop/a.ts', '7', '/w'),
+                         ['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', '/w', '--line', '7',
+                          '/w/shop/a.ts'])
+
+    def test_opens_a_file_with_no_project_in_vscode_s_last_window(self):
         code = editors.EDITORS['vscode'][1]
         self.assertEqual(editors.command('vscode', self.path, '7'), [code, '-r', '-g', f'{self.path}:7'])
 
-    def test_opens_idea_at_the_line_through_its_own_link(self):
+    def test_opens_a_file_with_no_project_in_idea_through_its_own_link(self):
         self.assertEqual(editors.command('idea', self.path, '7'),
                          ['/usr/bin/open', f'idea://open?file={self.path}&line=7'])
 
@@ -100,6 +108,7 @@ class ServerTest(ServedTest):
             status, _, page = self.get(location)
             self.assertEqual(status, 200)
             self.assertIn(f'Opened {os.path.basename(self.file.name)}:7 in IDEA.', page)
+            self.assertIn('window.close()', page)
         self.assertEqual(self.popen.call_count, 1)
 
     def test_refuses_a_request_that_a_web_page_sends(self):
@@ -142,16 +151,19 @@ class AtCommitTest(ServedTest):
         super().setUp()
         folder = tempfile.TemporaryDirectory(dir=os.path.join(HOME, 'projects'))
         self.addCleanup(folder.cleanup)
+        # The git-worktrees skill makes this folder a workspace in both editors, with the commit's checkout in it.
+        self.workspace = folder.name
         self.checkout, self.first = make_checkout(folder.name)
         self.file = os.path.join(self.checkout, 'src', 'a.ts')
         self.folder = f'{self.checkout}-at-{self.first[:12]}'
 
-    def test_opens_the_file_in_a_checkout_of_the_commit_that_the_first_click_makes_in_a_window_already_open(self):
+    def test_opens_the_file_in_a_checkout_of_the_commit_that_the_first_click_makes_in_its_workspace(self):
         status, location, _ = self.get(f'/idea{self.file}:1?at={self.first[:12]}')
 
         self.assertEqual(status, 303)
         self.assertEqual(git(self.folder, 'rev-parse', 'HEAD'), self.first)
-        self.assertEqual(self.launched(), [['/usr/bin/open', f'idea://open?file={self.folder}/src/a.ts&line=1']])
+        self.assertEqual(self.launched(), [['/usr/bin/open', '-nb', 'com.jetbrains.intellij', '--args', self.workspace,
+                                            '--line', '1', f'{self.folder}/src/a.ts']])
         self.assertEqual(self.notified(), [f'Making shop-at-{self.first[:12]}, a checkout of commit '
                                            f'{self.first[:12]}. IDEA opens a.ts from it when it is ready.'])
         self.assertIn(f'Opened a.ts:1 as of {self.first[:12]} in IDEA.', self.get(location)[2])
@@ -162,7 +174,8 @@ class AtCommitTest(ServedTest):
 
         code = editors.EDITORS['vscode'][1]
         self.assertEqual(len(self.notified()), 1)
-        self.assertEqual(self.launched()[1], [code, '-r', '-g', f'{self.folder}/src/a.ts:1'])
+        workspace = os.path.join(self.workspace, f'{os.path.basename(self.workspace)}.code-workspace')
+        self.assertEqual(self.launched()[1], [code, workspace, '-g', f'{self.folder}/src/a.ts:1'])
 
     def test_says_why_it_cant_open_the_file_as_the_commit_has_it(self):
         status, _, page = self.get(f'/vscode{self.file}:1?at=abcdef1')

@@ -3,22 +3,31 @@ what happens meanwhile."""
 import subprocess
 import threading
 import urllib.parse
-from typing import List
+from typing import List, Optional
 
 EDITORS = {
     'vscode': ('VS Code', '/usr/local/bin/code'),
-    # macOS hands IDEA's own idea:// link to the app, however it was installed, with or without Toolbox's scripts.
+    # macOS hands IDEA a project and a file, or its own idea:// link, however it was installed, with or without
+    # Toolbox's scripts.
     'idea': ('IDEA', '/usr/bin/open'),
 }
+IDEA_APP = 'com.jetbrains.intellij'  # IntelliJ IDEA's bundle ID, by which macOS finds the app
 
 
-def command(editor: str, path: str, line: str) -> List[str]:
-    """The launcher command that opens the file at the line, in a window that the editor has open, also for a file in
-    a checkout of a commit: no new window opens by itself."""
+def command(editor: str, path: str, line: str, project: Optional[str] = None) -> List[str]:
+    """The launcher command that opens the project, then the file in it at the line, so that the editor indexes the
+    code around the file. A project that a window has open stays in that window. With no project, the file opens in the
+    window last used."""
     launcher = EDITORS[editor][1]
+    if editor == 'vscode' and project:
+        # Without -r, which would close the project that the last window has open.
+        return [launcher, project, '-g', f'{path}:{line}']
     if editor == 'vscode':
         # -r reuses the last window, instead of a new one for a folder no window has open.
         return [launcher, '-r', '-g', f'{path}:{line}']
+    if project:
+        # -n hands these to the IDEA that runs, since `open` passes a running app no arguments.
+        return [launcher, '-nb', IDEA_APP, '--args', project, '--line', line, path]
     return [launcher, f'idea://open?file={urllib.parse.quote(path, safe="/")}&line={line}']
 
 

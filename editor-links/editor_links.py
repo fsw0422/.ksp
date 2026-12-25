@@ -3,8 +3,8 @@
 The Claude desktop app makes only http links clickable in its replies, so a reply links
 http://127.0.0.1:8770/vscode/<abs path>:<line> or .../idea/<abs path>:<line>, and this
 server runs the editor's own launcher. It opens only files in the allowed folders: those that exist, or with
-?at=<commit>, the file in a checkout of that commit, which it makes at the first click. The file opens in a window that
-the editor has open. The checkout is listed in the workspaces, as any worktree, where the editor indexes it.
+?at=<commit>, the file in a checkout of that commit, which it makes at the first click. The file opens in its project:
+the workspace that lists its checkout, such as ~/projects, or else the checkout, so the editor indexes the code around it.
 """
 import html
 import os
@@ -18,11 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # so `python3 -I
 import editors  # noqa: E402
 from at_commit import Checkout, NotAtCommit, find, make  # noqa: E402
 from editors import EDITORS, command  # noqa: E402
+from project import project_of  # noqa: E402
 
 HOME = os.path.expanduser('~')
 # ~/projects, and ~/.ksp with its worktrees beside it, such as ~/.ksp-editor-links.
 ALLOWED = re.compile(re.escape(HOME) + r'/(projects|\.ksp(-[^/]+)?)/')
 THIS_MACHINE = ('127.0.0.1', 'localhost', '::1')
+CLOSE_TAB = '<script>window.close()</script>'
 
 
 def parse(url_path: str) -> Tuple[str, str, str]:
@@ -44,13 +46,17 @@ def target(editor: str, path: str, line: str, at: str = '') -> Optional[Tuple[st
     return (path, None) if os.path.isfile(path) else None
 
 
+def open_in_project(editor: str, file: str, line: str) -> None:
+    editors.launch(command(editor, file, line, project_of(editor, file)))
+
+
 def open_after_making(editor: str, line: str, checkout: Checkout) -> None:
     """Makes the checkout of the commit, which can take a minute, then opens the file in it."""
     editors.notify(f'Making {os.path.basename(checkout.folder)}, a checkout of commit {checkout.commit[:12]}. '
                    f'{EDITORS[editor][0]} opens {os.path.basename(checkout.file)} from it when it is ready.')
     try:
         make(checkout)
-        editors.launch(command(editor, checkout.file, line))
+        open_in_project(editor, checkout.file, line)
     except (NotAtCommit, OSError) as error:
         editors.notify(f"Couldn't open {os.path.basename(checkout.file)}: {error}")
 
@@ -69,13 +75,14 @@ def opened_location(editor: str, path: str, line: str, at: str = '') -> str:
 
 
 def opened_page(query: str) -> Optional[str]:
-    """The text of the /opened page. It opens nothing, so reloading it leaves the editor alone."""
+    """The text of the /opened page. It opens nothing, so reloading it leaves the editor alone. Its tab closes itself,
+    where the browser lets it, such as the one that a click in a terminal opened."""
     fields = urllib.parse.parse_qs(query)
     editor, path, line, at = (fields.get(key, [''])[0] for key in ('editor', 'file', 'line', 'at'))
     if editor not in EDITORS or not line.isdigit():
         return None
     as_of = f' as of {html.escape(at)}' if at else ''
-    return f'<p>Opened {html.escape(os.path.basename(path))}:{line}{as_of} in {EDITORS[editor][0]}.</p>'
+    return f'<p>Opened {html.escape(os.path.basename(path))}:{line}{as_of} in {EDITORS[editor][0]}.</p>{CLOSE_TAB}'
 
 
 class OpenInEditor(BaseHTTPRequestHandler):
@@ -106,7 +113,7 @@ class OpenInEditor(BaseHTTPRequestHandler):
             editors.in_background(open_after_making, editor, line, checkout)
         else:
             try:
-                editors.launch(command(editor, file, line))
+                open_in_project(editor, file, line)
             except OSError as error:  # such as a launcher that isn't installed
                 self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
                 return
