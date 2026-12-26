@@ -11,7 +11,8 @@ global.fetch = (address) => {
   const held = files[address];
   return Promise.resolve({ ok: held !== undefined, json: () => Promise.resolve(held), text: () => Promise.resolve('') });
 };
-['compare-diff.js', 'compare-maps.js', 'compare-walking.js', 'compare-flows.js', 'compare-runs.js'].forEach((name) => {
+['compare-diff.js', 'compare-maps.js', 'compare-walking.js', 'compare-flows.js', 'compare-runs.js',
+ 'compare-places.js'].forEach((name) => {
   vm.runInThisContext(fs.readFileSync(path.join(process.argv[2], name), 'utf8'), { filename: name });
 });
 const C = global.FlowCompare;
@@ -99,6 +100,36 @@ const cases = {
                          C.barPlaces(heads, 'main-old', 'main'), C.barPlaces(heads, 'feature', 'main')],
              branchesButton: [C.hasBranches({ heads: heads, embedded: false }), C.hasBranches({ heads: [heads[0]], embedded: false }),
                               C.hasBranches({ heads: heads, embedded: true })] };
+  },
+
+  // A sequence page that an older run borrows from main's map now. Its places were read at a2a2a2a2, and the older
+  // run walked a1a1a1a1 of app. One place is in a repository that the run doesn't name, one already names the run's
+  // commit, and one has an editor's own links, which name no commit.
+  async places() {
+    const server = 'http://127.0.0.1:8770/';
+    const link = (href) => ({ href: href, getAttribute() { return this.href; }, setAttribute(name, value) { this.href = value; } });
+    const place = (named, hrefs) => {
+      const links = hrefs.map(link);
+      return { dataset: { place: named }, title: named, links: links,
+               nextElementSibling: { classList: { contains: (name) => name === 'editors' }, querySelectorAll: () => links } };
+    };
+    const through = (named, commit) => ['vscode', 'idea'].map((editor) => server + editor + '/code/' + named + '?at=' + commit);
+    const places = [place('app/pause.py:19', through('app/pause.py:19', 'a2a2a2a2')),
+                    place('other/pause.py:19', through('other/pause.py:19', 'b2b2b2b2')),
+                    place('app/limit.py:4', through('app/limit.py:4', 'a1a1a1a1')),
+                    place('app/audio.py:7', ['vscode://file/code/app/audio.py:7', 'idea://open?file=/code/app/audio.py&line=7'])];
+    const run = (code) => ({ walked: '2026-01-01 10:00', flows: {}, repositories: [
+      { name: 'shop-e2e', commit: 'c3c3c3c3', role: 'tests' }, { name: 'app', commit: code, role: 'pages' }] });
+    const heads = [{ map: { id: 'main', label: 'main', saved: { run: run('a2a2a2a2') } }, depth: 0,
+                     snapshots: [{ id: 'main-before', at: '', run: run('a1a1a1a1'), name: '' }, { id: 'main-old', at: '', run: null }] }];
+    const commits = C.runCommits(heads, 'main-before');
+    const moved = C.placesAt({ querySelectorAll: () => places }, commits);
+    return { commits: [commits, C.runCommits(heads, 'main-old'), C.runCommits(heads, 'elsewhere')], moved: moved,
+             again: C.placesAt({ querySelectorAll: () => places }, commits),
+             links: places.map((one) => one.links.map((found) => found.href.replace(server, ''))),
+             titles: places.map((one) => one.title),
+             link: [C.linkAt(server + 'idea/code/app/pause.py:19?at=a2a2a2a2a2a2', 'a2a2a2a2'), C.linkAt(server + 'idea/code/app/pause.py:19', 'a1a1a1a1'),
+                    C.linkAt(server + 'idea/code/app/pause.py:19?at=a2a2a2a2', '')].map((found) => found.replace(server, '')) };
   },
 
   // What walking.json lists: a walk of main's map, a later one of the change's, one that gave no sign of life for

@@ -320,10 +320,13 @@
         figure.dataset.picture = C.at(page.holder, figure.dataset.picture);
       });
     }
+    // Its places open in this map's own run's code, before the steps' cards copy their links.
+    var moved = C.placesAt(article, C.runCommits(C.heads || [], C.here || ''));
     var line = el('p', 'compare-line');
     line.append('From ', el('b', '', C.runName(C.heads || [], page.holder.id) || page.holder.label || 'the other map'),
                 text || compared
-      ? ': this map has no sequence page for ' + id + '.' : ": its page for " + id + " couldn't be read.");
+      ? ': this map has no sequence page for ' + id + '.' : ": its page for " + id + " couldn't be read.",
+                moved.length ? " Its places open in this run's code: " + moved.join(', ') + '.' : '');
     article.insertBefore(line, article.firstChild);
     window.FlowSteps.ready(article);
     C.linkPageRules(article, C.boardRules || {});

@@ -10,6 +10,7 @@
   C.family().then(function (found) {
     family = found;
     C.heads = family ? family.heads : [];
+    C.here = family ? family.here : '';
     var choices = family ? family.heads.reduce(function (sum, head) { return sum + 1 + head.snapshots.length; }, 0) : 0;
     if (choices >= 2) start();  // a map alone has nothing to compare with
     if (family) C.watchWalks(family, function (walks) {

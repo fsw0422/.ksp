@@ -3,8 +3,9 @@
 The Claude desktop app makes only http links clickable in its replies, so a reply links
 http://127.0.0.1:8770/vscode/<abs path>:<line> or .../idea/<abs path>:<line>, and this
 server runs the editor's own launcher. It opens only files in the allowed folders: those that exist, or with
-?at=<commit>, the file in a checkout of that commit, which it makes at the first click. The file opens in its project:
-the Git checkout that holds it, in a window of its own, so the editor indexes the code around it.
+?at=<commit>, the file in a checkout of that commit, which it makes at the first click. With &from=<commit> too, the
+commit that the line was read at, the line moves to where it is at the first one. The file opens in its project: the
+Git checkout that holds it, in a window of its own, so the editor indexes the code around it.
 """
 import html
 import os
@@ -12,11 +13,12 @@ import re
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Optional, Tuple
+from typing import NamedTuple, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # so `python3 -I` finds the modules beside this file
 import editors  # noqa: E402
-from at_commit import Checkout, NotAtCommit, checkout_of, find, make  # noqa: E402
+from at_commit import Checkout, NotAtCommit, checkout_of, make  # noqa: E402
+from at_line import place  # noqa: E402
 from editors import EDITORS, open_file  # noqa: E402
 
 HOME = os.path.expanduser('~')
@@ -33,16 +35,24 @@ def parse(url_path: str) -> Tuple[str, str, str]:
     return editor, path, line
 
 
-def target(editor: str, path: str, line: str, at: str = '') -> Optional[Tuple[str, Optional[Checkout]]]:
-    """The file that the link opens, and the checkout of the commit that holds it, or None if it isn't allowed. With a
-    commit, the file opens in its checkout of that commit, and NotAtCommit says why it can't."""
+class Target(NamedTuple):
+    file: str                     # the file that the link opens
+    checkout: Optional[Checkout]  # the checkout of the commit that holds it, or None for the file as it is now
+    line: str                     # the line to open
+    note: str = ''                # what to tell the user about the line, such as that its text changed
+
+
+def target(editor: str, path: str, line: str, at: str = '', origin: str = '') -> Optional[Target]:
+    """The file and line that the link opens, or None if it isn't allowed. With a commit, the file opens in its
+    checkout of that commit, and NotAtCommit says why it can't. With `origin` too, the commit that the line was read
+    at, the line moves to where it is at the commit."""
     path = os.path.realpath(path)
     if editor not in EDITORS or not line.isdigit() or not ALLOWED.match(path):
         return None
     if at:
-        checkout = find(path, at)
-        return checkout.file, checkout
-    return (path, None) if os.path.isfile(path) else None
+        checkout, line, note = place(path, at, line, origin)
+        return Target(checkout.file, checkout, line, note)
+    return Target(path, None, line) if os.path.isfile(path) else None
 
 
 def open_after_making(editor: str, line: str, checkout: Checkout) -> None:
@@ -94,16 +104,19 @@ class OpenInEditor(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         editor, path, line = parse(url.path)
-        at = urllib.parse.parse_qs(url.query).get('at', [''])[0]
+        asked = urllib.parse.parse_qs(url.query)
+        at, origin = (asked.get(key, [''])[0] for key in ('at', 'from'))
         try:
-            found = target(editor, path, line, at)
+            found = target(editor, path, line, at, origin)
         except NotAtCommit as reason:
             self.reply(f'<p>{html.escape(str(reason), quote=False)}</p>', 404)
             return
         if found is None:
             self.send_error(404)
             return
-        file, checkout = found
+        file, checkout, line, note = found
+        if note:
+            editors.notify(note)
         if checkout and not os.path.isdir(checkout.folder):
             editors.in_background(open_after_making, editor, line, checkout)
         else:
@@ -112,7 +125,9 @@ class OpenInEditor(BaseHTTPRequestHandler):
             except OSError as error:  # such as a launcher that isn't installed
                 self.reply(f"<p>{EDITORS[editor][0]} didn't start: {html.escape(str(error), quote=False)}</p>", 500)
                 return
-        self.after_opening(from_page, opened_location(editor, os.path.realpath(path), line, at))
+        # A file that the commit lacks opened as the commit that the line was read at has it.
+        opened_at = origin if checkout and not checkout.commit.startswith(at) else at
+        self.after_opening(from_page, opened_location(editor, os.path.realpath(path), line, opened_at))
 
     def after_opening(self, from_page: bool, location: str) -> None:
         if from_page:

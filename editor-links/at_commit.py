@@ -21,6 +21,10 @@ class NotAtCommit(Exception):
     """Why the file can't open as the commit has it, in words for the page."""
 
 
+class Lacks(NotAtCommit):
+    """The checkout doesn't have the commit, or the commit doesn't have the file."""
+
+
 class Checkout(NamedTuple):
     top: str     # the checkout that the link names
     commit: str  # the whole commit
@@ -37,10 +41,10 @@ def find(path: str, commit: str) -> Checkout:
         raise NotAtCommit(f'{path} is in no Git checkout.')
     full = git(top, 'rev-parse', '--verify', '--quiet', f'{commit}^{{commit}}')
     if full is None:
-        raise NotAtCommit(f"{top} doesn't have commit {commit}. Fetch it with: git -C {top} fetch")
+        raise Lacks(f"{top} doesn't have commit {commit}. Fetch it with: git -C {top} fetch")
     inside = os.path.relpath(path, top)
     if git(top, 'cat-file', '-e', f'{full}:{inside}') is None:
-        raise NotAtCommit(f"{inside} isn't in {os.path.basename(top)} at {commit}.")
+        raise Lacks(f"{inside} isn't in {os.path.basename(top)} at {commit}.")
     common = git(top, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     folder = f'{os.path.dirname(common)}-at-{full[:12]}'
     return Checkout(top, full, folder, os.path.join(folder, inside))

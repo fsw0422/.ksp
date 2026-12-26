@@ -24,6 +24,16 @@ With `?at=<commit>`, it opens the file in a checkout of that commit: `<main chec
 - **The flow-tests skill removes a checkout** once no flow map or snapshot names its commit any more, such as after the snapshot that named it goes past the newest 5. One that no map names, such as one made with `worktree.py add <repo> --at <commit>` to read an incident's code, goes once it's a week old, at flow-tests' next `stale_maps.py --draw`. Remove one by hand with `worktree.py remove <folder>`, such as `worktree.py remove ~/projects/app-at-0899852d9046`.
 - **When the checkout doesn't have the commit,** the page says so and names the `git fetch` to run.
 
+With `&from=<commit>` too, the line is one that was read at that other commit, and the server moves it to where it is at the commit that it opens. It reads `git diff` between the two, so lines added or removed above move the line. A flow map uses it for a page that one run borrows from another: the page was read at one commit, and the run that shows it names another.
+
+| Link | Opens |
+| --- | --- |
+| `http://127.0.0.1:8770/idea/Users/kev/projects/app/src/a.ts:12?at=4c1d2e96a7b3&from=0899852d9046` | `/Users/kev/projects/app-at-4c1d2e96a7b3/src/a.ts` at line 9, when `4c1d2e96a7b3` has 3 lines fewer above it than `0899852d9046` |
+
+- **When the line itself changed** between the two commits, it opens the nearest line, and a macOS notification says so.
+- **When the commit to open lacks the file,** or the checkout lacks that commit, the file opens as the `from` commit has it, at its own line, and a notification says so.
+- **When the checkout lacks the `from` commit,** the file opens at the line as given, and a notification says that it may have moved.
+
 After opening the file, it sends the tab on to a page at `/opened?…` that only says what it opened, so reloading the tab, or the app restoring it later, doesn't open the file again. That page closes its own tab where the browser lets it, such as the Chrome tab that a click in a terminal opened. A click on a link in a page that this Mac serves, such as a flow map at `http://localhost:8765/…`, gets "204 No Content" instead, so that page stays where it is.
 
 It opens only files under `~/projects`, `~/.ksp`, and the `~/.ksp-<branch>` worktrees. It refuses a request that a web page sends by itself, such as through a hidden image, and a click on a link in a website. It lets through only a person's click on a page of this Mac: the browser marks that request with `Sec-Fetch-User: ?1` and names the page, on `127.0.0.1` or `localhost`, in `Referer`. It listens only on this Mac.

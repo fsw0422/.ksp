@@ -13,7 +13,7 @@ STYLES = 'flow-map.css', 'map-compare.css'
 # The page's script: the map's own, then the comparison's, whose files share one object and need this order.
 SCRIPTS = ('clip-speed.js', 'flow-map.js', 'clip-player.js', 'sequence-steps.js', 'compare-diff.js', 'compare-maps.js',
            'compare-walking.js', 'compare-flows.js', 'compare-pages.js', 'compare-branches.js', 'compare-runs.js',
-           'compare-view.js', 'compare-steps.js', 'compare.js')
+           'compare-places.js', 'compare-view.js', 'compare-steps.js', 'compare.js')
 BOX = 320, 378              # the most room a picture takes: a phone screen fills its height, a browser window its width
 PHONE = 1080, 2400          # the shape to draw when no picture gives its own, such as a made-up picture
 WIDE = 1280, 720            # the shape of a map without a picture, on which every step shows a text

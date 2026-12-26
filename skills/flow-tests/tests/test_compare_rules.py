@@ -98,5 +98,28 @@ class CompareRules(unittest.TestCase):
                           'change, since 2026-01-03 10:05'], self.found['walking']['says'])
 
 
+    def test_a_run_names_the_commit_of_each_repository_and_a_run_that_says_none_or_is_unknown_names_none(self):
+        self.assertEqual([{'shop-e2e': 'c3c3c3c3', 'app': 'a1a1a1a1'}, {}, {}], self.found['places']['commits'])
+
+    def test_a_borrowed_page_s_place_opens_at_this_run_s_commit_and_keeps_the_commit_that_its_page_was_read_at(self):
+        self.assertEqual(['vscode/code/app/pause.py:19?at=a1a1a1a1&from=a2a2a2a2',
+                          'idea/code/app/pause.py:19?at=a1a1a1a1&from=a2a2a2a2'], self.found['places']['links'][0])
+        self.assertEqual("app/pause.py:19\nOpens in this run's code, as of a1a1a1a1: its line moves there from a2a2a2a2, "
+                         'the commit that this page was read at.', self.found['places']['titles'][0])
+
+    def test_a_place_of_a_repository_that_the_run_doesn_t_name_or_at_its_commit_or_with_no_commit_stays(self):
+        self.assertEqual([['vscode/code/other/pause.py:19?at=b2b2b2b2', 'idea/code/other/pause.py:19?at=b2b2b2b2'],
+                          ['vscode/code/app/limit.py:4?at=a1a1a1a1', 'idea/code/app/limit.py:4?at=a1a1a1a1'],
+                          ['vscode://file/code/app/audio.py:7', 'idea://open?file=/code/app/audio.py&line=7']],
+                         self.found['places']['links'][1:])
+        self.assertEqual(['other/pause.py:19', 'app/limit.py:4', 'app/audio.py:7'], self.found['places']['titles'][1:])
+        self.assertEqual(['idea/code/app/pause.py:19?at=a2a2a2a2a2a2', 'idea/code/app/pause.py:19',
+                          'idea/code/app/pause.py:19?at=a2a2a2a2'], self.found['places']['link'])
+
+    def test_the_borrowed_page_says_which_repositories_places_moved_also_when_it_is_shown_again(self):
+        self.assertEqual(['app a1a1a1a'], self.found['places']['moved'])
+        self.assertEqual(['app a1a1a1a'], self.found['places']['again'])
+
+
 if __name__ == '__main__':
     unittest.main()

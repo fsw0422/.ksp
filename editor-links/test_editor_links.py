@@ -61,7 +61,7 @@ class CommandTest(unittest.TestCase):
         self.assertFalse(editor_links.ALLOWED.match(os.path.join(HOME, '.kspx/a.md')))
 
     def test_opens_an_existing_file_in_the_allowed_folders(self):
-        self.assertEqual(editor_links.target('vscode', self.path, '1'), (self.path, None))
+        self.assertEqual(editor_links.target('vscode', self.path, '1'), (self.path, None, '1', ''))
 
     def test_refuses_files_outside_the_allowed_folders(self):
         self.assertIsNone(editor_links.target('vscode', '/etc/hosts', '1'))
@@ -197,6 +197,45 @@ class AtCommitTest(ServedTest):
         code = editors.EDITORS['vscode'][1]
         self.assertEqual(len(self.notified()), 1)
         self.assertEqual(self.launched()[1], [code, self.folder, '-g', f'{self.folder}/src/a.ts:1'])
+
+    def test_a_line_read_at_another_commit_opens_where_it_is_at_the_commit(self):
+        with open(self.file, 'w') as file:
+            file.write('added\nfirst\n')
+        git(self.checkout, 'commit', '-qam', 'second')
+        second = git(self.checkout, 'rev-parse', 'HEAD')
+
+        self.get(f'/vscode{self.file}:2?at={self.first[:12]}&from={second[:12]}')
+
+        code = editors.EDITORS['vscode'][1]
+        self.assertEqual(self.launched(), [[code, self.folder, '-g', f'{self.folder}/src/a.ts:1']])
+
+    def test_a_line_whose_text_changed_between_the_commits_opens_at_the_nearest_and_a_notification_says_so(self):
+        with open(self.file, 'w') as file:
+            file.write('changed\n')
+        git(self.checkout, 'commit', '-qam', 'second')
+        second = git(self.checkout, 'rev-parse', 'HEAD')
+
+        self.get(f'/vscode{self.file}:1?at={self.first[:12]}&from={second[:12]}')
+
+        self.assertEqual(self.notified()[0], f'Line 1 of a.ts changed between {second[:12]} and {self.first[:12]}, '
+                                             'so it opens at line 1, the nearest.')
+
+    def test_a_file_that_the_commit_lacks_opens_as_the_commit_that_the_line_was_read_at_has_it(self):
+        added = os.path.join(self.checkout, 'src', 'b.ts')
+        with open(added, 'w') as file:
+            file.write('new\n')
+        git(self.checkout, 'add', '.')
+        git(self.checkout, 'commit', '-qm', 'second')
+        second = git(self.checkout, 'rev-parse', 'HEAD')
+
+        status, location, _ = self.get(f'/vscode{added}:1?at={self.first[:12]}&from={second[:12]}')
+
+        code = editors.EDITORS['vscode'][1]
+        folder = f'{self.checkout}-at-{second[:12]}'
+        self.assertEqual(self.launched(), [[code, folder, '-g', f'{folder}/src/b.ts:1']])
+        self.assertIn(f"src/b.ts isn't in shop at {self.first[:12]}. So it opens as {second[:12]} has it.",
+                      self.notified())
+        self.assertIn(f'Opened b.ts:1 as of {second[:12]} in VS Code.', self.get(location)[2])
 
     def test_says_why_it_cant_open_the_file_as_the_commit_has_it(self):
         status, _, page = self.get(f'/vscode{self.file}:1?at=abcdef1')

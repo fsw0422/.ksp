@@ -86,6 +86,14 @@
     return from && to && from !== to ? [from, to] : ['', ''];
   };
 
+  // The commit of each repository in a run, such as {app: 'a1a1a1a1'}: the code that it walked, or else what its
+  // pages were read from. Empty for a run that names none, or one that the family doesn't hold.
+  C.runCommits = function (heads, id) {
+    var commits = {};
+    (((runFound(heads, id) || {}).run || {}).repositories || []).forEach(function (one) { commits[one.name] = one.commit; });
+    return commits;
+  };
+
   // The map or snapshot with this id, with its branch's head, or null.
   function runFound(heads, id) {
     for (var at = 0; at < heads.length; at++) {
