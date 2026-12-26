@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` find
 from checkouts import (GitError, add_detached, add_worktree, branch_exists, checkout_of, commit_named,  # noqa: E402
                        git, git_try, main_checkout, remote_branch, remove_worktree, sibling_folder)
 from cleanup import Plan, delete_branch, plan  # noqa: E402
-from editors import intellij_stops, list_folder, tidy, unlist  # noqa: E402
 from env_copy import copy_env  # noqa: E402
 from idea_copy import copy_idea  # noqa: E402
 from lineage import makes_loop, parent_links, record_parent  # noqa: E402
@@ -36,13 +35,13 @@ def add(repo, branch, start, env_from):
         sys.exit(f'Branch {branch} already exists, so --from does not apply.')
     if not start and not exists and not remote_branch(repo, branch):
         sys.exit(f'New branch {branch} needs --from <parent>, the branch it builds on.')
-    tidied = create(main, folder, lambda: f'Created {folder} on {add_worktree(repo, branch, start, folder)}')
+    print(f'Created {folder} on {add_worktree(repo, branch, start, folder)}')
     if start:
         print(record_start(repo, branch, start))
     source = env_from or (start and checkout_of(repo, start)) or repo
     print(f'.env: {copy_env(source, folder)}')
     print(f'.idea: {copy_idea(source, folder)}')
-    return show(main, folder) and tidied
+    return True
 
 
 def add_at(repo, commit):
@@ -57,28 +56,10 @@ def add_at(repo, commit):
     folder = sibling_folder(main, f'at-{full[:12]}')
     if folder.exists():
         sys.exit(f'{folder} already exists.')
-    tidied = create(main, folder, lambda: f'Created {folder} at {add_detached(repo, folder, full, commit)}')
+    print(f'Created {folder} at {add_detached(repo, folder, full, commit)}')
     print('.env: left out, since a checkout of a commit is for reading its code')
     print(f'.idea: {copy_idea(repo, folder)}')
-    return show(main, folder) and tidied
-
-
-def create(main, folder, make):
-    """Hide the folder in the workspace's root, then make the worktree and print how. Return whether the hiding
-    worked."""
-    tidied = tidy(main, ahead=folder)  # hidden before it exists, so it never shows in a root
-    try:
-        print(make())
-    except GitError:
-        tidy(main)  # takes the hiding back
-        raise
-    return tidied
-
-
-def show(main, folder):
-    """List the new worktree in the editors' workspaces. Return whether that worked."""
-    listed = list_folder(main, folder)
-    return tidy(main) and listed
+    return True
 
 
 def record_start(repo, branch, start):
@@ -114,29 +95,21 @@ def parent(worktree, parent_branch):
 def remove(worktree, close_prs):
     if not worktree.is_dir():
         sys.exit(f'{worktree} does not exist. If it was removed by hand, run `git worktree prune` '
-                 'in the main checkout and remove its workspace entries yourself.')
+                 'in the main checkout.')
     folder = worktree.resolve()
     main = main_checkout(folder)
     if folder == main:
         sys.exit(f'{folder} is the main checkout, not a worktree.')
     branch = git(folder, 'branch', '--show-current')
     decision = plan(main, branch, close_prs) if branch else Plan(None, [], [])
-    stop = intellij_stops(main, folder) + decision.stop
-    if stop:
-        print('\n'.join(decision.notes + stop))
+    if decision.stop:
+        print('\n'.join(decision.notes + decision.stop))
         return False
-    ok, unlisted = unlist(main, folder)
-    try:
-        remove_worktree(main, folder)
-    except GitError:
-        for name, add_back in unlisted:
-            print(f'{name}: {add_back()} back, because the worktree stays')
-        raise
+    remove_worktree(main, folder)
     print(f'Removed {folder}.')
-    ok = tidy(main) and ok  # only now, so the folder never shows in a root while it exists
     for line in decision.notes + (delete_branch(main, branch, decision.place) if decision.place else []):
         print(line)
-    return ok
+    return True
 
 
 def cli():
@@ -173,7 +146,6 @@ def cli():
             ok = add(args.repo.resolve(), args.branch, args.start, env_from)
         elif args.command == 'sync':
             ok = sync(args.repo.resolve())
-            ok = tidy(main_checkout(args.repo.resolve())) and ok  # catches checkouts made elsewhere
         elif args.command == 'parent':
             ok = parent(args.worktree, args.parent)
         else:

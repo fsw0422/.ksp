@@ -65,7 +65,7 @@ Read the repository's README before working there, and again when you switch wor
 
 **Why:** a repository that this workflow didn't create keeps its own rules in its normal documents, where people find them too. For example, a product's README may require a production-only build check after any dependency change. A repository that this workflow creates has a README of a few lines, and keeps each rule as a check that fails, as [One owner for every fact](references/writing-specs.md#one-owner-for-every-fact) says. Rules for every project already live in the user's global instructions and in this skill, so a guide file in each repository would only repeat them, and then drift from them.
 
-Starting a new project, or working in a workspace that doesn't have the layout yet? Read [Project setup](references/project-setup.md) first. It sets up the repositories, and the workspace files this workflow uses.
+Starting a new project, or working in a workspace that doesn't have the layout yet? Read [Project setup](references/project-setup.md) first. It sets up the repositories, and the files beside them that this workflow uses.
 
 ## Options on the request
 
@@ -367,7 +367,7 @@ Don't use the repository or folder name as the prefix. The squash commit's body 
 
 ### Set up and keep branches clean
 
-Create and remove worktrees with the [git-worktrees](../git-worktrees/SKILL.md) skill. It copies the parent's `.env`, keeps the `.code-workspace` file in step, and records the parent, so its `sync` command keeps the branch on the parent's head, as [Set up the new worktree](references/git-operations.md#set-up-the-new-worktree) describes.
+Create and remove worktrees with the [git-worktrees](../git-worktrees/SKILL.md) skill. It copies the parent's `.env` and records the parent, so its `sync` command keeps the branch on the parent's head, as [Set up the new worktree](references/git-operations.md#set-up-the-new-worktree) describes.
 
 Keep integration branches, including `main`, clean outside merges. Make every edit in a short-lived child worktree.
 

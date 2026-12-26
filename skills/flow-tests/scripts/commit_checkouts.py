@@ -157,7 +157,7 @@ def same(one, other):
 
 def remove(where):
     done = subprocess.run([sys.executable, '-I', str(WORKTREE), 'remove', str(where)], capture_output=True, text=True)
-    if not where.exists():  # gone, even when a workspace file is left for a hand edit
+    if not where.exists():
         return f'Removed {where}, since no map or snapshot names its commit any more.'
     reason = (done.stderr.strip() or done.stdout.strip()).splitlines()[-1:] or ['git-worktrees refused']
     return f'Kept {where}, which no map or snapshot names any more: {reason[0]}'

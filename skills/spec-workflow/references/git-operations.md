@@ -35,7 +35,7 @@ Git checkpoints don't save external databases, devices, or ignored files. If one
 
 ### Set up the new worktree
 
-Create the worktree with the [git-worktrees](../../git-worktrees/SKILL.md) script. Pass the parent branch as `--from`, so the script records it as the parent and its `sync` keeps the new branch on that head. Pass the parent's recorded worktree path as `--env-from`, so the `.env` comes from the parent. Record the start commit the script prints as the base, and whether the `.env` was copied or skipped. Only [project setup](project-setup.md) creates a `.code-workspace` file.
+Create the worktree with the [git-worktrees](../../git-worktrees/SKILL.md) script. Pass the parent branch as `--from`, so the script records it as the parent and its `sync` keeps the new branch on that head. Pass the parent's recorded worktree path as `--env-from`, so the `.env` comes from the parent. Record the start commit the script prints as the base, and whether the `.env` was copied or skipped.
 
 Start the branch's own flow map from each map that its parent has, one per platform, as [A change's map](../../flow-tests/SKILL.md#a-changes-map) says. Name its folder after the branch, with any `/` as `-`, as the worktree's folder is:
 
@@ -56,7 +56,7 @@ A new parent commit or a priority change doesn't rename anything. A change to th
 1. Pause writers and save the current state.
 2. Rename the branches consistently across the family, including any children, because their names start with the old name. A branch's recorded parent and base follow its rename, but its children still name the old one.
 3. Record the new parent with the git-worktrees `parent` command, for the moved branch and for each child whose parent was renamed. Then run `sync`: it rebases the moved branch onto the new parent from its recorded base, so only its own commits move.
-4. Move the worktrees with `git worktree move`, and update the paths in the work record and `.code-workspace`.
+4. Move the worktrees with `git worktree move`, and update the paths in the work record.
 5. Check the result with `git worktree list --porcelain`.
 
 Record which repositories were updated so a partial rename can resume safely. Reopen affected reviews when their recorded branch or path changes.

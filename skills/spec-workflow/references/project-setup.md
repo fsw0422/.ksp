@@ -21,7 +21,6 @@ Every repository has one main checkout. Each change adds a worktree beside it fo
 
 ```text
 <workspace>/
-  <project>.code-workspace
   WORK_RECORD.md                         current work
   WORK_HISTORY.md                        finished changes
   flow-map/                              one map for each branch and platform, such as flow-map/001-initial/android/
@@ -49,7 +48,7 @@ Nothing else about the product is kept in a file of its own. [One owner for ever
 ## Create a new project
 
 1. **Confirm the project's name and the workspace folder.** Then ask the one question that decides the rest: will a person use the product through a web or mobile app, or will only other systems call it?
-2. **Create the workspace's own files,** unless they exist: `WORK_RECORD.md` from [the work record template](../assets/work-record.md), a `WORK_HISTORY.md` with only a title, and `<project>.code-workspace` with a `folders` entry for each main checkout, sorted by path. Later worktrees are added to it as [Set up the new worktree](git-operations.md#set-up-the-new-worktree) describes.
+2. **Create the workspace's own files,** unless they exist: `WORK_RECORD.md` from [the work record template](../assets/work-record.md), and a `WORK_HISTORY.md` with only a title.
 3. **With screens, the frontend comes first.** [Start the frontend](frontend.md#start-a-new-frontend): web or mobile, then the technology, then the project with its mock. The first change then starts like any root change, in a worktree, and its first job is the first stories.
 4. **Start the backend once those stories are accepted,** because its technology is chosen for what they need. [Start the backend](backend.md#start-a-new-backend): the technology, then the project and its local infrastructure. A product with no screens starts here.
 5. **Set up the e2e repository** when the product has both a frontend and a backend, with the user's OK, as [The e2e repository](#the-e2e-repository) describes.

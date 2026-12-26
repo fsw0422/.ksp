@@ -20,7 +20,6 @@ The project is the Git checkout that holds the file, such as `~/projects/app` or
 With `?at=<commit>`, it opens the file in a checkout of that commit: `<main checkout>-at-<commit>`, such as `app-at-0899852d9046`, a worktree with no branch beside the repository's main checkout. The editor opens that checkout as the project. So a flow map's link shows the code that its run used, even after the checkout moved on, or the file was moved or deleted.
 
 - **The first click on a commit makes its checkout,** with the git-worktrees skill's `worktree.py add <repo> --at <commit>`, which can take a minute for a big repository. A macOS notification says so, and the editor opens when it's ready. Later clicks use the checkout again.
-- **The checkout is listed in the workspaces too,** as any worktree that the git-worktrees skill makes: the `.code-workspace` file and IntelliJ's multi-project workspace beside the main checkout, such as `~/projects/projects.code-workspace`.
 - **The flow-tests skill removes a checkout** once no flow map or snapshot names its commit any more, such as after the snapshot that named it goes past the newest 5. One that no map names, such as one made with `worktree.py add <repo> --at <commit>` to read an incident's code, goes once it's a week old, at flow-tests' next `stale_maps.py --draw`. Remove one by hand with `worktree.py remove <folder>`, such as `worktree.py remove ~/projects/app-at-0899852d9046`.
 - **When the checkout doesn't have the commit,** the page says so and names the `git fetch` to run.
 
