@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so `python3 -I` finds the modules beside this file
 
 from checkouts import (GitError, add_detached, add_worktree, branch_exists, checkout_of, commit_named,  # noqa: E402
-                       git, git_try, main_checkout, remote_branch, remove_worktree, sibling_folder)
+                       forget_missing, git, git_try, main_checkout, remote_branch, remove_worktree, sibling_folder)
 from cleanup import Plan, delete_branch, plan  # noqa: E402
 from env_copy import copy_env  # noqa: E402
 from idea_copy import copy_idea  # noqa: E402
@@ -35,6 +35,7 @@ def add(repo, branch, start, env_from):
         sys.exit(f'Branch {branch} already exists, so --from does not apply.')
     if not start and not exists and not remote_branch(repo, branch):
         sys.exit(f'New branch {branch} needs --from <parent>, the branch it builds on.')
+    forget(repo, folder)
     print(f'Created {folder} on {add_worktree(repo, branch, start, folder)}')
     if start:
         print(record_start(repo, branch, start))
@@ -56,10 +57,17 @@ def add_at(repo, commit):
     folder = sibling_folder(main, f'at-{full[:12]}')
     if folder.exists():
         sys.exit(f'{folder} already exists.')
+    forget(repo, folder)
     print(f'Created {folder} at {add_detached(repo, folder, full, commit)}')
     print('.env: left out, since a checkout of a commit is for reading its code')
     print(f'.idea: {copy_idea(repo, folder)}')
     return True
+
+
+def forget(repo, folder):
+    """Say so when Git's record of the folder had to go first, because the folder was deleted by hand."""
+    if forget_missing(repo, folder):
+        print(f"Cleared Git's record of {folder}, which was deleted by hand, so it can be made again.")
 
 
 def record_start(repo, branch, start):

@@ -56,6 +56,15 @@ def sibling_folder(main, branch):
     return main.parent / f'{main.name}-{branch.replace("/", "-")}'
 
 
+def forget_missing(repo, folder):
+    """Clear Git's record of a worktree whose folder is gone, such as one deleted by hand. Git refuses to make a
+    worktree in a folder that it still has on record. Return whether there was such a record."""
+    if folder.exists() or folder not in [path for path, _ in checkouts(repo)]:
+        return False
+    git(repo, 'worktree', 'remove', str(folder))
+    return True
+
+
 def add_worktree(repo, branch, start, folder):
     """Check out the branch in folder, creating the branch when needed. Return how."""
     if branch_exists(repo, branch):

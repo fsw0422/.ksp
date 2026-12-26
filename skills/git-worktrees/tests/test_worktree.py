@@ -162,6 +162,32 @@ class WorktreeScriptTest(unittest.TestCase):
         self.assertFalse((self.root / f'app-at-{first[:12]}').exists())
         self.assertEqual(git(self.repo, 'branch', '--list'), branches)
 
+    def test_add_makes_a_worktree_again_whose_folder_was_deleted_by_hand(self):
+        run_script('add', self.repo, 'feature', '--from', 'main')
+        folder = self.root / 'app-feature'
+        commit(folder, 'feature.txt', 'kept\n', 'Add the feature')
+        shutil.rmtree(folder)  # Git still has the worktree on record, and refuses to add it again
+        result = run_script('add', self.repo, 'feature')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"Cleared Git's record of {folder}, which was deleted by hand", result.stdout)
+        self.assertEqual(git(folder, 'branch', '--show-current'), 'feature')
+        self.assertEqual((folder / 'feature.txt').read_text(), 'kept\n')  # its commits stay on the branch
+
+    def test_add_at_makes_a_commit_s_checkout_again_whose_folder_was_deleted_by_hand(self):
+        first = git(self.repo, 'rev-parse', 'HEAD')
+        run_script('add', self.repo, '--at', first)
+        folder = self.root / f'app-at-{first[:12]}'
+        shutil.rmtree(folder)
+        result = run_script('add', self.repo, '--at', first)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"Cleared Git's record of {folder}, which was deleted by hand", result.stdout)
+        self.assertEqual(git(folder, 'rev-parse', 'HEAD'), first)
+
+    def test_add_clears_no_record_of_a_folder_that_git_never_had(self):
+        result = run_script('add', self.repo, 'feature', '--from', 'main')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Cleared Git's record", result.stdout)
+
     def test_refuses_an_existing_folder(self):
         (self.root / 'app-feature').mkdir()
         result = run_script('add', self.repo, 'feature', '--from', 'main')

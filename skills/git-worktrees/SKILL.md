@@ -41,6 +41,13 @@ The script does three more things:
 2. **Copies the `.env`** when the source has one and the worktree doesn't, with the same permissions. It never prints the file. If Git doesn't ignore `.env`, it adds a local exclusion, so the file can't be committed.
 3. **Copies IntelliJ's untracked files.** Each file in the source's `.idea` folder that Git doesn't track, such as `misc.xml`, `modules.xml` or a module's `.iml`, goes to the worktree unless the worktree already has it. It leaves out `workspace.xml`, the checkout's own window and run state, `.name`, because the worktree goes by its folder name, and `shelf/`. If Git doesn't ignore a copied file, it adds a local exclusion, as for `.env`.
 
+**A folder that was deleted by hand is made again.** Git keeps a record of every worktree, and refuses to make one in a folder that it still has on record, with "is a missing but already registered worktree". So when the folder is gone but the record isn't, `add` clears the record first and says so. A branch keeps its commits, since only the folder was lost. This holds for `--at <commit>` too:
+
+```text
+Cleared Git's record of /Users/kev/projects/shop/shop-backend-at-6c671b9e04a2, which was deleted by hand, so it can be made again.
+Created /Users/kev/projects/shop/shop-backend-at-6c671b9e04a2 at commit 6c671b9e04a2, with no branch
+```
+
 To work in the new worktree in Claude Code, call `EnterWorktree` with its `path`. Claude Code asks the user first, because the folder is outside `.claude/worktrees/`.
 
 ### One piece of work across repositories
